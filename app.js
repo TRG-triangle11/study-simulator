@@ -198,7 +198,7 @@
 
   const initialSettings = Object.assign({
     mode: 'clock', font: 'modern', size: 120, flip: true,
-    bg: 'black', dim: 0.62,
+    bg: 'black', dim: 0.62, bgBlur: 0,
     showSec: true, secStyle: 'equal',
     showDate: true, dateSize: 22, dateSpacing: 0.22,
     showYear: true, showMonthDay: true, showWeekday: true,
@@ -356,8 +356,16 @@
     return 'black';
   }
 
+  /* 背景模糊度：滤镜与等比放大一起写入，放大是为了不让虚边露出底色 */
+  function applyBgBlur() {
+    const b = U.clamp(state.settings.bgBlur, 0, 20, 0);
+    elBg.style.filter = b > 0 ? 'blur(' + b + 'px)' : 'none';
+    elBg.style.transform = 'scale(' + (1 + b * 0.004) + ')';
+  }
+
   function applyBg() {
     const url = resolveBg(state.settings.bg);
+    applyBgBlur();
     elVignette.style.opacity = U.clamp(state.settings.dim, 0.15, 1, 0.62);
     syncWindowRainBackdrop();
     if (url === _appliedBg) return;
@@ -1281,6 +1289,11 @@
     const segment = isSegmentFont();
     const showSec = state.settings.showSec !== false;
     elTime.classList.toggle('segment', segment);
+    // v1.11.0：数码管专属阴影/间距由 #clock.segFont 驱动（数字无下伸部，视觉重心与其它字体不同）
+    const clockEl = $('#clock');
+    if (clockEl) clockEl.classList.toggle('segFont', segment);
+    // 数码管补足的 8px 日期间距会把时钟视觉中心推低 4px，用 body 标记在容器上补偿
+    if (document.body && document.body.classList) document.body.classList.toggle('segFont', segment);
     // 缩小 / 等大完全由用户选择决定（数码管也遵循，暗段同比缩放仍对齐）
     elTime.classList.toggle('sec-eq', state.settings.secStyle === 'equal');
 
@@ -1753,6 +1766,12 @@
     if (dimRange) dimRange.value = Math.round(dim * 100);
     if ($('#dimVal')) $('#dimVal').textContent = Math.round(dim * 100) + '%';
     if ($('#dimOut')) $('#dimOut').textContent = Math.round(dim * 100);
+
+    const blur = U.clamp(state.settings.bgBlur, 0, 20, 0);
+    if ($('#blurRange')) $('#blurRange').value = blur;
+    if ($('#blurVal')) $('#blurVal').textContent = blur + 'px';
+    if ($('#blurOut')) $('#blurOut').textContent = blur;
+    applyBgBlur();
 
     syncSecStyleButtons();
     applySecStyle(); applyFlip();
@@ -2293,6 +2312,21 @@
         syncWindowRainBackdrop();
       });
     }
+    const blurRange = $('#blurRange');
+    if (blurRange) {
+      blurRange.addEventListener('input', () => {
+        const b = parseInt(blurRange.value, 10) || 0;
+        state.settings.bgBlur = b;
+        applyBgBlur();
+        $('#blurVal').textContent = b + 'px';
+        $('#blurOut').textContent = b;
+      });
+      blurRange.addEventListener('change', () => {
+        state.settings.bgBlur = parseInt(blurRange.value, 10) || 0;
+        saveSettings();
+        syncWindowRainBackdrop();
+      });
+    }
 
     /* v1.9.3：拖动滑块时设置面板半透明，方便看时钟变化。
        触摸设备既没有 mouseleave、change 也常不触发，导致松手后一直半透明。
@@ -2467,11 +2501,13 @@
     return FX_SUPPORTED.indexOf(e) >= 0 ? e : 'rain';
   }
 
-  /* 壁纸或暗化变化时，重新烘焙窗户雨滴的折射底图 */
+  /* 壁纸、暗化或模糊度变化时，重新烘焙窗户雨滴的折射底图 */
   function syncWindowRainBackdrop() {
     if (!window.StudyWindowRain) return;
     const url = resolveBg(state.settings.bg);
-    window.StudyWindowRain.setBackdrop(!url || url === 'black' ? '' : url, U.clamp(state.settings.dim, 0.15, 1, 0.62));
+    window.StudyWindowRain.setBackdrop(!url || url === 'black' ? '' : url,
+      U.clamp(state.settings.dim, 0.15, 1, 0.62),
+      U.clamp(state.settings.bgBlur, 0, 20, 0));
   }
 
   function windowRainUsable() {

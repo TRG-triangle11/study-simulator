@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 1.10.0', () => assert.strictEqual(U.VERSION, '1.10.0'));
+check('版本号为 1.11.0', () => assert.strictEqual(U.VERSION, '1.11.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -471,7 +471,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '1.10.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '1.11.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -505,6 +505,26 @@ check('字体方案已更新且倒计时开关存在', () => {
   assert.ok(html.includes('id="timeGhost"'), '缺少七段暗段底层');
   assert.ok(app.includes('showCountdown: false'), '默认应为关闭（v1.7.5 起新用户默认隐藏倒计时行）');
 });
+check('v1.11.0：数码管专属阴影与间距 + 日期/名句 45° 双层斜投影', () => {
+  const css = read('style.css');
+  const app = read('app.js');
+  // 数码管标记类由 applySecStyle 统一驱动
+  assert.ok(app.includes("clockEl.classList.toggle('segFont', segment)"), '未标记数码管字体');
+  // 关闭翻页框无阴影、打开才有，且小方框投影加深
+  assert.ok(css.includes('#time.segment:not(.flip) { text-shadow: none !important; }'), '数码管关闭翻页框仍显示阴影');
+  assert.ok(css.includes('#time.segment.flip { text-shadow: 0 2px 18px rgba(0,0,0,.55); }'), '数码管打开翻页框未显示阴影');
+  assert.ok(css.includes('#time.segment.flip #tH'), '数码管翻页小方框阴影未加强');
+  assert.ok(css.includes('0 .14em .34em rgba(0,0,0,.62)'), '翻页框阴影加深值缺失');
+  // 日期与名句的硬边 + 柔化双层 45° 投影
+  assert.ok(css.includes('text-shadow: 2px 2px 0 rgba(0,0,0,.55), 3px 3px 7px rgba(0,0,0,.5)'), '日期斜投影未改为双层');
+  assert.ok(css.includes('text-shadow: 2px 2px 0 rgba(0,0,0,.6), 3px 3px 6px rgba(0,0,0,.55)'), '名句斜投影未改为双层');
+  assert.ok(css.includes('-webkit-text-shadow:'), '缺少 WebKit 前缀投影');
+  // 数码管专属间距，其它字体不受影响
+  assert.ok(css.includes('#clock.segFont #date { margin-bottom: 20px; }'), '数码管日期间距未加大');
+  assert.ok(css.includes('#clock.segFont #mottoWrap { margin-top: 12px; }'), '数码管名句间距未加大');
+  assert.ok(css.includes('#clock.segFont .hint { bottom: -72px }'), '数码管提示未随名句下移');
+  assert.ok(css.includes('body.segFont { --clock-lift: 25px; }'), '数码管居中补偿缺失');
+});
 check('DEFAULT_BGS 引用的壁纸均存在', () => {
   const app = read('app.js');
   const urls = Array.from(app.matchAll(/url: '(assets\/[^']+)'/g), (m) => m[1]);
@@ -527,6 +547,20 @@ check('v1.10.0：两张定稿壁纸接入且网页无占位', () => {
   assert.ok(app.includes("id: 'desk_sunset_real'") && app.includes("id: 'desk_field_day'"), '两张定稿壁纸未接入列表');
   assert.ok(!/\.bgCard\.off/.test(css), '占位卡片样式未清理');
   assert.ok(fs.existsSync(path.join(ROOT, '待做壁纸清单.md')), '待做清单文件缺失');
+});
+check('v1.11.0：背景模糊度调节', () => {
+  const html = read('index.html');
+  const css = read('style.css');
+  const app = read('app.js');
+  const rain = read('window-rain.js');
+  assert.ok(html.includes('id="blurRange"') && html.includes('背景模糊度'), '缺少模糊度滑块');
+  assert.ok(app.includes('elBg.style.filter = b > 0'), '主壁纸未应用模糊');
+  assert.ok(app.includes("elBg.style.transform = 'scale('"), '模糊时未补偿虚边');
+  assert.ok(app.includes('bgBlur: 0') && app.includes('function applyBgBlur()'), '设置或应用函数缺失');
+  assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
+  assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
+  assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
+  assert.strictEqual(U.VERSION, '1.11.0', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']

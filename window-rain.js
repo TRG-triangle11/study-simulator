@@ -32,6 +32,7 @@
 
   var backdropUrl = null;
   var backdropDim = 0.62;
+  var backdropBlur = 0;
 
   var lastW = 0, lastH = 0;
   var resizeTimer = 0;
@@ -88,8 +89,8 @@
     return libPromise;
   }
 
-  /* 按 cover 规则把壁纸裁切并叠上与页面等效的暗化，作为雨滴折射的底图 */
-  function bakeBackdrop(url, dim) {
+  /* 按 cover 规则把壁纸裁切、按模糊度虚化，再叠上与页面等效的暗化，作为雨滴折射的底图 */
+  function bakeBackdrop(url, dim, blur) {
     return new Promise(function (resolve) {
       var W = Math.min(1600, Math.max(480, Math.round(global.innerWidth)));
       var H = Math.round(W * (global.innerHeight / Math.max(1, global.innerWidth)));
@@ -127,8 +128,14 @@
         var iw = img.naturalWidth || img.width;
         var ih = img.naturalHeight || img.height;
         var scale = Math.max(W / iw, H / ih);
-        var dw = iw * scale, dh = ih * scale;
+        /* ctx.filter 在部分 WebKit 上不可用，此时静默降级为不虚化；
+           支持时把图略微放大，避免 blur 造成的虚边露出画布底色 */
+        var f = (blur > 0 && typeof ctx.filter === 'string') ? blur : 0;
+        var pad = f > 0 ? 1 + f * 0.004 : 1;
+        var dw = iw * scale * pad, dh = ih * scale * pad;
+        if (f > 0) ctx.filter = 'blur(' + f + 'px)';
         ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        if (f > 0) ctx.filter = 'none';
         paint(dim);
         resolve(cv);
       };
@@ -225,7 +232,7 @@
         applyOptions();
       }
       if (backdropUrl !== undefined) {
-        var baked = await bakeBackdrop(backdropUrl, backdropDim);
+        var baked = await bakeBackdrop(backdropUrl, backdropDim, backdropBlur);
         if (!enabled) return;
         await fx.setBackground(baked);
       }
@@ -284,12 +291,13 @@
       }
       return on;
     },
-    /* 壁纸或暗化变化时调用：重新烘焙折射底图 */
-    setBackdrop: function (url, dim) {
+    /* 壁纸、暗化或模糊度变化时调用：重新烘焙折射底图 */
+    setBackdrop: function (url, dim, blur) {
       backdropUrl = url || '';
       backdropDim = typeof dim === 'number' ? dim : 0.62;
+      backdropBlur = typeof blur === 'number' ? blur : 0;
       if (!fx || !enabled) return;
-      bakeBackdrop(backdropUrl, backdropDim).then(function (baked) {
+      bakeBackdrop(backdropUrl, backdropDim, backdropBlur).then(function (baked) {
         if (!enabled || !fx) return;
         try { fx.setBackground(baked); } catch (e) { /* 忽略 */ }
       });

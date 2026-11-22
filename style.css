@@ -106,6 +106,8 @@ body {
   top: calc(-1 * var(--safe-top, 0px));
   height: calc(100% + var(--safe-top, 0px) + var(--safe-bottom, 0px));
   background-size: cover; background-position: center; background-repeat: no-repeat;
+  /* 背景模糊度由 applyBgBlur() 写入 inline filter / transform：
+     blur 会让四边发虚，因此同时按模糊值等比放大把虚边推出视口 */
   transition: opacity .5s ease; z-index: 0;
 }
 #vignette {
@@ -166,7 +168,11 @@ html.standalone #fsRoundBtn { display: none !important; }
 #clock:hover { transform: scale(1.015) }
 #date {
   font-weight: 400; letter-spacing: .22em; color: var(--white-86);
-  margin-bottom: 34px; text-shadow: 2px 2px 5px rgba(0,0,0,.55); font-size: 22px;
+  margin-bottom: 34px; font-size: 22px;
+  /* v1.11.0：45° 斜投影——硬边层保证 iPad 等 WebKit 上可见，柔化层保留质感。
+     原先只有一层 2px 2px 5px .55，模糊大于偏移且透明，在浅色壁纸上几乎看不出。 */
+  text-shadow: 2px 2px 0 rgba(0,0,0,.55), 3px 3px 7px rgba(0,0,0,.5);
+  -webkit-text-shadow: 2px 2px 0 rgba(0,0,0,.55), 3px 3px 7px rgba(0,0,0,.5);
 }
 #date .dateWd { margin-left: .17em }
 /* v1.9.0 / v1.9.3：时间字体粗细——CSS 变量统一驱动亮段/暗段/秒数/冒号，天然同步不错位；
@@ -201,21 +207,34 @@ html.font-variable .secPreview {
 }
 #time.sec-eq .sec-wrap { font-size: 1em; opacity: 1; align-self: center; margin: 0 .0504em; gap: .0504em; padding-bottom: 0 }
 #time.sec-eq .sec-wrap .sep { font-size: .42em; font-weight: 400; opacity: .72 }
+/* v1.11.0：数码管字体专属阴影规则。
+   数码管的字形是纯亮段、没有自然投影，柔光大阴影会让字发糊且看不出层次；
+   因此关闭翻页框时完全去掉阴影，打开翻页框时才显示，并把小方框的投影加深，
+   让立体卡片感明确。其它字体不受影响。 */
+#time.segment:not(.flip) { text-shadow: none !important; }
+#time.segment.flip { text-shadow: 0 2px 18px rgba(0,0,0,.55); }
 #clock .hint {
   /* v1.9.5：提示回到名句下方（1.6/1.7 的上下顺序），不再贴着时钟把名句挤下去 */
   position: absolute; left: 50%; transform: translateX(-50%); bottom: -60px;
   font-size: 13px; letter-spacing: .14em; color: var(--white-50);
   opacity: 0; transition: opacity .3s ease; white-space: nowrap;
 }
+#clock.segFont .hint { bottom: -72px }
 #clock:hover .hint { opacity: 1 }
 /* 名句关闭时，提示回到时钟正下方的历史位置 */
 #clock.motto-off .hint { bottom: -34px }
+#clock.segFont.motto-off .hint { bottom: -34px }
 
 /* 翻页时钟小方框（可选） */
 #time.flip #tH, #time.flip #tM, #time.flip #tS {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
   background: rgba(12,16,22,.40); border: 1px solid var(--white-16); border-radius: .12em;
   padding: .22em .18em; margin: 0 .02em; box-shadow: 0 .03em .14em rgba(0,0,0,.4);
+}
+/* v1.11.0：数码管 + 翻页框时阴影明显加深（原 .4/.14em 在 iPad 上几乎看不见） */
+#time.segment.flip #tH, #time.segment.flip #tM, #time.segment.flip #tS {
+  box-shadow: 0 .06em .06em rgba(0,0,0,.55), 0 .14em .34em rgba(0,0,0,.62);
+  border-color: var(--white-22);
 }
 #time.flip #tH::after, #time.flip #tM::after, #time.flip #tS::after {
   content: ""; position: absolute; left: .14em; right: .14em; top: 50%; height: 1px; background: var(--white-16);
@@ -981,7 +1000,10 @@ input[type=range]::-moz-range-thumb {
 #mottoWrap:hover { opacity: 1 }
 #mottoText {
   font-size: 14px; letter-spacing: .08em; line-height: 1.6;
-  color: var(--white-85); font-style: italic; text-shadow: 2px 2px 4px rgba(0,0,0,.6);
+  color: var(--white-85); font-style: italic;
+  /* v1.11.0：与日期一致的 45° 双层斜投影，修复 iPad 上不显示 */
+  text-shadow: 2px 2px 0 rgba(0,0,0,.6), 3px 3px 6px rgba(0,0,0,.55);
+  -webkit-text-shadow: 2px 2px 0 rgba(0,0,0,.6), 3px 3px 6px rgba(0,0,0,.55);
   padding: 5px 14px; border-radius: 12px;
   transition: all .2s ease; cursor: pointer;
 }
@@ -1381,9 +1403,15 @@ input, textarea {
   line-height: 1.5;
 }
 #clock #date { margin-bottom: 12px; }
+/* v1.11.0：数码管字形的上下留白比其它字体少，视觉上日期/名言会贴紧时间。
+   只在该字体下补足间距，其它字体保持原样。 */
+#clock.segFont #date { margin-bottom: 20px; }
+#clock.segFont #mottoWrap { margin-top: 12px; }
 @media (max-width: 768px) {
   #countdownLine { font-size: 16px; margin-bottom: 20px; }
   #clock #date { margin-bottom: 10px; }
+  #clock.segFont #date { margin-bottom: 18px; }
+  #clock.segFont #mottoWrap { margin-top: 10px; }
 }
 
 /* ===== v1.3.2：七段数码的「未点亮段」底层 ===== */
@@ -1594,6 +1622,8 @@ input, textarea {
   /* 界面视觉重心相对屏幕中线上移量（以大时钟为基准），改这一个数即可微调 */
   --clock-lift: 21px;
 }
+/* v1.11.0：数码管下日期间距多占 8px，会让时钟中心低 4px；这里把上移量补回来 */
+body.segFont { --clock-lift: 25px; }
 
 /* 刘海与 Home 指示条：靠边元素统一让位，避免被遮住或被系统手势误触 */
 #modeBar { top: calc(18px + var(--safe-top)); }
