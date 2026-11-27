@@ -81,7 +81,7 @@ check('JS 中引用的 #id 均存在于 index.html', () => {
 check('index.html 脚本加载顺序正确（util 最先）', () => {
   const html = read('index.html');
   const order = Array.from(html.matchAll(/<script src="([^"]+)"/g), (m) => m[1].split('?')[0]);
-  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'app.js']);
+  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'intro.js', 'app.js']);
 });
 check('模式栏为时钟 / 番茄钟 / 正计时，大时钟常驻', () => {
   const html = read('index.html');
@@ -693,8 +693,8 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   // 比例自动识别、上传走裁剪、输出与触摸拖动
   assert.ok(app.includes("const CROP_RATIOS = { '16:9': 16 / 9, '4:3': 4 / 3 }"), '比例常量缺失');
   assert.ok(app.includes('function detectCropRatio()'), '缺少屏幕比例自动识别');
-  assert.ok(app.includes('openCropper(f)'), '上传未接入裁剪浮窗');
-  assert.ok(app.includes('function cropOutput()'), '缺少裁剪输出');
+  assert.ok(app.includes("openCropper(URL.createObjectURL(f), { mode: 'upload', file: f, ownUrl: true })"), '上传未接入裁剪浮窗');
+  assert.ok(app.includes('function cropRect()'), '缺少参数化裁剪输出');
   assert.ok(app.includes('setPointerCapture(ev.pointerId)'), '裁剪框不支持触摸拖动');
   assert.ok(app.includes("if (cropModalEl && cropModalEl.classList.contains('show'))"), 'Esc 未优先关闭裁剪浮窗');
   // 自定义壁纸永远在最后，网页里不再有任何占位
@@ -1051,16 +1051,25 @@ check('v1.12.2：壁纸分组滚动栏 + 作者署名', () => {
   assert.ok(html.includes('class="obCredit"') && html.includes('由 TRG 制作'), '引导页缺作者介绍');
 });
 
-check('引导页词云 + 竖滑块标注字重', () => {
-  const html = read('index.html');
-  const css = read('style.css');
-  assert.ok(html.includes('class="obCloud"') && !html.includes('obFeatures') && !html.includes('class="obGrid"'), '引导页未改成词云');
-  assert.ok(!html.includes('obFIcon') && !html.includes('obFTags') && !html.includes('obFNum'), '旧的框 / 图标 / 序号仍在');
-  ['即刻计时', '沉浸声景', '边缘待办', '界面自由'].forEach((t) => assert.ok(html.includes(t), '缺少特点 ' + t));
-  ['番茄钟', '正计时', '白噪音', '靠边滑出', '暗化模糊', '搜索'].forEach((t) => assert.ok(html.includes(t), '缺少关键词 ' + t));
-  assert.ok(css.includes('.obCloud {') && css.includes('.cwHero') && css.includes('.cwSm'), '词云字号分档缺失');
-  assert.ok(css.includes('transform: translateY(5px)') && !css.includes('.obFeature {'), '词云错位或旧卡片样式残留');
+check('引导页全屏词云动画（飘入 → 球 → 时钟）+ 竖滑块标注字重', () => {
+  const html = read('index.html'), css = read('style.css');
+  const intro = read('intro.js'), app = read('app.js');
+  assert.ok(html.includes('id="obCanvas"') && html.includes('src="intro.js?v='), '全屏动画画布 / 脚本未接入');
+  assert.ok(!html.includes('id="onboardBox"') && !html.includes('class="obCloud"'), '旧的卡片式引导仍在');
+  assert.ok(html.includes('欢迎来到TRG的自习世界') && html.includes('class="obWelcome"'), '欢迎语文案缺失');
+  assert.ok(html.includes('id="obSkipHint"') && html.includes('id="obClose"') && html.includes('class="obCredit"'),
+    '跳过提示 / 开始按钮 / 署名缺失');
+  assert.ok(css.includes('#onboard.obFinal .obWelcome') && css.includes('#obCanvas {'), '定格态 / 画布样式缺失');
   assert.ok(css.includes('font-size: 16px; font-weight: 700;'), '竖滑块标注字重未调细');
+  assert.ok(app.includes('window.StudyIntro.play({ reduced: REDUCED })'), '引导动画未接入减少动效偏好');
+  // 词库要够密集（原来只有 19 个词）
+  const words = (intro.match(/\['[^']+',\s*[0-4]\]/g) || []).length;
+  assert.ok(words >= 100, '词云条目不足，实际 ' + words);
+  assert.ok(intro.includes('function buildCloud(') && intro.includes('function sphereTarget(')
+    && intro.includes('function buildClock(') && intro.includes('function drawClockStatic('),
+    '飘入 / 凝聚成球 / 变成时钟 / 定格四幕不全');
+  assert.ok(intro.includes('GOLDEN') && intro.includes('performance.now()'), '缺少黄金角球面或动画时钟');
+  assert.ok(read('sw.js').includes("'./intro.js?v="), 'intro.js 未加入 SW 离线外壳');
 });
 
 check('番茄钟板块：无副标题 / 提示音居首 / 时分双步进 / 合并总分钟 / 跳过改名', () => {
@@ -1211,4 +1220,40 @@ check('日期卡滑块到底框线的间距与其它进度条一致', () => {
   assert.ok(css.includes('#tab-backdrop > #dateShowGroup { padding: 12px 14px 13px }'),
     '日期卡内边距未回到标准值，滑块圆点会贴着下框线');
   assert.ok(!css.includes('#tab-backdrop > #dateShowGroup { padding: 10px 14px }'), '日期卡仍是收窄的 10px 底部内边距');
+});
+check('v2.0.2：番茄钟「显示模式」整宽独占一行', () => {
+  const html = read('index.html');
+  assert.ok(/<div class="sGroup wide" id="modeSwitchGroup">/.test(html), '显示模式未加 wide，仍只占半行');
+});
+check('v2.0.2：壁纸浮窗改用 360px 缩略图，原图按需加载', () => {
+  const app = read('app.js');
+  assert.ok(app.includes('function resolveThumb(') && app.includes('resolveThumb(state.settings.bg)'),
+    '设置入口缩略图未切到小图');
+  assert.ok(app.includes('const cardUrl = b.thumb || b.url;'), '壁纸卡片未优先使用缩略图');
+  const thumbs = Array.from(app.matchAll(/thumb: '(assets\/walls\/thumbs\/[^']+)'/g), (m) => m[1]);
+  assert.ok(thumbs.length === 5, 'Vibe 氛围缩略图应为 5 张，实际 ' + thumbs.length);
+  assert.ok(app.includes('thumb: `assets/walls/thumbs/g${k}.jpg`')
+    && app.includes('thumb: `assets/walls/thumbs/p${k}.jpg`'), '动漫 / 摄影组未接入缩略图');
+  thumbs.forEach((p) => assert.ok(fs.existsSync(path.join(ROOT, p)), '缺少缩略图 ' + p));
+  const dir = path.join(ROOT, 'assets/walls/thumbs');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.jpg'));
+  assert.ok(files.length === 26, '缩略图文件应为 26 张，实际 ' + files.length);
+});
+check('v2.0.2：长按壁纸进裁剪编辑，参数化裁剪 + 原图始终保留', () => {
+  const app = read('app.js'), html = read('index.html'), css = read('style.css');
+  assert.ok(app.includes('bgCrops: {}'), '设置里缺少裁剪参数表');
+  assert.ok(app.includes('function bgCropOf(') && app.includes('function applyCropStyle(')
+    && app.includes('function refreshBgCrop('), '参数化裁剪的核心函数不全');
+  assert.ok(app.includes('applyCropStyle(elBg, url, bgCropOf(state.settings.bg))'),
+    '主背景未应用裁剪参数（改裁剪框不会即时生效）');
+  assert.ok(app.includes('function openBgEditor(') && app.includes('openBgEditor(b)'),
+    '长按壁纸未接入裁剪编辑');
+  assert.ok(app.includes('mode: \'edit\'') && app.includes('longFired'), '缺少编辑态或长按判定');
+  assert.ok(app.includes('function cropRect()') && !app.includes('function cropOutput()'),
+    '裁剪结果仍被烘焙成新图片，原图无法恢复');
+  assert.ok(app.includes('compressImage(st.file)'), '上传未保存完整原图');
+  assert.ok(app.includes('delete state.settings.bgCrops[id]'), '缺少恢复原图逻辑');
+  assert.ok(html.includes('id="cropRestore"') && html.includes('id="cropNote"'), '恢复原图按钮 / 提示缺失');
+  assert.ok(css.includes('.cropNote.show') && css.includes('#cropRestore { margin-right: auto }'),
+    '裁剪浮窗新样式缺失');
 });

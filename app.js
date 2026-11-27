@@ -20,25 +20,29 @@
   /* v1.12.2：壁纸选择按分组展示（每组一条横向滚动栏）。
      组 1「默认」纯黑；组 2「Vibe 氛围」现有都市夜景；组 3「作者摄影作品」待补图。
      此前两张定稿（书桌·黄昏 / 窗前·碧绿田野）已从列表移除。 */
+  /* thumb：浮窗卡片与设置入口缩略图用的 360px 小图（约 0.36 MB / 26 张）。
+     原图只在选中作为主背景时才下载，避免打开浮窗就拉 6.4 MB 大图。 */
   const DEFAULT_BGS = [
     { id: 'black',             name: '默认·纯黑',      url: 'black',             group: 'default' },
-    { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg', group: 'vibe' },
-    { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg', group: 'vibe' },
-    { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg',  group: 'vibe' },
-    { id: 'city_sunny',        name: '高楼俯瞰',       url: 'assets/city_sunny_real.jpg',      group: 'vibe' },
-    { id: 'city_night',        name: '高楼俯瞰·夜空',  url: 'assets/city_night_real.jpg',      group: 'vibe' }
+    { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night2.jpg', group: 'vibe' },
+    { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night1.jpg', group: 'vibe' },
+    { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg',  thumb: 'assets/walls/thumbs/v_desk_window_dusk.jpg', group: 'vibe' },
+    { id: 'city_sunny',        name: '高楼俯瞰',       url: 'assets/city_sunny_real.jpg',      thumb: 'assets/walls/thumbs/v_city_sunny.jpg',       group: 'vibe' },
+    { id: 'city_night',        name: '高楼俯瞰·夜空',  url: 'assets/city_night_real.jpg',      thumb: 'assets/walls/thumbs/v_city_night.jpg',       group: 'vibe' }
   ];
   /* v2.0.2：宫崎骏动漫（卡片不显示名字，入口行显示组名）+ 作者摄影作品（名字即原文件名） */
   const GHIBLI_COUNT = 13;
   for (let gi = 1; gi <= GHIBLI_COUNT; gi++) {
     const k = String(gi).padStart(2, '0');
-    DEFAULT_BGS.push({ id: `ghibli_${k}`, name: '', noTag: true, group: 'ghibli', url: `assets/walls/ghibli/g${k}.jpg` });
+    DEFAULT_BGS.push({ id: `ghibli_${k}`, name: '', noTag: true, group: 'ghibli',
+      url: `assets/walls/ghibli/g${k}.jpg`, thumb: `assets/walls/thumbs/g${k}.jpg` });
   }
   [
     ['01', '暮叶桥海'], ['02', '桥下花海'], ['03', '桥夜摇曳'], ['04', '于草地呼吸'],
     ['05', '花之呼吸'], ['06', '绿园寻踪'], ['07', '行远将至'], ['08', '求是一路']
   ].forEach(([k, nm]) => {
-    DEFAULT_BGS.push({ id: `photo_${k}`, name: nm, group: 'photo', url: `assets/walls/photo/p${k}.jpg` });
+    DEFAULT_BGS.push({ id: `photo_${k}`, name: nm, group: 'photo',
+      url: `assets/walls/photo/p${k}.jpg`, thumb: `assets/walls/thumbs/p${k}.jpg` });
   });
   const BG_GROUPS = [
     { id: 'default', name: '默认' },
@@ -232,7 +236,9 @@
     soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
     targetTitle: '目标', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
-    pomoTimeStyle: 'adaptive', swTimeStyle: 'adaptive', clockWeight: 700
+    pomoTimeStyle: 'adaptive', swTimeStyle: 'adaptive', clockWeight: 700,
+    /* 参数化裁剪：只记归一化矩形，不改动原图文件，随时可恢复 */
+    bgCrops: {}
   }, loadSettings());
 
   // 兼容迁移历史版本废弃的壁纸 id
@@ -390,6 +396,62 @@
     return 'black';
   }
 
+  /* 缩略图解析：浮窗卡片 / 设置入口只用 360px 小图，主背景仍走 resolveBg 的原图 */
+  function resolveThumb(bgId) {
+    const c = state.customBgs || [];
+    for (let i = 0; i < c.length; i++) if (c[i].id === bgId) return c[i].thumb || c[i].url;
+    for (let j = 0; j < DEFAULT_BGS.length; j++) {
+      if (DEFAULT_BGS[j].id === bgId) return DEFAULT_BGS[j].thumb || DEFAULT_BGS[j].url;
+    }
+    return 'black';
+  }
+
+  /* ===== 参数化裁剪 =====
+     裁剪框只存成归一化矩形 {x,y,w,h}（相对完整原图），用 background-size / position
+     显示。预设壁纸的文件、IndexedDB 里的完整自定义原图都绝不被改动，
+     「恢复原图」只要删掉这个矩形就能回到未裁剪状态。 */
+  function bgCropOf(bgId) {
+    const m = state.settings.bgCrops;
+    const r = m && m[bgId];
+    if (!r) return null;
+    const num = (v) => typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1.001;
+    if (!num(r.x) || !num(r.y) || !num(r.w) || !num(r.h) || r.w < 0.05 || r.h < 0.05) return null;
+    return r;
+  }
+
+  function applyCropStyle(el, url, rect) {
+    if (!el) return;
+    if (!rect || !url || url === 'black') {
+      el.style.backgroundSize = 'cover';
+      el.style.backgroundPosition = 'center';
+      return;
+    }
+    const probe = new Image();
+    probe.onload = () => {
+      const natW = probe.naturalWidth, natH = probe.naturalHeight;
+      if (!natW || !natH) return;
+      const CW = el.clientWidth || window.innerWidth;
+      const CH = el.clientHeight || window.innerHeight;
+      const rw = U.clamp(rect.w, 0.05, 1) * natW;
+      const rh = U.clamp(rect.h, 0.05, 1) * natH;
+      const s = Math.max(CW / rw, CH / rh);
+      const sw = natW * s, sh = natH * s;
+      const px = CW / 2 - (rect.x + rect.w / 2) * sw;
+      const py = CH / 2 - (rect.y + rect.h / 2) * sh;
+      el.style.backgroundSize = sw.toFixed(1) + 'px ' + sh.toFixed(1) + 'px';
+      el.style.backgroundPosition = px.toFixed(1) + 'px ' + py.toFixed(1) + 'px';
+    };
+    probe.src = url;
+  }
+
+  function refreshBgCrop() {
+    const id = state.settings.bg;
+    const rect = bgCropOf(id);
+    applyCropStyle(elBg, resolveBg(id), rect);
+    const t = $('#bgThumb');
+    if (t) applyCropStyle(t, resolveThumb(id), rect);
+  }
+
   /* 背景模糊度：滤镜与等比放大一起写入，放大是为了不让虚边露出底色。
      设置值仍是原来的 0–20px（效果不变），只是界面用 0–100% 表示：
      20px = 100%，滑块百分比 ÷ 5 即得 px。 */
@@ -418,17 +480,21 @@
   function renderBgThumb() {
     const t = $('#bgThumb');
     if (!t) return;
-    const url = resolveBg(state.settings.bg);
+    const url = resolveThumb(state.settings.bg);
     if (!url || url === 'black') {
       if (t.dataset.url !== 'black') {
         t.dataset.url = 'black';
         t.style.backgroundImage = 'none';
       }
+      applyCropStyle(t, 'black', null);
       return;
     }
-    if (t.dataset.url === url) return;
-    t.dataset.url = url;
-    t.style.backgroundImage = 'url("' + url + '")';
+    if (t.dataset.url !== url) {
+      t.dataset.url = url;
+      t.style.backgroundImage = 'url("' + url + '")';
+    }
+    /* 入口缩略图也跟着裁剪参数走，所见即所得 */
+    applyCropStyle(t, url, bgCropOf(state.settings.bg));
   }
 
   function applyBg() {
@@ -437,6 +503,8 @@
     elVignette.style.opacity = U.clamp(state.settings.dim, 0, 1, 0.62);
     syncWindowRainBackdrop();
     renderBgThumb();
+    /* 参数化裁剪：即使壁纸没换（url === _appliedBg）也要重算，改完裁剪框立即生效 */
+    applyCropStyle(elBg, url, bgCropOf(state.settings.bg));
     if (url === _appliedBg) return;
 
     if (url === 'black') {
@@ -519,6 +587,15 @@
     updateDbHint();
   }
 
+  /* 长按任意壁纸卡片 → 用完整原图打开裁剪编辑。
+     预设壁纸是项目自带文件、自定义壁纸是 IndexedDB 里的完整 blob，
+     两者都只被读取、永不被覆盖，所以随时能「恢复原图」。 */
+  function openBgEditor(b) {
+    const src = b.custom ? (b.url || b.objectUrl) : b.url;
+    if (!src || src === 'black') return;
+    openCropper(src, { mode: 'edit', bgId: b.id, ownUrl: false });
+  }
+
   function buildBgGrid() {
     const grid = $('#bgGrid');
     if (!grid) return;
@@ -557,17 +634,49 @@
     const makeCard = (b) => {
       const div = document.createElement('div');
       div.className = 'bgCard' + (b.id === state.settings.bg ? ' active' : '');
+      /* 卡片只显示 360px 缩略图，选为壁纸后主背景才去下载原图 */
+      const cardUrl = b.thumb || b.url;
       if (b.url === 'black') {
         div.style.backgroundColor = '#0a0c10';
-      } else if (b.url) {
-        if (lazyObserver) { div.dataset.bgUrl = b.url; lazyObserver.observe(div); }
-        else div.style.backgroundImage = `url("${b.url}")`;
+      } else if (cardUrl) {
+        if (lazyObserver) { div.dataset.bgUrl = cardUrl; lazyObserver.observe(div); }
+        else div.style.backgroundImage = `url("${cardUrl}")`;
+      }
+
+      /* 长按 520ms 进入裁剪编辑；移动超过 10px（横向滚动）或松手即取消，
+         不与「点击选中」「删除」冲突 */
+      let pressTimer = null, pressPos = null, longFired = false;
+      if (b.url !== 'black') {
+        const cancelPress = () => {
+          if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+          pressPos = null;
+        };
+        div.addEventListener('pointerdown', (ev) => {
+          if (ev.target.closest && ev.target.closest('.rm')) return;
+          if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+          longFired = false;
+          pressPos = { x: ev.clientX, y: ev.clientY };
+          pressTimer = setTimeout(() => {
+            pressTimer = null;
+            longFired = true;
+            openBgEditor(b);
+            /* 浮窗可能吞掉随后的 click，兜个底自动复位，免得影响下一次点击 */
+            setTimeout(() => { longFired = false; }, 700);
+          }, 520);
+        });
+        div.addEventListener('pointermove', (ev) => {
+          if (!pressPos) return;
+          if (Math.abs(ev.clientX - pressPos.x) > 10 || Math.abs(ev.clientY - pressPos.y) > 10) cancelPress();
+        });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => div.addEventListener(t, cancelPress));
+        div.addEventListener('contextmenu', (ev) => ev.preventDefault());
       }
 
       if (b.custom) {
         div.innerHTML = '<span class="tag">自定义</span><button class="rm" title="删除此背景" aria-label="删除此自定义壁纸">✕</button>';
         div.onclick = (e) => {
           if (e.target.classList.contains('rm')) return;
+          if (longFired) { longFired = false; return; }
           state.settings.bg = b.id; saveSettings(); buildBgGrid(); applyBg();
         };
         div.querySelector('.rm').onclick = async (e) => {
@@ -576,6 +685,7 @@
           if (window.StudyDB) await window.StudyDB.deleteBg(b.id);
           if (b.objectUrl) URL.revokeObjectURL(b.objectUrl);
           state.customBgs = state.customBgs.filter((x) => x.id !== b.id);
+          if (state.settings.bgCrops) delete state.settings.bgCrops[b.id];
           if (state.settings.bg === b.id) { state.settings.bg = 'black'; _appliedBg = null; }
           saveSettings(); buildBgGrid(); applyBg();
         };
@@ -588,6 +698,7 @@
           div.appendChild(tag);
         }
         div.onclick = () => {
+          if (longFired) { longFired = false; return; }
           state.settings.bg = b.id; saveSettings(); buildBgGrid(); applyBg();
         };
       }
@@ -703,7 +814,8 @@
         stage: $('#cropStage'), img: $('#cropImg'), frame: $('#cropFrame'),
         zoom: $('#cropZoom'), zoomVal: $('#cropZoomVal'),
         ratioBtns: Array.prototype.slice.call(document.querySelectorAll('.cropRatioBtn')),
-        cancel: $('#cropCancel'), confirm: $('#cropConfirm')
+        title: $('#cropTitle'), note: $('#cropNote'),
+        cancel: $('#cropCancel'), confirm: $('#cropConfirm'), restore: $('#cropRestore')
       };
     }
     return cropElsCache;
@@ -760,20 +872,29 @@
   function closeCropper() {
     const e = cropEls();
     e.modal.classList.remove('show');
-    if (cropState && cropState.srcUrl) URL.revokeObjectURL(cropState.srcUrl);
+    /* 只有上传态临时创建的 blob: URL 归我们回收；编辑态的预设路径 /
+       自定义壁纸长期持有的 objectUrl 绝不能 revoke */
+    if (cropState && cropState.ownUrl && cropState.srcUrl) URL.revokeObjectURL(cropState.srcUrl);
     e.img.removeAttribute('src');
     cropState = null;
     e.confirm.disabled = false;
   }
 
-  function openCropper(file) {
+  /* srcUrl 可以是上传时的临时 blob: URL，也可以是已有壁纸的原图路径 / objectUrl。
+     opts: { mode:'upload'|'edit', bgId, existingCrop, ownUrl, file } */
+  function openCropper(srcUrl, opts) {
     const e = cropEls();
     if (cropState) closeCropper();
-    const srcUrl = URL.createObjectURL(file);
+    const o = opts || {};
+    const isEdit = o.mode === 'edit';
+    if (e.title) e.title.textContent = isEdit ? '编辑壁纸 · 裁剪范围' : '裁剪新壁纸';
+    if (e.note) e.note.classList.toggle('show', isEdit);
+    if (e.restore) e.restore.style.display = (isEdit && bgCropOf(o.bgId)) ? '' : 'none';
+    e.confirm.textContent = isEdit ? '应用裁剪' : '使用这张';
     e.img.onload = () => {
       const natW = e.img.naturalWidth, natH = e.img.naturalHeight;
       if (!natW || !natH) {
-        URL.revokeObjectURL(srcUrl);
+        if (o.ownUrl) URL.revokeObjectURL(srcUrl);
         alert('图片解码失败，请换一张重试');
         return;
       }
@@ -781,43 +902,45 @@
       e.modal.classList.add('show');
       cropLayoutStage(natW, natH);
       cropState = {
-        srcUrl: srcUrl, natW: natW, natH: natH,
+        srcUrl: srcUrl, ownUrl: !!o.ownUrl, file: o.file || null,
+        mode: isEdit ? 'edit' : 'upload', bgId: o.bgId || null,
+        natW: natW, natH: natH,
         stageW: e.stage.clientWidth, stageH: e.stage.clientHeight,
         x: 0, y: 0, w: 0, h: 0, zoom: 1, ratio: detectCropRatio()
       };
-      /* 显示图 → 原图的倍率，裁剪时用它把框坐标换算回真实像素 */
-      cropState.scale = natW / cropState.stageW;
-      cropFit(cropState.ratio, 1, false);
-      e.zoom.value = '100';
-      /* 比例由按钮高亮表达，不再显示说明行 */
+      const prev = isEdit ? bgCropOf(o.bgId) : null;
+      if (prev) {
+        /* 已裁剪过的壁纸：框回到上次的位置与大小，可直接继续改或恢复 */
+        cropState.x = prev.x * cropState.stageW;
+        cropState.y = prev.y * cropState.stageH;
+        cropState.w = prev.w * cropState.stageW;
+        cropState.h = prev.h * cropState.stageH;
+        cropState.zoom = U.clamp(Math.max(prev.w, prev.h), 0.3, 1);
+        cropClamp(cropState);
+        e.zoom.value = String(Math.round(cropState.zoom * 100));
+      } else {
+        cropFit(cropState.ratio, 1, false);
+        e.zoom.value = '100';
+      }
       cropRender();
     };
     e.img.onerror = () => {
-      URL.revokeObjectURL(srcUrl);
+      if (o.ownUrl) URL.revokeObjectURL(srcUrl);
       cropState = null;
       alert('图片解码失败，请换一张重试');
     };
     e.img.src = srcUrl;
   }
 
-  function cropOutput() {
-    return new Promise((resolve, reject) => {
-      const st = cropState;
-      const img = cropEls().img;
-      const sx = Math.max(0, Math.round(st.x * st.scale));
-      const sy = Math.max(0, Math.round(st.y * st.scale));
-      const sw = Math.max(1, Math.min(Math.round(st.w * st.scale), st.natW - sx));
-      const sh = Math.max(1, Math.min(Math.round(st.h * st.scale), st.natH - sy));
-      const k = Math.min(1, 1920 / Math.max(sw, sh));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(sw * k));
-      c.height = Math.max(1, Math.round(sh * k));
-      c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-      c.toBlob((blob) => {
-        if (!blob) return reject(new Error('裁剪输出失败'));
-        resolve({ blob: blob, url: URL.createObjectURL(blob) });
-      }, SUPPORTS_WEBP ? 'image/webp' : 'image/jpeg', 0.85);
-    });
+  /* 只输出归一化矩形，不再把裁剪结果烘焙成新图片 —— 原图文件永远不动，
+     预设壁纸因此也能裁（不读像素，file:// 下不会污染 canvas）。 */
+  function cropRect() {
+    const st = cropState;
+    const f = (v) => +U.clamp(v, 0, 1).toFixed(4);
+    return {
+      x: f(st.x / st.stageW), y: f(st.y / st.stageH),
+      w: f(st.w / st.stageW), h: f(st.h / st.stageH)
+    };
   }
 
   (function setupCropper() {
@@ -863,16 +986,41 @@
     });
     e.cancel.addEventListener('click', closeCropper);
     e.modal.addEventListener('click', (ev) => { if (ev.target === e.modal) closeCropper(); });
+    /* 恢复原图：删掉裁剪参数即可，原图文件从未被改动 */
+    if (e.restore) e.restore.addEventListener('click', () => {
+      if (!cropState) return;
+      const id = cropState.bgId;
+      if (id && state.settings.bgCrops) delete state.settings.bgCrops[id];
+      if (id) state.settings.bg = id;
+      saveSettings(); applyBg(); buildBgGrid();
+      closeCropper();
+    });
     e.confirm.addEventListener('click', () => {
       if (!cropState) return;
+      const st = cropState;
+      const rect = cropRect();
+      if (!state.settings.bgCrops || typeof state.settings.bgCrops !== 'object') state.settings.bgCrops = {};
       e.confirm.disabled = true;
-      cropOutput().then((result) => {
+
+      if (st.mode === 'edit') {
+        /* 编辑已有壁纸：只写裁剪参数，原图不动；顺手选中它好立刻看到效果 */
+        state.settings.bgCrops[st.bgId] = rect;
+        state.settings.bg = st.bgId;
+        saveSettings(); applyBg(); buildBgGrid();
+        closeCropper();
+        e.confirm.disabled = false;
+        return;
+      }
+
+      /* 上传：存的是完整原图（压缩但绝不裁剪），裁剪同样只作为参数保存 */
+      compressImage(st.file).then((full) => {
         const id = 'custom_' + Date.now();
-        const item = { id: id, name: '自定义', blob: result.blob, created_at: Date.now() };
+        const item = { id: id, name: '自定义', blob: full.blob, created_at: Date.now() };
         const saving = window.StudyDB ? window.StudyDB.saveBg(item) : Promise.resolve(null);
         return Promise.resolve(saving).then((ok) => {
           if (!ok) state.dbAvailable = false;
-          state.customBgs.push(Object.assign({}, item, { url: result.url, objectUrl: result.url }));
+          state.customBgs.push(Object.assign({}, item, { url: full.url, objectUrl: full.url }));
+          state.settings.bgCrops[id] = rect;
           state.settings.bg = id;
           saveSettings(); buildBgGrid(); applyBg(); updateDbHint();
           closeCropper();
@@ -892,8 +1040,8 @@
       if (!/^image\//.test(f.type)) { alert('请选择有效的图片文件'); return; }
       if (f.size > MAX_UPLOAD_BYTES) { alert('图片过大（上限 20 MB），请压缩后再上传'); return; }
 
-      /* 先进入裁剪界面，确认后再压缩保存 */
-      openCropper(f);
+      /* 先进入裁剪界面；确认后保存的是完整原图，裁剪只记参数 */
+      openCropper(URL.createObjectURL(f), { mode: 'upload', file: f, ownUrl: true });
     });
   }
 
@@ -2318,8 +2466,15 @@
 
   /* ===== 新手引导 ===== */
   const onboardEl = $('#onboard');
-  function showOnboard() { if (onboardEl) onboardEl.classList.add('show'); }
-  function hideOnboard() { if (onboardEl) onboardEl.classList.remove('show'); }
+  function showOnboard() {
+    if (onboardEl) onboardEl.classList.add('show');
+    /* 全屏词云动画：字飘入 → 凝聚成球 → 变成时钟；减少动效偏好直接定格 */
+    if (window.StudyIntro) window.StudyIntro.play({ reduced: REDUCED });
+  }
+  function hideOnboard() {
+    if (onboardEl) onboardEl.classList.remove('show');
+    if (window.StudyIntro) window.StudyIntro.stop();
+  }
   function closeOnboard() { hideOnboard(); try { localStorage.setItem(OBKEY, '1'); } catch (e) {} }
   function setupOnboard() {
     let seen = false;
@@ -3105,6 +3260,8 @@
     window.addEventListener('resize', () => {
       clearTimeout(relayoutTimer);
       relayoutTimer = setTimeout(relayoutForViewport, 140);
+      /* 裁剪用 px 定位，窗口尺寸变了要按新尺寸重算，否则裁剪区域会偏 */
+      refreshBgCrop();
       if (window.StudyWindowRain) window.StudyWindowRain.resize();
     });
     hydrateTimers();

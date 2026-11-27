@@ -607,6 +607,11 @@ html.font-variable .clockPreview {
 }
 #cropBox::-webkit-scrollbar { width: 0; height: 0; display: none }
 #cropBox .fdLabel { font-size: 13px; letter-spacing: .08em; color: var(--white-60); margin-bottom: 8px }
+/* 编辑已有壁纸时才出现的一行提示：说明原图不会被改动 */
+.cropNote { display: none; margin: -2px 0 12px; font-size: 12px; letter-spacing: .04em; color: var(--white-45) }
+.cropNote.show { display: block }
+/* 「恢复原图」靠左，与右侧 取消 / 使用这张 分开 */
+#cropRestore { margin-right: auto }
 .cropRatios { display: flex; gap: 10px; margin-bottom: 14px }
 .cropRatioBtn {
   padding: 8px 20px; border-radius: 10px; border: 1px solid var(--white-18);
@@ -742,6 +747,8 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   scroll-snap-align: start;
   border-radius: 10px; overflow: hidden;
   cursor: pointer; transition: transform .2s, box-shadow .2s;
+  /* 长按进裁剪编辑：屏蔽系统菜单与文字选择，免得移动端弹出长按菜单 */
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   /* 深色底 + no-repeat：亚像素取整时边缘只会混向暗色，不会冒出亮边或重复的图边 */
   background-color: #0a0c10; background-repeat: no-repeat;
   background-size: cover; background-position: center;
@@ -825,53 +832,51 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .miniHint { font-size: 11px; color: var(--white-40); margin-top: 6px; letter-spacing: .05em }
 #fileInput { display: none }
 
-/* ===== 新手引导 ===== */
+/* ===== 新手引导：全屏词云动画（intro.js） ===== */
 #onboard {
   position: fixed; inset: 0; z-index: 30;
-  display: flex; align-items: center; justify-content: center;
-  opacity: 0; pointer-events: none; transition: opacity .3s ease;
-  background: rgba(0,0,0,.6);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; pointer-events: none; transition: opacity .45s ease;
+  background: radial-gradient(ellipse at 50% 42%, #16222c 0%, #0c1219 52%, #06090e 100%);
+  overflow: hidden;
 }
 #onboard.show { opacity: 1; pointer-events: auto }
-#onboardBox {
-  width: 580px; max-width: 92vw;
-  padding: 24px 26px 20px; border-radius: 18px;
-  background: rgba(18, 24, 34, .95); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-  border: 1px solid var(--white-12); box-shadow: 0 20px 60px rgba(0,0,0,.65);
-  color: #fff;
+#obCanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100% }
+/* 动画期间的跳过提示，定格后淡出 */
+.obSkipHint {
+  position: absolute; right: calc(22px + var(--safe-right, 0px));
+  bottom: calc(20px + var(--safe-bottom, 0px));
+  font-size: 12px; letter-spacing: .08em; color: var(--white-40);
+  pointer-events: none; transition: opacity .5s ease;
 }
-.obHead { text-align: center; margin-bottom: 12px }
-.obHead h2 { font-size: 20px; font-weight: 600; letter-spacing: .12em; margin: 0 0 5px }
-.obHead p { font-size: 12px; color: var(--white-50); margin: 0; letter-spacing: .18em }
-/* 词云：纯文字、无框无图标，靠字号 / 颜色 / 轻微错位形成层次 */
-.obCloud {
-  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
-  column-gap: 21px; row-gap: 15px; margin: 0 0 22px; padding: 4px 0 8px;
+#onboard.obFinal .obSkipHint { opacity: 0 }
+/* 欢迎语：动画「变成时钟」后才淡入 */
+.obWelcome {
+  position: absolute; left: 0; right: 0;
+  bottom: calc(11% + var(--safe-bottom, 0px));
+  text-align: center;
+  opacity: 0; transform: translateY(16px); pointer-events: none;
+  transition: opacity .9s ease, transform .9s ease;
 }
-.obCloud .cw { white-space: nowrap; line-height: 1.15 }
-.cwHero { font-size: 30px; font-weight: 800; color: #fff; letter-spacing: .08em }
-.cwBig  { font-size: 24px; font-weight: 800; color: #fff; letter-spacing: .06em }
-.cwKey  { font-size: 17px; font-weight: 700; color: var(--color-accent) }
-.cwMid  { font-size: 14px; font-weight: 600; color: var(--white-75) }
-.cwSm   { font-size: 11.5px; font-weight: 500; color: var(--white-45) }
-/* 轻微上下错位，让词群不像一条横排清单 */
-.obCloud .cw:nth-child(3n) { transform: translateY(5px) }
-.obCloud .cw:nth-child(4n) { transform: translateY(-6px) }
-.obCloud .cw:nth-child(7n) { transform: translateY(8px) }
-.obFoot { display: flex; align-items: center; justify-content: center }
+#onboard.obFinal .obWelcome { opacity: 1; transform: none; pointer-events: auto }
+.obWelcome h1 {
+  margin: 0 0 12px; font-size: clamp(20px, 3.2vw, 34px); font-weight: 600;
+  letter-spacing: .12em; color: #fff;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, .75);
+}
+.obSub { margin: 0 0 24px; font-size: 12px; letter-spacing: .24em; color: var(--white-50) }
 .obBtn {
-  padding: 10px 32px; border: none; border-radius: 10px;
+  padding: 11px 34px; border: none; border-radius: 10px;
   background: #fff; color: #111;
   font-size: 14px; font-weight: 600; letter-spacing: .06em;
   cursor: pointer; transition: background .2s, transform .1s;
 }
 .obBtn:hover { background: #e8e8e8 }
 .obBtn:active { transform: scale(.97) }
-/* 作者一句话介绍：淡显在按钮下方 */
+/* 作者一句话介绍：淡显在屏幕最下方 */
 .obCredit {
-  margin: 14px 0 0; text-align: center;
-  font-size: 11px; letter-spacing: .04em; line-height: 1.5;
+  position: absolute; left: 0; right: 0;
+  bottom: calc(16px + var(--safe-bottom, 0px)); margin: 0;
+  text-align: center; font-size: 11px; letter-spacing: .04em; line-height: 1.5;
   color: var(--white-35);
 }
 
@@ -1102,16 +1107,10 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 /* ===== 响应式适配 ===== */
 @media (max-width: 768px) {
-  /* 新手引导适配 */
-  #onboardBox { padding: 20px 18px 18px }
-  .obCloud { column-gap: 14px; row-gap: 11px; margin-bottom: 16px }
-  .cwHero { font-size: 24px }
-  .cwBig  { font-size: 20px }
-  .cwKey  { font-size: 15px }
-  .cwMid  { font-size: 13px }
-  .cwSm   { font-size: 11px }
-  .obFoot { flex-direction: column; gap: 14px; align-items: stretch }
-  .obBtn { width: 100% }
+  /* 新手引导：词云由 canvas 按视口自适应，窄屏只收紧欢迎语 */
+  .obWelcome { bottom: calc(13% + var(--safe-bottom, 0px)); padding: 0 18px }
+  .obWelcome h1 { font-size: clamp(18px, 5.2vw, 26px); letter-spacing: .08em }
+  .obBtn { width: 100%; max-width: 300px }
 
   /* 时钟与日期调整 */
   #clock { padding: 16px 20px }
@@ -2178,12 +2177,6 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
     /* 底部多留出左下角版本号小字的位置 */
     padding: 18px 16px calc(24px + var(--safe-bottom));
     border-radius: 20px;
-  }
-  #onboardBox {
-    width: 94vw; max-width: 94vw;
-    max-height: calc(100vh - var(--safe-top) - 24px);
-    max-height: calc(100dvh - var(--safe-top) - 24px);
-    padding: 20px 18px calc(16px + var(--safe-bottom));
   }
   #fontDetailBox, #bgDetailBox {
     width: 94vw; max-width: 94vw;

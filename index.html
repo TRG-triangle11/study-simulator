@@ -349,7 +349,7 @@
     <!-- Tab 3: 番茄钟（时长 / 正计时） -->
     <div class="sTabPane bento" id="tab-focus">
       <!-- v1.7.8：触摸设备的主界面模式切换（桌面仍用顶部模式栏与快捷键，此组自动隐藏） -->
-      <div class="sGroup" id="modeSwitchGroup">
+      <div class="sGroup wide" id="modeSwitchGroup">
         <div class="sLabel">显示模式</div>
         <div class="sideOpts" style="display:flex">
           <button class="sideOpt active" data-mode="clock">时钟</button>
@@ -548,40 +548,15 @@
 
 <!-- 新手引导 -->
 <div id="onboard" role="dialog" aria-modal="true" aria-label="自习模拟器使用指引">
-  <div id="onboardBox">
-    <div class="obHead">
-      <h2>自习模拟器</h2>
-      <p>极简 · 沉浸 · 专注</p>
-    </div>
-
-    <div class="obCloud" aria-label="核心特点">
-      <span class="cw cwSm">时钟</span>
-      <span class="cw cwHero">即刻计时</span>
-      <span class="cw cwKey">番茄钟</span>
-      <span class="cw cwMid">正计时</span>
-
-      <span class="cw cwSm">雨声</span>
-      <span class="cw cwHero">沉浸声景</span>
-      <span class="cw cwSm">壁炉</span>
-      <span class="cw cwSm">潮汐</span>
-      <span class="cw cwKey">白噪音</span>
-
-      <span class="cw cwBig">边缘待办</span>
-      <span class="cw cwMid">靠边滑出</span>
-      <span class="cw cwSm">随手记</span>
-
-      <span class="cw cwBig">界面自由</span>
-      <span class="cw cwMid">壁纸</span>
-      <span class="cw cwMid">字体</span>
-      <span class="cw cwMid">暗化模糊</span>
-      <span class="cw cwKey">搜索</span>
-    </div>
-
-    <div class="obFoot">
-      <button class="obBtn" id="obClose">开始专注自习</button>
-    </div>
-    <p class="obCredit">由 TRG 制作 · 愿每一次专注，都让你离想成为的自己更近一点。</p>
+  <!-- 全屏词云动画：字飘入 → 凝聚成球 → 变成时钟（intro.js） -->
+  <canvas id="obCanvas" aria-hidden="true"></canvas>
+  <div class="obSkipHint" id="obSkipHint">点击任意处跳过动画</div>
+  <div class="obWelcome">
+    <h1>欢迎来到TRG的自习世界</h1>
+    <p class="obSub">极简 · 沉浸 · 专注</p>
+    <button class="obBtn" id="obClose">开始专注自习</button>
   </div>
+  <p class="obCredit">由 TRG 制作 · 愿每一次专注，都让你离想成为的自己更近一点。</p>
 </div>
 
 <!-- 字体选择详情浮窗 -->
@@ -610,7 +585,8 @@
 <!-- 自定义壁纸裁剪浮窗：按屏幕比例锁定 16:9 / 4:3 -->
 <div id="cropModal" role="dialog" aria-modal="true" aria-label="裁剪自定义壁纸">
   <div id="cropBox">
-    <div class="fdLabel">裁剪壁纸</div>
+    <div class="fdLabel" id="cropTitle">裁剪壁纸</div>
+    <p class="cropNote" id="cropNote">原图始终保留，可随时「恢复原图」</p>
     <div class="cropRatios" role="group" aria-label="裁剪比例">
       <button type="button" class="cropRatioBtn" data-ratio="16:9">16:9</button>
       <button type="button" class="cropRatioBtn" data-ratio="4:3">4:3</button>
@@ -628,6 +604,7 @@
       <span id="cropZoomVal">100%</span>
     </div>
     <div class="fdBtns">
+      <button class="fdBtn back" id="cropRestore" type="button" style="display:none">恢复原图</button>
       <button class="fdBtn back" id="cropCancel" type="button">取消</button>
       <button class="fdBtn apply" id="cropConfirm" type="button">使用这张</button>
     </div>
@@ -683,6 +660,7 @@
 <script src="ambient.js?v=2.0.1"></script>
 <script src="particles.js?v=2.0.1"></script>
 <script src="window-rain.js?v=2.0.1"></script>
+<script src="intro.js?v=2.0.1"></script>
 <script src="app.js?v=2.0.1"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */

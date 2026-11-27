@@ -35,6 +35,7 @@ const SHELL = [
   './ambient.js?v=2.0.1',
   './particles.js?v=2.0.1',
   './window-rain.js?v=2.0.1',
+  './intro.js?v=2.0.1',
   './app.js?v=2.0.1',
   './manifest.webmanifest',
   './assets/icons/app-icon-192.png',
