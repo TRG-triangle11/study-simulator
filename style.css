@@ -1375,9 +1375,11 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 #tab-backdrop > #fxGroup   { grid-column: 1 / -1; grid-row: 3 }
 /* 屏幕效果下方：日期显示整宽单栏（两张卡都没有标题，只留内容） */
 #tab-backdrop > #dateShowGroup { grid-column: 1 / -1; grid-row: 4 }
-/* 去掉标题后不再需要标题下方的 8px 间距，上下内边距同步收一点，卡片贴合内容 */
+/* 去掉标题后不再需要标题下方的 8px 间距。
+   日期卡内最后一行是滑块：内边距必须回到其它卡片的默认 12/14/13，
+   否则滑块圆点会贴着下框线（只有约 4px），跟别的进度条不一致。 */
 #tab-backdrop > #fxGroup { padding: 8px 14px }
-#tab-backdrop > #dateShowGroup { padding: 10px 14px }
+#tab-backdrop > #dateShowGroup { padding: 12px 14px 13px }
 /* 日期字号 / 字间距：标题与滑块拉开到 20px（面板伸长后不再挤在一起） */
 #dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }
 /* 三个子开关等宽横排；滑块收窄，免得在整宽卡片里拉成一条长线 */

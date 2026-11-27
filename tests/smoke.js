@@ -1204,3 +1204,11 @@ check('设置面板高度随视口自适应，日期标题与滑块间距拉开'
   assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }'),
     '日期字号 / 字间距标题与滑块间距未拉开到 20px');
 });
+check('日期卡滑块到底框线的间距与其它进度条一致', () => {
+  const css = read('style.css');
+  const standard = css.slice(css.indexOf('.sBody > .sTabPane > .sGroup {'), css.indexOf('.sBody > .sTabPane > .sGroup.wide'));
+  assert.ok(standard.includes('padding: 12px 14px 13px'), '卡片默认内边距已变，需同步校核日期卡');
+  assert.ok(css.includes('#tab-backdrop > #dateShowGroup { padding: 12px 14px 13px }'),
+    '日期卡内边距未回到标准值，滑块圆点会贴着下框线');
+  assert.ok(!css.includes('#tab-backdrop > #dateShowGroup { padding: 10px 14px }'), '日期卡仍是收窄的 10px 底部内边距');
+});
