@@ -570,10 +570,13 @@ console.log('\n[3] 资源文件完整性');
 check('v1.9.1：字体顺序 / 字重档位滑块 / 单档字体置灰', () => {
   const app = read('app.js');
   const html = read('index.html');
-  // Outfit 移到第二位，其余顺移
+  // Harmony / Outfit 前两位，Futura / Barlow 三四位，其余顺移
   const fontsBlock = (app.match(/const FONTS = \[([\s\S]*?)\n  \];/) || [])[1] || '';
   const order = Array.from(fontsBlock.matchAll(/\{ id: '(\w+)'/g), (m) => m[1]);
-  assert.deepStrictEqual(order, ['modern', 'outfit', 'dseg7', 'spacemono', 'plexmono', 'futura', 'barlow', 'avenir'], '字体顺序不符');
+  assert.deepStrictEqual(order, ['modern', 'outfit', 'futura', 'barlow', 'dseg7', 'spacemono', 'plexmono', 'avenir'], '字体顺序不符');
+  assert.ok(fontsBlock.includes("name: 'Harmony'") && !fontsBlock.includes('现代无衬线'), '首款字体名未改成 Harmony');
+  assert.ok(fontsBlock.includes("name: 'Outfit'") && !fontsBlock.includes('圆润数字'), '第二款字体名未简化为 Outfit');
+  assert.ok(html.includes('id="feCurName">Harmony<'), '字体入口静态兜底文案未同步');
   // 档位滑块（索引 0..n-1），界面不出现 100-900 数字与说明行
   assert.ok(html.includes('id="clockWeightRange" min="0" max="5" step="1"'), '字重滑块不是档位式');
   assert.ok(html.includes('id="clockWeightVal"') && !html.includes('clockWeightOut'), '字重状态未改为标签显示');

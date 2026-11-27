@@ -47,24 +47,23 @@
     { id: 'ghibli', name: '宫崎骏动漫' }
   ];
 
-  /* ===== 字体方案（Outfit 第二位、真可变字体；stops 为固定档位 / 状态词表） ===== */
+  /* ===== 字体方案（Harmony / Outfit 前两位，Futura / Barlow 三四位；stops 为固定档位 / 状态词表） ===== */
   const FONTS = [
-    { id: 'modern',     name: '现代无衬线',            css: '"HarmonyOS Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', sample: '12:34:56',
+    { id: 'modern',     name: 'Harmony',               css: '"HarmonyOS Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', sample: '12:34:56',
       stops: [{ w: 100, label: '极细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 700, label: '粗' }, { w: 900, label: '极粗' }] },
-    { id: 'outfit',     name: '圆润数字 (Outfit)',      css: '"Outfit", "Segoe UI", sans-serif', sample: '12:34:56', variable: true,
+    { id: 'outfit',     name: 'Outfit',                css: '"Outfit", "Segoe UI", sans-serif', sample: '12:34:56', variable: true,
+      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
+    /* Futura / Barlow 两款几何无衬线。Futura 是 Monotype 商业字体，macOS / iOS 系统自带
+       但授权不允许随网站分发字体文件，故只引用系统名、Windows 端回退到 OFL 的 Jost；
+       Barlow 为 SIL OFL，可完整自托管 9 档字重。末尾 Avenir Next 同理（回退 Nunito Sans）。 */
+    { id: 'futura',     name: 'Futura',                css: '"Futura-Bold", "Futura", "Jost", "Segoe UI", sans-serif', sample: '12:34:56',
+      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
+    { id: 'barlow',     name: 'Barlow',                css: '"Barlow", "Segoe UI", sans-serif', sample: '12:34:56',
       stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
     { id: 'dseg7',      name: '数码管',                css: '"DSEG7 Classic", "Consolas", monospace', sample: '12:34:56', segment: true,
       stops: [{ w: 400, label: '常规' }, { w: 700, label: '粗' }] },
     { id: 'spacemono',  name: '几何等宽',              css: '"Space Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
     { id: 'plexmono',   name: '工业等宽',              css: '"IBM Plex Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
-    /* 三款几何无衬线（对应用户提供的 Futura-Bold / Barlow-Bold / AvenirNext-Bold）。
-       注意：Futura 与 Avenir Next 是 Monotype 商业字体，macOS / iOS 系统自带但授权不允许
-       把字体文件放进网站分发，所以这里只引用系统字体名、不提供 @font-face 文件；
-       Windows 端由 OFL 授权的 Jost / Nunito Sans 作视觉相近的回退。Barlow 为 OFL，可完整自托管。 */
-    { id: 'futura',     name: 'Futura',                css: '"Futura-Bold", "Futura", "Jost", "Segoe UI", sans-serif', sample: '12:34:56',
-      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
-    { id: 'barlow',     name: 'Barlow',                css: '"Barlow", "Segoe UI", sans-serif', sample: '12:34:56',
-      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
     { id: 'avenir',     name: 'Avenir Next',           css: '"AvenirNext-Bold", "Avenir Next", "Nunito Sans", "Segoe UI", sans-serif', sample: '12:34:56',
       stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] }
   ];
