@@ -17,29 +17,33 @@
   const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   /* ===== 预设默认背景 ===== */
+  /* v1.12.2：壁纸选择按分组展示（每组一条横向滚动栏）。
+     组 1「默认」纯黑；组 2「Vibe 氛围」现有都市夜景；组 3「作者摄影作品」待补图。
+     此前两张定稿（书桌·黄昏 / 窗前·碧绿田野）已从列表移除。 */
   const DEFAULT_BGS = [
-    { id: 'black',             name: '默认·纯黑',      url: 'black' },
-    { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg' },
-    { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg' },
-    { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg' },
-    { id: 'city_sunny',        name: '高楼俯瞰',       url: 'assets/city_sunny_real.jpg' },
-    { id: 'city_night',        name: '高楼俯瞰·夜空',  url: 'assets/city_night_real.jpg' },
-    /* v1.10.0：两张定稿壁纸接入。其余还没做的图不再放在网页里占位，
-       单独记在「待做壁纸清单.md」，壁纸选择里只显示真正能用的图 */
-    { id: 'desk_sunset_real',  name: '书桌·黄昏·写实', url: 'assets/desk_sunset_real.jpg' },
-    { id: 'desk_field_day',    name: '窗前·碧绿田野',  url: 'assets/desk_field_day.jpg' }
+    { id: 'black',             name: '默认·纯黑',      url: 'black',             group: 'default' },
+    { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg', group: 'vibe' },
+    { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg', group: 'vibe' },
+    { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg',  group: 'vibe' },
+    { id: 'city_sunny',        name: '高楼俯瞰',       url: 'assets/city_sunny_real.jpg',      group: 'vibe' },
+    { id: 'city_night',        name: '高楼俯瞰·夜空',  url: 'assets/city_night_real.jpg',      group: 'vibe' }
+  ];
+  const BG_GROUPS = [
+    { id: 'default', name: '默认' },
+    { id: 'vibe', name: 'Vibe 氛围' },
+    { id: 'photo', name: '作者摄影作品' }
   ];
 
   /* ===== 字体方案（Outfit 第二位、真可变字体；stops 为固定档位 / 状态词表） ===== */
   const FONTS = [
-    { id: 'modern',     name: '现代无衬线 (HarmonyOS)',    css: '"HarmonyOS Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', sample: '12:34:56',
+    { id: 'modern',     name: '现代无衬线',            css: '"HarmonyOS Sans SC", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif', sample: '12:34:56',
       stops: [{ w: 100, label: '极细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 700, label: '粗' }, { w: 900, label: '极粗' }] },
-    { id: 'outfit',     name: '圆润数字 (Outfit)',          css: '"Outfit", "Segoe UI", sans-serif', sample: '12:34:56', variable: true,
+    { id: 'outfit',     name: '圆润数字 (Outfit)',      css: '"Outfit", "Segoe UI", sans-serif', sample: '12:34:56', variable: true,
       stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
-    { id: 'dseg7',      name: '数码管 (DSEG7 Classic)',    css: '"DSEG7 Classic", "Consolas", monospace', sample: '12:34:56', segment: true,
+    { id: 'dseg7',      name: '数码管',                css: '"DSEG7 Classic", "Consolas", monospace', sample: '12:34:56', segment: true,
       stops: [{ w: 400, label: '常规' }, { w: 700, label: '粗' }] },
-    { id: 'spacemono',  name: '几何等宽 (Space Mono)',      css: '"Space Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
-    { id: 'plexmono',   name: '工业等宽 (IBM Plex Mono)',   css: '"IBM Plex Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 }
+    { id: 'spacemono',  name: '几何等宽',              css: '"Space Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
+    { id: 'plexmono',   name: '工业等宽',              css: '"IBM Plex Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 }
   ];
 
   /* ===== 励志/专注寄语 ===== */
@@ -197,13 +201,13 @@
   }
 
   const initialSettings = Object.assign({
-    mode: 'clock', font: 'modern', size: 120, flip: true,
+    mode: 'clock', font: 'modern', size: 120, flip: true, segGhost: true,
     bg: 'black', dim: 0.62, bgBlur: 0,
     showSec: true, secStyle: 'equal',
     showDate: true, dateSize: 22, dateSpacing: 0.22,
     showYear: true, showMonthDay: true, showWeekday: true,
     todoSize: 14, todoOpacity: 0.6, todoSide: 'L', showMotto: true, showCountdown: false,
-    soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5,
+    soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
     targetTitle: '距离 目标 还有', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
     pomoTimeStyle: 'adaptive', swTimeStyle: 'adaptive', clockWeight: 700
@@ -253,7 +257,7 @@
     if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
     // 兼容 v1.3.1~v1.3.3 的 { pomodoro } 结构、v1.3.0 的 { pomodoro, stopwatch } 与更早期扁平结构
     const p = t.pomodoro || t, s = t.stopwatch || {};
-    const workSec = (initialSettings.pomoWorkMin || 25) * 60;
+    const workSec = (initialSettings.pomoWorkMin || 25) * 60 + (initialSettings.pomoWorkSec || 0);
     return {
       pomodoro: {
         status: p.status === 'break' ? 'break' : 'work',
@@ -299,7 +303,7 @@
     flushPendingRecords();
   }
 
-  const persisted = loadTimers() || defaultTimers((initialSettings.pomoWorkMin || 25) * 60);
+  const persisted = loadTimers() || defaultTimers((initialSettings.pomoWorkMin || 25) * 60 + (initialSettings.pomoWorkSec || 0));
   const state = {
     settings: initialSettings,
     todos: loadTodos(),
@@ -307,8 +311,7 @@
     dbAvailable: true,
     pomodoro: persisted.pomodoro,
     stopwatch: persisted.stopwatch,
-    mottoIndex: 0,
-    zenMode: false
+    mottoIndex: 0
   };
 
   /* ===== DOM 元素 ===== */
@@ -333,6 +336,7 @@
   /* ===== 背景：异步加载，绝不阻塞主渲染 ===== */
   let _appliedBg = null;
   let lazyObserver = null;
+  let bgArrowResize = null;
 
   /* v1.7.4：App 模式启动页在壁纸就绪后淡出（网页模式 splash 从不显示，调用无副作用） */
   let _splashGone = false;
@@ -356,18 +360,53 @@
     return 'black';
   }
 
-  /* 背景模糊度：滤镜与等比放大一起写入，放大是为了不让虚边露出底色 */
+  /* 背景模糊度：滤镜与等比放大一起写入，放大是为了不让虚边露出底色。
+     设置值仍是原来的 0–20px（效果不变），只是界面用 0–100% 表示：
+     20px = 100%，滑块百分比 ÷ 5 即得 px。 */
   function applyBgBlur() {
     const b = U.clamp(state.settings.bgBlur, 0, 20, 0);
     elBg.style.filter = b > 0 ? 'blur(' + b + 'px)' : 'none';
     elBg.style.transform = 'scale(' + (1 + b * 0.004) + ')';
   }
+  const blurPctToPx = (pct) => U.clamp(parseFloat(pct) || 0, 0, 100, 0) / 5;
+  const blurPxToPct = (px) => Math.round(U.clamp(px, 0, 20, 0) * 5);
+  /* 暗化吸附档（PPT 移动元素那种靠近即吸）：0/25/50/75/100。
+     阈值 ±2%（端点 0/100 放宽到 ±3 方便触达）——只吃「快到档位」的那一下，
+     其余区间仍是无级任意值。 */
+  const DIM_SNAPS = [0, 25, 50, 75, 100];
+  function snapDim(pct) {
+    for (const s of DIM_SNAPS) {
+      const near = (s === 0 || s === 100) ? 3 : 2;
+      if (Math.abs(pct - s) <= near) return s;
+    }
+    return pct;
+  }
+
+  /* v1.11.7：设置页「选择壁纸」框的底层缩略图（不打开浮窗也能看清用的是哪张）。
+     直接按壁纸 id 解析出 url（内置相对路径 / 自定义 blob 都能用），
+     不等主背景加载完成，打开设置的那一下就是对的；纯黑壁纸只留深色底。 */
+  function renderBgThumb() {
+    const t = $('#bgThumb');
+    if (!t) return;
+    const url = resolveBg(state.settings.bg);
+    if (!url || url === 'black') {
+      if (t.dataset.url !== 'black') {
+        t.dataset.url = 'black';
+        t.style.backgroundImage = 'none';
+      }
+      return;
+    }
+    if (t.dataset.url === url) return;
+    t.dataset.url = url;
+    t.style.backgroundImage = 'url("' + url + '")';
+  }
 
   function applyBg() {
     const url = resolveBg(state.settings.bg);
     applyBgBlur();
-    elVignette.style.opacity = U.clamp(state.settings.dim, 0.15, 1, 0.62);
+    elVignette.style.opacity = U.clamp(state.settings.dim, 0, 1, 0.62);
     syncWindowRainBackdrop();
+    renderBgThumb();
     if (url === _appliedBg) return;
 
     if (url === 'black') {
@@ -467,18 +506,18 @@
     }
 
     const customCards = (state.customBgs || []).map((b) => ({
-      id: b.id, name: '自定义', url: b.url, custom: true, objectUrl: b.objectUrl
+      id: b.id, name: '自定义', url: b.url, custom: true, objectUrl: b.objectUrl, group: 'custom'
     }));
-    /* 预设壁纸在前，用户自己上传的永远排在最后；
-       网页里不再有任何「待重制」占位卡片 */
+    /* 预设壁纸在前，用户自己上传的永远排在最后（单独一组，仅在有自定义时出现） */
     const all = DEFAULT_BGS.concat(customCards);
+    const groups = BG_GROUPS.concat(customCards.length ? [{ id: 'custom', name: '我的自定义' }] : []);
 
     // 入口行显示当前壁纸名称
     const curBg = all.find((b) => b.id === state.settings.bg);
     const curNameEl = $('#bgCurName');
     if (curNameEl) curNameEl.textContent = curBg ? (curBg.custom ? '自定义壁纸' : curBg.name) : '默认壁纸';
 
-    all.forEach((b) => {
+    const makeCard = (b) => {
       const div = document.createElement('div');
       div.className = 'bgCard' + (b.id === state.settings.bg ? ' active' : '');
       if (b.url === 'black') {
@@ -512,16 +551,72 @@
           state.settings.bg = b.id; saveSettings(); buildBgGrid(); applyBg();
         };
       }
-      grid.appendChild(div);
-    });
+      return div;
+    };
 
-    const upCard = document.createElement('div');
-    upCard.className = 'bgCard upload';
-    upCard.id = 'bgUpload';
-    upCard.title = '上传自定义壁纸（压缩后保存在本地数据库）';
-    upCard.innerHTML = '<span class="upPlus">＋</span><span class="upLabel">自定义壁纸</span>';
-    upCard.onclick = () => { if (fileInput) fileInput.click(); };
-    grid.appendChild(upCard);
+    const arrowUpdaters = [];
+    groups.forEach((g) => {
+      const sec = document.createElement('section');
+      sec.className = 'bgGroup';
+      sec.dataset.group = g.id;
+      const title = document.createElement('div');
+      title.className = 'bgGroupTitle';
+      title.textContent = g.name;
+      const row = document.createElement('div');
+      row.className = 'bgRow';
+      const items = all.filter((b) => (b.group || 'default') === g.id);
+      items.forEach((b) => row.appendChild(makeCard(b)));
+      /* 上传卡片放在「默认」组：一张纯黑旁边就是「自定义壁纸」入口，最容易找到 */
+      if (g.id === 'default') {
+        const upCard = document.createElement('div');
+        upCard.className = 'bgCard upload';
+        upCard.id = 'bgUpload';
+        upCard.title = '上传自定义壁纸（压缩后保存在本地数据库）';
+        upCard.innerHTML = '<span class="upPlus">＋</span><span class="upLabel">自定义壁纸</span>';
+        upCard.onclick = () => { if (fileInput) fileInput.click(); };
+        row.appendChild(upCard);
+      }
+      /* 空组也给一条占位提示，方便后续往里填充图片 */
+      if (!items.length) {
+        const empty = document.createElement('div');
+        empty.className = 'bgEmpty';
+        empty.textContent = '图片整理中，敬请期待';
+        row.appendChild(empty);
+      }
+
+      /* 横向滚动栏两侧的小箭头：点到头自动淡出，避免露出无效按钮 */
+      const wrap = document.createElement('div');
+      wrap.className = 'bgRowWrap';
+      wrap.appendChild(row);
+      const mkArrow = (dir) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bgScrollArrow bgScroll' + (dir < 0 ? 'Prev' : 'Next');
+        b.setAttribute('aria-label', dir < 0 ? '向左滚动' : '向右滚动');
+        b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' +
+          (dir < 0 ? 'M10 3 5 8l5 5' : 'M6 3l5 5-5 5') +
+          '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        b.addEventListener('click', () => {
+          row.scrollBy({ left: dir * Math.max(row.clientWidth * 0.8, 140), behavior: REDUCED ? 'auto' : 'smooth' });
+        });
+        return b;
+      };
+      const prev = mkArrow(-1), next = mkArrow(1);
+      const upd = () => {
+        /* .bgRow 有 2px 内边距，起始 scrollLeft 可能是 2，留 4px 容差避免误显示左箭头 */
+        prev.classList.toggle('is-hidden', row.scrollLeft <= 4);
+        next.classList.toggle('is-hidden', row.scrollLeft + row.clientWidth >= row.scrollWidth - 4);
+      };
+      row.addEventListener('scroll', upd, { passive: true });
+      arrowUpdaters.push(upd);
+      wrap.appendChild(prev); wrap.appendChild(next);
+      sec.appendChild(title); sec.appendChild(wrap);
+      grid.appendChild(sec);
+    });
+    requestAnimationFrame(() => arrowUpdaters.forEach((f) => f()));
+    if (bgArrowResize) window.removeEventListener('resize', bgArrowResize);
+    bgArrowResize = () => arrowUpdaters.forEach((f) => f());
+    window.addEventListener('resize', bgArrowResize);
   }
 
   /* 上传：校验 → 压缩为 Blob → 存入 IndexedDB */
@@ -564,7 +659,7 @@
   function cropEls() {
     if (!cropElsCache) {
       cropElsCache = {
-        modal: $('#cropModal'), box: $('#cropBox'), tip: $('#cropTip'),
+        modal: $('#cropModal'), box: $('#cropBox'),
         stage: $('#cropStage'), img: $('#cropImg'), frame: $('#cropFrame'),
         zoom: $('#cropZoom'), zoomVal: $('#cropZoomVal'),
         ratioBtns: Array.prototype.slice.call(document.querySelectorAll('.cropRatioBtn')),
@@ -654,8 +749,7 @@
       cropState.scale = natW / cropState.stageW;
       cropFit(cropState.ratio, 1, false);
       e.zoom.value = '100';
-      const auto = cropState.ratio;
-      e.tip.textContent = '已按当前屏幕比例自动选择 ' + auto + ' · 拖动画框选择保留区域，可切换比例或调整大小';
+      /* 比例由按钮高亮表达，不再显示说明行 */
       cropRender();
     };
     e.img.onerror = () => {
@@ -692,7 +786,6 @@
     e.ratioBtns.forEach((b) => b.addEventListener('click', () => {
       if (!cropState) return;
       cropFit(b.dataset.ratio, cropState.zoom, true);
-      e.tip.textContent = '当前 ' + b.dataset.ratio + ' · 拖动画框选择保留区域，可切换比例或调整大小';
       cropRender();
     }));
     e.zoom.addEventListener('input', () => {
@@ -775,6 +868,54 @@
     const ghostSec = ghost.querySelector('.sec-wrap');
     if (ghostSec) ghostSec.style.display = elSecWrap.style.display;
   }
+
+  /* ===== v1.11.6：数码管「暗段阴影」开关 =====
+   * 开：88:88 的未点亮暗段铺底（原有效果，字符位置最稳）；
+   * 关：只留亮段，得到纯净数码管字形。此时 DSEG7 的等宽字符格会让只占右半的
+   *     「1」前后空出一大截，所以把每位拆成 span，单独左移「1」把空隙吃掉。 */
+  function segPlainOn() {
+    return isSegmentFont() && state.settings.segGhost === false;
+  }
+  function setDigits(el, text, force) {
+    if (!el) return;
+    const str = String(text);
+    const plain = segPlainOn() || (force === true && isSegmentFont());
+    if (!plain) {
+      /* 从拆分状态恢复成纯文本（换字体 / 重新打开暗段时） */
+      if (el.dataset.dg) {
+        delete el.dataset.dg; delete el.dataset.dgv;
+        el.textContent = str;
+        return;
+      }
+      if (el.textContent !== str) el.textContent = str;
+      return;
+    }
+    if (el.dataset.dg === 'chr' && el.dataset.dgv === str) return;
+    el.textContent = '';
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charAt(i);
+      const s = document.createElement('span');
+      s.className = ch === '1' ? 'dg dg1' : 'dg';
+      s.textContent = ch;
+      el.appendChild(s);
+    }
+    el.dataset.dg = 'chr';
+    el.dataset.dgv = str;
+  }
+  function applySegGhost() {
+    if (elTime && elTime.classList && typeof elTime.classList.toggle === 'function') {
+      elTime.classList.toggle('seg-plain', segPlainOn());
+    }
+    const sw = $('#swSegGhost');
+    if (sw) sw.checked = state.settings.segGhost !== false;
+    /* 拆分 / 还原后要立刻重画一次，否则得等下一秒才更新 */
+    if (elTH) {
+      const m = state.settings.mode;
+      if (m === 'clock') renderClockTime();
+      else if (m === 'pomodoro') renderPomodoroTime();
+      else if (m === 'stopwatch') renderStopwatchTime();
+    }
+  }
   /* ===== v1.9.2：时间字体粗细 =====
    * - Outfit 是真可变字体：滑块连续无级（100–900 任意值都是真实字形），
    *   界面只显示就近的状态词（极细 / 细 / …），不显示数字；
@@ -812,13 +953,17 @@
   function syncClockWeightUI() {
     const fn = currentFont();
     const stops = weightStops(fn);
-    const group = $('#clockWeightGroup'), range = $('#clockWeightRange'),
-          out = $('#clockWeightOut'), val = $('#clockWeightVal');
-    if (!stops || stops.length < 2) {
-      if (group) group.style.display = 'none';  // 调了没有效果，整组不显示
+    const block = $('#clockWeightGroup'), range = $('#clockWeightRange'), val = $('#clockWeightVal');
+    const usable = !!(stops && stops.length >= 2);
+    /* v1.11.1：不支持多档粗细的字体不再整块隐藏，而是把滑块置灰并禁用，
+       与左半的字号滑块保持同一行的对齐关系。 */
+    if (block) block.classList.toggle('is-disabled', !usable);
+    if (range) range.disabled = !usable;
+    if (!usable) {
+      if (val) val.textContent = '固定';
+      paintRange(range);
       return;
     }
-    if (group) group.style.display = '';
     const w = clockWeightValue();
     let label;
     if (fn.variable) {
@@ -835,8 +980,8 @@
       }
       label = stops[idx].label;
     }
-    if (out) out.textContent = label;
     if (val) val.textContent = label;
+    paintRange(range);
   }
   function applyFont() {
     const fn = currentFont();
@@ -848,6 +993,8 @@
        静态字体带上该属性会被 iPad Safari 判定为不匹配，整体回退系统字体。 */
     if (rootEl.classList && typeof rootEl.classList.toggle === 'function') {
       rootEl.classList.toggle('font-variable', !!fn.variable);
+      /* v1.11.6：数码管专属的「暗段阴影」一行只在选中数码管时出现 */
+      rootEl.classList.toggle('seg-font', !!fn.segment);
     }
     if (rootEl.style && typeof rootEl.style.setProperty === 'function') {
       rootEl.style.setProperty('--clock-weight', String(w));
@@ -856,6 +1003,7 @@
     }
     if (feCurName) feCurName.textContent = fn.name;
     syncClockWeightUI();
+    applySegGhost();   // 换字体后要还原 / 重建逐位数字
     applySecStyle();
     applyClockSize(); // 字重改变会改变数字宽度，重新按可用宽度回缩
   }
@@ -870,9 +1018,25 @@
       const c = document.createElement('div');
       c.className = 'fdCard' + (fn.id === state.settings.font ? ' active' : '');
       const pre = document.createElement('div');
-      pre.className = 'fdPre' + (fn.segment ? ' segment' : ''); pre.textContent = fn.sample; pre.style.fontFamily = fn.css;
+      pre.className = 'fdPre' + (fn.segment ? ' segment' : '');
+      /* v1.11.1：预览改为手机状态栏时间 9:41，卡片按壁纸选择界面做成小矩形块 */
+      if (fn.segment) {
+        /* v1.11.6：数码管的「1」只占字符格右半，整串排会有个大缺口，
+           逐位拆开并对 1 左移补偿，卡面才和其他字体一样紧凑。 */
+        String('9:41').split('').forEach((ch) => {
+          const s = document.createElement('span');
+          s.className = ch === '1' ? 'dg dg1' : 'dg';
+          s.textContent = ch;
+          pre.appendChild(s);
+        });
+      } else {
+        pre.textContent = '9:41';
+      }
+      pre.style.fontFamily = fn.css;
       const name = document.createElement('div');
-      name.className = 'fdName'; name.textContent = fn.name;
+      name.className = 'fdName';
+      /* v1.11.5：字体名已去掉括号英文（Outfit 除外），卡片直接显示 */
+      name.textContent = fn.name;
       c.appendChild(pre); c.appendChild(name);
       c.onclick = () => {
         state.settings.font = fn.id; saveSettings(); applyFont();
@@ -892,7 +1056,14 @@
     const el = $('#bgDetail');
     if (el) el.classList.remove('show');
   }
-  function applyFlip() { elTime.classList.toggle('flip', !!state.settings.flip); }
+  /* v1.11.2：番茄钟与正计时始终显示翻页时钟框（用户要求这两个模式不关闭）；
+     时钟模式仍按设置里的开关。 */
+  function applyFlip() {
+    const m = state.settings.mode;
+    const on = !!state.settings.flip || m === 'pomodoro' || m === 'stopwatch';
+    elTime.classList.toggle('flip', on);
+    renderClockPreview();
+  }
 
   /* ===== 字号（监听器只绑定一次） ===== */
   let sizeBound = false;
@@ -907,10 +1078,60 @@
     if (w > avail) {
       el.style.fontSize = Math.max(minPx, Math.floor(basePx * avail / w)) + 'px';
     }
+    /* v1.11.3：把实际字号暴露成 --fs，时钟框里的三角箭头按它折算尺寸
+       （秒数列字号有 0.42em / 1em 两种，用 em 会三列大小不一） */
+    const px = parseFloat(el.style.fontSize) || basePx;
+    if (el.style && typeof el.style.setProperty === 'function') {
+      el.style.setProperty('--fs', px + 'px');
+    }
+  }
+
+  /* v1.11.1：常驻时钟预览——实时反映当前字体、字号、粗细、秒数样式与翻页框。
+     从此调整字号/粗细不必再把设置面板变透明，在这一块就能直接看到效果。
+     v1.11.1：预览块改为铺满整张卡片（无标题无说明），字号按用户设定等比换算，
+     再按卡片实际宽度兜底收缩，保证 200px 也不会溢出。 */
+  function renderClockPreview() {
+    const box = $('#clockPreview');
+    if (!box) return;
+    const now = new Date();
+    const h = $('#cpH'), m = $('#cpM'), s = $('#cpS');
+    /* v1.11.6：预览块没有暗段铺底，数码管下「1」的空格最扎眼，这里始终逐位补偿 */
+    setDigits(h, pad(now.getHours()), true);
+    setDigits(m, pad(now.getMinutes()), true);
+    setDigits(s, pad(now.getSeconds()), true);
+    const showSec = state.settings.showSec !== false;
+    box.classList.toggle('no-sec', !showSec);
+    box.classList.toggle('eq', state.settings.secStyle === 'equal');
+    box.classList.toggle('flip', !!state.settings.flip);
+    const fn = currentFont();
+    if (fn) box.style.fontFamily = fn.css;
+    /* 预览块宽度足够，预览字号与主时钟按 55% 比例换算 */
+    const px = U.clamp(state.settings.size, 48, 200, 120);
+    let fs = Math.round(U.clamp(px * 0.55, 22, 88));
+    box.style.fontSize = fs + 'px';
+    /* 块高随字号自适应：小字号时不要留一大片空白 */
+    box.style.minHeight = Math.round(Math.max(48, fs * 1.2 + 16)) + 'px';
+    /* 卡片宽度不够时按实测文字宽度等比收回（面板隐藏时 clientWidth 为 0，跳过） */
+    const cw = box.clientWidth;
+    if (cw > 0) {
+      const avail = Math.max(120, cw - 36);
+      /* 逐个子元素求实际占宽，避免依赖包裹层（flex 会把 inline 元素块级化） */
+      let w = 0;
+      for (let i = 0; i < box.children.length; i++) {
+        w += box.children[i].getBoundingClientRect().width;
+      }
+      w += box.children.length * 6;  /* gap 约 .06em，按当前字号折算 */
+      if (w > avail && w > 0) {
+        fs = Math.max(14, Math.floor(fs * avail / w));
+        box.style.fontSize = fs + 'px';
+        box.style.minHeight = Math.round(Math.max(48, fs * 1.2 + 16)) + 'px';
+      }
+    }
   }
 
   function applyClockSize() {
     fitToWidth(elTime, U.clamp(state.settings.size, 48, 200, 120), 30);
+    renderClockPreview();
   }
 
   /* 竖屏窄屏下统一重排一次字号（旋转屏幕、拖动窗口也会触发） */
@@ -920,13 +1141,31 @@
     applyDate();
     renderCountdownLine();
   }
+  /* v1.11.1：iOS 风格滑块——轨道 4px，已滑过部分填充主题色，白色圆点。
+     填充比例写进 --fill；不支持 setProperty 的极简环境退回内联渐变。 */
+  function paintRange(el) {
+    if (!el) return;
+    const min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(el.value);
+    const pct = (isFinite(min) && isFinite(max) && max > min)
+      ? Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100)) : 0;
+    if (el.style && typeof el.style.setProperty === 'function') {
+      el.style.setProperty('--fill', pct + '%');
+    } else if (el.style) {
+      el.style.background = 'linear-gradient(to right, var(--color-accent) ' + pct +
+        '%, rgba(255,255,255,.16) ' + pct + '%)';
+    }
+  }
+  function paintAllRanges() {
+    document.querySelectorAll('input[type=range]').forEach(paintRange);
+  }
+
   function syncSize() {
     const px = U.clamp(state.settings.size, 48, 200, 120);
     const range = $('#sizeRange');
     if (range) range.value = px;
-    $('#sizeVal').textContent = px + 'px';
-    $('#sizeOut').textContent = px;
+    if ($('#sizeVal')) $('#sizeVal').textContent = px;
     applyClockSize();
+    paintRange(range);
   }
   function bindSizeControl() {
     const range = $('#sizeRange');
@@ -934,8 +1173,12 @@
     sizeBound = true;
     range.addEventListener('input', () => {
       elTime.style.fontSize = range.value + 'px';
-      $('#sizeVal').textContent = range.value + 'px';
-      $('#sizeOut').textContent = range.value;
+      if (elTime.style.setProperty) elTime.style.setProperty('--fs', range.value + 'px');
+      if ($('#sizeVal')) $('#sizeVal').textContent = range.value;
+      paintRange(range);
+      /* 拖动过程中只更新内存值（不落盘），预览块立即跟着缩放 */
+      state.settings.size = parseInt(range.value, 10);
+      renderClockPreview();
     });
     range.addEventListener('change', () => {
       state.settings.size = parseInt(range.value, 10);
@@ -972,8 +1215,10 @@
     // 倒计时行仍由各自开关控制
     elDate.style.display = (state.settings.showDate && m === 'clock') ? '' : 'none';
     countdownLine.style.display = state.settings.showCountdown !== false ? '' : 'none';
-    // 正计时以秒为主要信息，忽略「显示秒数」开关；其余模式尊重开关
-    elSecWrap.style.display = (state.settings.showSec || m === 'stopwatch') ? '' : 'none';
+    // 正计时以秒为主要信息，忽略「显示秒数」开关；番茄钟未开始时要显示秒列（三角箭头在秒列上），
+    // 其余情况尊重开关
+    const idlePomo = isPomoIdle();
+    elSecWrap.style.display = (state.settings.showSec || m === 'stopwatch' || idlePomo) ? '' : 'none';
     timerBadge.style.display = (m === 'pomodoro' || m === 'stopwatch') ? 'inline-flex' : 'none';
     timerControls.style.display = (m === 'pomodoro' || m === 'stopwatch') ? 'flex' : 'none';
     timerSkipBtn.style.display = m === 'pomodoro' ? 'inline-flex' : 'none';
@@ -981,6 +1226,7 @@
     // 秒区显隐与「缩小 / 等大」必须一起应用：只同步暗段而不更新 class，
     // 会让切换按钮看起来无效（要等下次打开设置刷新时才生效）
     applySecStyle();
+    applyFlip();   // v1.11.2：计时模式切换后同步翻页框（番茄钟 / 正计时恒开）
     if (m === 'pomodoro') updatePomoBadge();
     else if (m === 'stopwatch') { timerBadge.className = ''; timerBadge.textContent = '正向专注计时'; }
     updateTimerControls();
@@ -1028,9 +1274,9 @@
     /* v1.7.10：时钟永远显示小时段——番茄钟/正计时的「两段」标记会残留在容器上，
        不清除的话切回时钟只剩分钟和秒（如 1:09 只显示 09） */
     elTime.classList.remove('no-hour');
-    elTH.textContent = pad(now.getHours());
-    elTM.textContent = pad(now.getMinutes());
-    elTS.textContent = pad(now.getSeconds());
+    setDigits(elTH, pad(now.getHours()));
+    setDigits(elTM, pad(now.getMinutes()));
+    setDigits(elTS, pad(now.getSeconds()));
     renderDateText();
   }
 
@@ -1066,10 +1312,24 @@
     p.isRunning = false; p.endAt = 0;
     saveTimers(); updateTimerControls();
   }
+  /* v1.11.2：当前阶段总时长（秒）——分 × 60 + 秒，快速条可精确到秒 */
+  function pomoDurationSec(isWork) {
+    const min = (isWork ? state.settings.pomoWorkMin : state.settings.pomoBreakMin) || (isWork ? 25 : 5);
+    const sec = (isWork ? state.settings.pomoWorkSec : state.settings.pomoBreakSec) || 0;
+    return min * 60 + sec;
+  }
+  /* 专注时长存总分钟（pomoWorkMin），界面拆成「时 + 分」两个步进器显示 */
+  function paintPomoInputs() {
+    const w = state.settings.pomoWorkMin || 25;
+    const hEl = $('#pomoWorkHourInput'), mEl = $('#pomoWorkInput');
+    if (hEl) hEl.value = Math.floor(w / 60);
+    if (mEl) mEl.value = w % 60;
+    if ($('#pomoBreakInput')) $('#pomoBreakInput').value = state.settings.pomoBreakMin || 5;
+  }
   function resetPomodoro() {
     const p = state.pomodoro;
     p.isRunning = false; p.endAt = 0; p.status = 'work';
-    p.remaining = (state.settings.pomoWorkMin || 25) * 60;
+    p.remaining = pomoDurationSec(true);
     p.phaseTotal = p.remaining;
     saveTimers(); updatePomoBadge(); renderCurrentMode(); updateTimerControls();
   }
@@ -1081,10 +1341,10 @@
         p.rounds++;
       }
       p.status = 'break';
-      p.remaining = (state.settings.pomoBreakMin || 5) * 60;
+      p.remaining = pomoDurationSec(false);
     } else {
       p.status = 'work';
-      p.remaining = (state.settings.pomoWorkMin || 25) * 60;
+      p.remaining = pomoDurationSec(true);
     }
     p.phaseTotal = p.remaining;
     p.isRunning = false; p.endAt = 0;
@@ -1118,9 +1378,9 @@
     const m = showH ? Math.floor((total % 3600) / 60) : Math.floor(total / 60);
     const s = total % 60;
     elTime.classList.toggle('no-hour', !showH);
-    elTH.textContent = pad(showH ? h : 0);
-    elTM.textContent = pad(m);
-    elTS.textContent = pad(s);
+    setDigits(elTH, pad(showH ? h : 0));
+    setDigits(elTM, pad(m));
+    setDigits(elTS, pad(s));
   }
   function toggleStopwatch() {
     if (state.stopwatch.isRunning) pauseStopwatch(); else startStopwatch();
@@ -1162,11 +1422,31 @@
     if (m === 'pomodoro') {
       timerToggleBtn.textContent = state.pomodoro.isRunning ? '⏸ 暂停' : '▶ 开始专注';
       timerToggleBtn.classList.toggle('primary', !state.pomodoro.isRunning);
+      /* 跳过按钮按当前阶段改名：专注中＝立刻休息，休息中＝继续专注 */
+      timerSkipBtn.textContent = state.pomodoro.status === 'break' ? '▶ 继续专注' : '⏭ 立刻休息';
     } else if (m === 'stopwatch') {
       timerToggleBtn.textContent = state.stopwatch.isRunning
         ? '⏸ 暂停'
         : (state.stopwatch.autoPaused ? '▶ 继续计时' : '▶ 开始计时');
       timerToggleBtn.classList.toggle('primary', !state.stopwatch.isRunning);
+    }
+    updatePomoQuick();
+  }
+
+  /* v1.11.3：时钟框里的三角箭头——只在「番茄钟模式 + 未开始」时出现。
+     开始 / 切到别的模式自动隐藏；时长改动写入 settings 长久保存。 */
+  function isPomoIdle() {
+    const p = state.pomodoro;
+    return state.settings.mode === 'pomodoro' && !p.isRunning
+      && p.remaining >= (p.phaseTotal || 0);
+  }
+  function updatePomoQuick() {
+    const idle = isPomoIdle();
+    document.documentElement.classList.toggle('pomo-idle', idle);
+    /* 秒列：未开始时必须显示（三角箭头在秒列上），开始后回到「显示秒数」开关的结果 */
+    if (elSecWrap) {
+      elSecWrap.style.display = (state.settings.showSec || state.settings.mode === 'stopwatch' || idle) ? '' : 'none';
+      syncGhostSeconds();
     }
   }
 
@@ -1183,6 +1463,7 @@
       handlePomodoroStageEnd(false);
     }
     renderCurrentMode();
+    renderClockPreview();   // v1.11.1：预览块每秒同步一次
     renderDateText();      // 番茄钟模式下日期同样跨零点更新
     renderCountdownLine(); // 跨零点时自动更新天数
     scheduleTick();
@@ -1225,6 +1506,15 @@
       }, 200);
     }
   }
+  /* 每 5 分钟自动换下一句；名句被关掉时不推进索引，
+     免得重新打开时莫名跳到别的句子 */
+  const MOTTO_ROTATE_MS = 5 * 60 * 1000;
+  function startMottoRotation() {
+    setInterval(() => {
+      if (!state.settings.showMotto) return;
+      showNextMotto();
+    }, MOTTO_ROTATE_MS);
+  }
   function applyMottoSetting() {
     if (!mottoWrap) return;
     const on = !!state.settings.showMotto;
@@ -1235,48 +1525,16 @@
     if (mottoText && !mottoText.textContent) mottoText.textContent = `“${MOTTO_LIST[0]}”`;
   }
 
-  /* ===== 禅意极简模式 ===== */
-  /* v1.7.9：退出改为「连点时钟中间三下」，进入时短暂提示；顶部常驻退出按钮已删除 */
-  let zenTapTimes = [];
-  let zenToastTimer = null;
-  function showZenToast(ms) {
-    const t = $('#zenToast');
-    if (!t) return;
-    t.classList.add('show');
-    clearTimeout(zenToastTimer);
-    zenToastTimer = setTimeout(() => t.classList.remove('show'), ms || 3800);
-  }
-  function registerZenTap() {
-    const now = Date.now();
-    zenTapTimes = zenTapTimes.filter((t) => now - t < 1600);
-    zenTapTimes.push(now);
-    if (zenTapTimes.length >= 3) {
-      zenTapTimes = [];
-      toggleZenMode();
-    } else if (zenTapTimes.length === 1) {
-      showZenToast(2200); // 点了第一下还没退，再提醒一次怎么退
-    }
-  }
-  function toggleZenMode() {
-    state.zenMode = !state.zenMode;
-    document.body.classList.toggle('zen-mode', state.zenMode);
-    if (state.zenMode) { closeSettings(); closeFontDetail(); closeBgDetail(); showZenToast(); }
-    if (!state.zenMode) zenTapTimes = [];
-  }
-
   /* ===== 日期与格式配置 ===== */
   function applyDate() {
     const dateBase = state.settings.dateSize || 22;
     fitToWidth(elDate, dateBase, 11);
-    $('#dateSizeVal').textContent = (state.settings.dateSize || 22) + 'px';
-    $('#dateSizeOut').textContent = state.settings.dateSize || 22;
+    $('#dateSizeVal').textContent = state.settings.dateSize || 22;
     let sp = state.settings.dateSpacing;
     if (sp === undefined) sp = 0.22;
     // 窄屏收紧字距，否则一行日期会横向溢出
     const spEff = window.innerWidth < 560 ? Math.min(sp, 0.1) : sp;
     elDate.style.letterSpacing = spEff + 'em';
-    $('#dateSpacingVal').textContent = sp + 'em';
-    $('#dateSpacingOut').textContent = sp;
     $('#dateSpacingRange').value = Math.round(sp * 100);
     $('#dateSubRow').style.display = state.settings.showDate ? '' : 'none';
     $('#dateSizeGroup').style.display = state.settings.showDate ? '' : 'none';
@@ -1303,13 +1561,9 @@
     const body = $('#secBody');
     if (body) body.classList.toggle('collapsed', !showSec);
 
-    // 设置面板会盖住主时钟，同步一份缩略预览，点完立刻能看到差异
-    const pv = $('#secPreview');
-    if (pv) {
-      pv.classList.toggle('eq', state.settings.secStyle === 'equal');
-      if (elTime.style.fontFamily) pv.style.fontFamily = elTime.style.fontFamily;
-    }
+    // v1.11.1：缩略预览已由常驻的「时钟预览」块承担，这里不再同步旧预览元素
     syncGhostSeconds();
+    renderClockPreview(); // v1.11.1：秒数样式变化同步到预览块
   }
 
   /* 秒数样式开关 + 两档：缩小 / 等大 */
@@ -1333,42 +1587,20 @@
   }
 
   /* ===== 设置弹窗 ===== */
-  /* 次级标题折叠：每个分组标题前加小三角，点击收起 / 展开 */
-  function initGroupCollapse() {
-    const box = settingsBox;
-    if (!box || typeof box.querySelectorAll !== 'function') return;
-    box.querySelectorAll('.sGroup').forEach((group) => {
-      const label = group.querySelector(':scope > .sLabel');
-      if (!label || label.querySelector('.sCaret')) return;
-      const caret = document.createElement('span');
-      caret.className = 'sCaret';
-      caret.setAttribute('aria-hidden', 'true');
-      caret.textContent = '▾';
-      label.insertBefore(caret, label.firstChild);
-      label.classList.add('sLabelToggle');
-      label.setAttribute('role', 'button');
-      label.setAttribute('tabindex', '0');
-      const toggle = (e) => {
-        if (e) { e.preventDefault(); e.stopPropagation(); }
-        const collapsed = group.classList.toggle('collapsed');
-        caret.textContent = collapsed ? '▸' : '▾';
-        label.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      };
-      label.addEventListener('click', toggle);
-      label.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.code === 'Space') toggle(e);
-      });
-    });
-  }
+  /* 设置分组一律固定展开，标题左侧不再有小三角，也没有折叠交互 */
 
-  /* 清空搜索状态（关闭设置时也会调用） */
+  /* 清空搜索状态（关闭设置时也会调用）；同时把搜索长条收回到圆钮 */
   function resetSettingsSearch() {
     const input = $('#settingsSearch');
     const results = $('#sSearchResults');
     const clearBtn = $('#settingsSearchClear');
+    const wrap = $('#sSearchWrap');
+    const toggle = $('#sSearchToggle');
     if (input) { input.value = ''; input.setAttribute('aria-expanded', 'false'); }
     if (results) results.innerHTML = '';
     if (clearBtn) clearBtn.style.display = 'none';
+    if (wrap) wrap.classList.remove('expanded');
+    if (toggle) toggle.setAttribute('aria-expanded', 'false');
     if (settingsBox) settingsBox.classList.remove('searching');
   }
 
@@ -1398,6 +1630,10 @@
         pane.querySelectorAll('.toggleRow').forEach((row) => {
           const nameEl = row.querySelector('.tName');
           if (!nameEl) return;
+          /* v1.11.6：「暗段阴影」只在数码管字体下存在，其它字体时不进搜索结果，
+             免得点结果跳到一个看不见的隐藏行 */
+          if (row.classList.contains('segOnly')
+              && !document.documentElement.classList.contains('seg-font')) return;
           const descEl = row.querySelector('.tDesc');
           const group = row.closest('.sGroup');
           const gLabel = group ? group.querySelector(':scope > .sLabel') : null;
@@ -1429,6 +1665,23 @@
             tab: tab, el: g
           });
         });
+        // v1.11.1：字号 / 粗细这类双栏滑块单独进搜索（它们不是 .sGroup / .sizeRow 结构）
+        pane.querySelectorAll('.dSlider').forEach((d) => {
+          const head = d.querySelector('.dHead');
+          const labelEl = head ? head.querySelector('span') : null;
+          if (!labelEl) return;
+          const group = d.closest('.sGroup');
+          const gLabel = group ? group.querySelector(':scope > .sLabel') : null;
+          const gText = gLabel ? clean(gLabel.textContent) : '';
+          const name = clean(labelEl.textContent);
+          if (!name) return;
+          items.push({
+            name: name,
+            text: [name, gText, tabTitle].join(' '),
+            path: tabTitle + (gText ? ' · ' + gText : ''),
+            tab: tab, el: d
+          });
+        });
         // 细雨 / 飘雪 / 窗户雨滴等效果选项按钮也要能被搜到
         pane.querySelectorAll('.particleOpt').forEach((btn) => {
           const group = btn.closest('.sGroup');
@@ -1458,8 +1711,12 @@
 
     function clearSearch() { resetSettingsSearch(); }
 
-    /* 关键词归一：小写、去空格（「zi ti」「zi 体」都能命中 ziti） */
-    function norm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s\u3000]+/g, ''); }
+    /* 关键词归一：小写、去空白与输入法拼音分隔符。
+       中文输入法在拼音未上屏时常插入分隔符（如「时间」→ shi'jian、shi-jian、shi jian），
+       这些都要跟无分隔符的全拼 shijian 一样命中；英文单引号等也一并去掉。 */
+    function norm(s) {
+      return String(s == null ? '' : s).toLowerCase().replace(/[\s\u3000'’＇`´\-－_·]+/g, '');
+    }
 
     /* 顺序包含（允许跳字）：「sjzt」可命中 shijianziti */
     function isSubseq(q, t) {
@@ -1491,15 +1748,6 @@
       clearSearch();
       const btn = document.querySelector('.sTabBtn[data-tab="' + item.tab + '"]');
       if (btn) btn.click();
-      // 目标可能被折叠（含祖先分组），逐层展开
-      let node = item.el;
-      while (node && node !== settingsBox) {
-        if (node.classList && node.classList.contains('sGroup') && node.classList.contains('collapsed')) {
-          const lb = node.querySelector(':scope > .sLabel');
-          if (lb) lb.click();
-        }
-        node = node.parentElement;
-      }
       setTimeout(() => {
         if (!item.el) return;
         if (typeof item.el.scrollIntoView === 'function') {
@@ -1517,6 +1765,7 @@
     const ICON_ATTR = 'viewBox="0 0 24 24" aria-hidden="true" focusable="false"';
     const TAB_ICONS = {
       appearance: '<svg ' + ICON_ATTR + '><circle cx="12" cy="12" r="7.6"/><path d="M12 7.6V12l3 1.9"/></svg>',
+      backdrop: '<svg ' + ICON_ATTR + '><rect x="3.4" y="5" width="17.2" height="14" rx="2.4"/><path d="M3.4 15.6l5.2-4.8 4.2 3.8 3.2-2.8 4.6 4"/><circle cx="8.6" cy="9.4" r="1.3"/></svg>',
       focus: '<svg ' + ICON_ATTR + '><circle cx="12" cy="13.4" r="7"/><path d="M12 10v3.4l2.3 1.4M9.6 3h4.8M12 3v2.4"/></svg>',
       'date-todo': '<svg ' + ICON_ATTR + '><rect x="3.6" y="5.2" width="16.8" height="15" rx="2.6"/><path d="M3.6 9.6h16.8M8.2 3.2v3.4M15.8 3.2v3.4"/></svg>',
       stats: '<svg ' + ICON_ATTR + '><path d="M5.4 19.2V11M12 19.2V5M18.6 19.2v-5.4"/></svg>'
@@ -1537,7 +1786,18 @@
 
     function render(raw) {
       const q = norm(raw);
-      if (!q) { clearSearch(); return; }
+      /* 输入被删空时只清结果、不清状态：圆钮要保持展开、焦点留在输入框里，
+         否则会出现「框已收回圆形、键盘却还能往隐藏输入框里打字」的错乱。
+         收起交给 blur / Esc / 点圆钮 / 切分类 / 关闭设置统一处理。 */
+      if (!q) {
+        results.innerHTML = '';
+        hitItems = [];
+        activeIdx = -1;
+        if (clearBtn) clearBtn.style.display = 'none';
+        if (settingsBox) settingsBox.classList.remove('searching');
+        input.setAttribute('aria-expanded', 'false');
+        return;
+      }
       results.innerHTML = '';
       hitItems = [];
       activeIdx = -1;
@@ -1586,12 +1846,36 @@
       setActive(0);
     }
 
+    /* v1.12.0：左侧圆钮点一下展开成长条；再点一下（无内容时）或空输入失焦后收回 */
+    const wrap = $('#sSearchWrap');
+    const toggle = $('#sSearchToggle');
+    if (toggle && wrap) {
+      toggle.addEventListener('click', () => {
+        if (wrap.classList.contains('expanded')) {
+          if (input.value) input.focus();
+          else { clearSearch(); input.blur(); }
+        } else {
+          wrap.classList.add('expanded');
+          toggle.setAttribute('aria-expanded', 'true');
+          input.focus();
+        }
+      });
+    }
+    input.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (input.value) return;
+        const ae = document.activeElement;
+        if (ae && ae.closest && (ae.closest('.sSearch') || ae.closest('#sSearchResults'))) return;
+        clearSearch();
+      }, 140);
+    });
+
     input.addEventListener('input', () => render(input.value));
     input.addEventListener('search', () => render(input.value));
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault(); e.stopPropagation();
-        if (input.value) clearSearch(); else input.blur();
+        clearSearch(); input.blur();
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
         if (hitItems.length) setActive(activeIdx + 1);
@@ -1615,7 +1899,14 @@
       if (t.closest('.sSearch') || t.closest('#sSearchResults')) return;
       clearSearch();
     }, true);
-    if (clearBtn) clearBtn.addEventListener('click', clearSearch);
+    /* ✕ 只清空文字、保持长条展开并回到输入框，与手动删空一致；
+       想彻底收起用 Esc 或再点一次圆钮。 */
+    if (clearBtn) clearBtn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      input.value = '';
+      render('');
+      input.focus();
+    });
     document.querySelectorAll('.sTabBtn').forEach((b) => b.addEventListener('click', clearSearch));
   }
 
@@ -1630,98 +1921,10 @@
         btn.classList.add('active');
         const targetPane = $(`#tab-${btn.dataset.tab}`);
         if (targetPane) targetPane.classList.add('active');
-        if (btn.dataset.tab === 'stats') renderStatsTab();
+        /* v1.11.1：预览块在其它页时是隐藏的（宽度为 0），回到本页要按实际宽度重算字号 */
+        if (btn.dataset.tab === 'appearance') renderClockPreview();
       });
     });
-  }
-
-  async function renderStatsTab() {
-    const fetched = window.StudyDB ? await window.StudyDB.getFocusRecords() : [];
-    const records = Array.isArray(fetched) ? fetched : [];
-    const todayStr = U.localDateKey(new Date());
-    const todaySeconds = records.filter((r) => r.dateStr === todayStr)
-      .reduce((sum, r) => sum + U.recordSeconds(r), 0);
-    const totalPomos = records.filter((r) => r.type === 'pomodoro').length;
-    let doneTodos = 0;
-    ['L', 'R'].forEach((s) => { doneTodos += (state.todos[s] || []).filter((t) => t.done).length; });
-
-    const elTodayTime = $('#statTodayTime'), elTotalPomos = $('#statTotalPomos'),
-          elDoneTodos = $('#statDoneTodos'), elRecordList = $('#statRecordList');
-    if (elTodayTime) elTodayTime.textContent = U.formatDuration(todaySeconds);
-    if (elTotalPomos) elTotalPomos.textContent = totalPomos;
-    if (elDoneTodos) elDoneTodos.textContent = doneTodos;
-
-    // 60 天热力图，按周（周日起）对齐，兼容 1.2 的分钟记录
-    const heatmapGrid = $('#heatmapGrid');
-    if (heatmapGrid) {
-      heatmapGrid.innerHTML = '';
-      const map = {};
-      records.forEach((r) => {
-        const k = r.dateStr;
-        if (!k) return;
-        map[k] = (map[k] || 0) + U.recordSeconds(r);
-      });
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const firstKey = U.localDateKey(U.addDays(today, -59));
-      const endKey = U.localDateKey(today);
-      let cursor = U.addDays(today, -59);
-      cursor.setDate(cursor.getDate() - cursor.getDay()); // 回退到所在周周日
-      let col = document.createElement('div');
-      col.className = 'heatmapCol';
-      let idx = 0;
-      let guard = 0;
-      while (U.localDateKey(cursor) <= endKey && guard++ < 80) {
-        const key = U.localDateKey(cursor);
-        const cell = document.createElement('div');
-        cell.className = 'heatmapCell';
-        if (key < firstKey) {
-          cell.style.visibility = 'hidden'; // 仅为周对齐的占位
-        } else {
-          const mins = (map[key] || 0) / 60;
-          let level = mins >= 90 ? 4 : mins >= 50 ? 3 : mins >= 25 ? 2 : mins > 0 ? 1 : 0;
-          if (level > 0) cell.dataset.level = level;
-          const label = `${key}：${U.formatDuration(map[key] || 0)}专注`;
-          cell.title = label;
-          cell.setAttribute('aria-label', label);
-        }
-        col.appendChild(cell);
-        if (++idx % 7 === 0) {
-          heatmapGrid.appendChild(col);
-          col = document.createElement('div');
-          col.className = 'heatmapCol';
-        }
-        cursor = U.addDays(cursor, 1);
-      }
-      if (col.children.length) heatmapGrid.appendChild(col);
-    }
-
-    if (elRecordList) {
-      elRecordList.innerHTML = '';
-      if (!records.length) {
-        const tip = document.createElement('div');
-        tip.style.cssText = 'color:rgba(255,255,255,.4);text-align:center;padding:16px 0;font-size:12px';
-        tip.textContent = '暂无自习记录，开启一次番茄钟试试吧！';
-        elRecordList.appendChild(tip);
-      } else {
-        records.slice(-15).reverse().forEach((r) => {
-          const item = document.createElement('div');
-          item.className = 'statItem';
-          const left = document.createElement('div');
-          const b = document.createElement('b');
-          b.textContent = r.type === 'pomodoro' ? '番茄钟专注' : '正向自习';
-          const span = document.createElement('span');
-          span.className = 'stTime';
-          const timeStr = new Date(r.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          span.textContent = `(${r.dateStr} ${timeStr})`;
-          left.appendChild(b); left.appendChild(span);
-          const dur = document.createElement('div');
-          dur.className = 'stDur';
-          dur.textContent = '+' + U.formatDuration(U.recordSeconds(r));
-          item.appendChild(left); item.appendChild(dur);
-          elRecordList.appendChild(item);
-        });
-      }
-    }
   }
 
   function refreshSettings() {
@@ -1731,14 +1934,16 @@
     $('#swMonthDay').checked = !!state.settings.showMonthDay;
     $('#swWeekday').checked = !!state.settings.showWeekday;
     $('#swFlip').checked = !!state.settings.flip;
+    if ($('#swSegGhost')) $('#swSegGhost').checked = state.settings.segGhost !== false;
     if ($('#swMotto')) $('#swMotto').checked = !!state.settings.showMotto;
     if ($('#swCountdown')) $('#swCountdown').checked = state.settings.showCountdown !== false;
     if ($('#swSound')) $('#swSound').checked = !!state.settings.soundEnabled;
-    if ($('#swPomoTotalMin')) $('#swPomoTotalMin').checked = state.settings.pomoTimeStyle === 'totalMinutes';
-    if ($('#swStopwatchTotalMin')) $('#swStopwatchTotalMin').checked = state.settings.swTimeStyle === 'totalMinutes';
+    if ($('#swTotalMin')) {
+      $('#swTotalMin').checked = state.settings.pomoTimeStyle === 'totalMinutes'
+        && state.settings.swTimeStyle === 'totalMinutes';
+    }
+    paintPomoInputs();
 
-    if ($('#pomoWorkInput')) $('#pomoWorkInput').value = state.settings.pomoWorkMin || 25;
-    if ($('#pomoBreakInput')) $('#pomoBreakInput').value = state.settings.pomoBreakMin || 5;
     if ($('#targetTitleInput')) $('#targetTitleInput').value = state.settings.targetTitle || '距离 目标 还有';
     if ($('#targetDateInput')) $('#targetDateInput').value = state.settings.targetDate || '';
     if (state.settings.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(state.settings.targetDate)) {
@@ -1750,39 +1955,48 @@
 
     $('#dateSizeRange').value = state.settings.dateSize || 22;
     $('#dateSpacingRange').value = Math.round((state.settings.dateSpacing || 0.22) * 100);
-    $('#dateSpacingVal').textContent = (state.settings.dateSpacing || 0.22) + 'em';
-    $('#dateSpacingOut').textContent = state.settings.dateSpacing || 0.22;
     $('#todoSizeRange').value = state.settings.todoSize || 14;
-    $('#todoSizeVal').textContent = (state.settings.todoSize || 14) + 'px';
-    $('#todoSizeOut').textContent = state.settings.todoSize || 14;
+    $('#todoSizeVal').textContent = state.settings.todoSize || 14;
 
     const to = state.settings.todoOpacity !== undefined ? state.settings.todoOpacity : 0.6;
     $('#todoOpacityRange').value = Math.round(to * 100);
     $('#todoOpacityVal').textContent = Math.round(to * 100) + '%';
-    $('#todoOpacityOut').textContent = Math.round(to * 100);
 
-    const dim = U.clamp(state.settings.dim, 0.15, 1, 0.62);
+    const dim = U.clamp(state.settings.dim, 0, 1, 0.62);
     const dimRange = $('#dimRange');
     if (dimRange) dimRange.value = Math.round(dim * 100);
     if ($('#dimVal')) $('#dimVal').textContent = Math.round(dim * 100) + '%';
-    if ($('#dimOut')) $('#dimOut').textContent = Math.round(dim * 100);
 
     const blur = U.clamp(state.settings.bgBlur, 0, 20, 0);
-    if ($('#blurRange')) $('#blurRange').value = blur;
-    if ($('#blurVal')) $('#blurVal').textContent = blur + 'px';
-    if ($('#blurOut')) $('#blurOut').textContent = blur;
+    if ($('#blurRange')) $('#blurRange').value = blurPxToPct(blur);
+    if ($('#blurVal')) $('#blurVal').textContent = blurPxToPct(blur) + '%';
     applyBgBlur();
 
     syncSecStyleButtons();
     applySecStyle(); applyFlip();
+    // v1.11.1：所有滑块按当前值重绘填充比例（程序化赋值不会触发 input）
+    paintAllRanges();
     const swFx = $('#swScreenFx');
     if (swFx) swFx.checked = !!state.settings.screenFx;
     renderRemind('L'); renderRemind('R');
     applyDate(); applyMottoSetting(); updateVisibility(); updateDbHint();
     applyScreenFx();
+    /* v1.11.4：左下角的版本号直接取 util.js 的 VERSION，避免三处手改时对不上 */
+    const verEl = $('#verText');
+    if (verEl && U.VERSION) verEl.textContent = 'v' + U.VERSION;
   }
 
-  function openSettings() { refreshSettings(); settingsEl.classList.add('show'); }
+  function openSettings() {
+    refreshSettings();
+    /* 番茄钟 / 正计时下打开设置直接进「番茄钟」板块（要调的就是时长）；
+       时钟模式保持原有行为，不动分类 */
+    const m = state.settings.mode;
+    if (m === 'pomodoro' || m === 'stopwatch') {
+      const focusTab = document.querySelector('.sTabBtn[data-tab="focus"]');
+      if (focusTab && !focusTab.classList.contains('active')) focusTab.click();
+    }
+    settingsEl.classList.add('show');
+  }
   function closeSettings() {
     settingsEl.classList.remove('show');
     closeBgDetail();
@@ -1828,11 +2042,11 @@
     const list = getTodos(side);
     if (cnt) cnt.textContent = list.filter((t) => !t.done).length + ' 项';
     box.innerHTML = '';
-    if (!list.length) {
-      const tip = document.createElement('div');
-      tip.className = 'emptyTip';
-      tip.textContent = (side === 'R' ? '右侧' : '左侧') + '还没有待办，在下方添加';
-      box.appendChild(tip);
+    /* 空提示固定在添加框下方，不占列表顶部 */
+    const emptyEl = $('#stTodoEmpty');
+    if (emptyEl) {
+      emptyEl.style.display = list.length ? 'none' : 'block';
+      emptyEl.textContent = (side === 'R' ? '右侧' : '左侧') + '还没有待办，在上方添加';
     }
     list.forEach((t, idx) => {
       const row = document.createElement('div');
@@ -1983,7 +2197,7 @@
   let modeBarTimer = null;
   let _lastMouseY = 999;
   function showModeBarTemporarily(ms = 2000) {
-    if (!modeBar || state.zenMode || TOUCH) return;
+    if (!modeBar || TOUCH) return;
     modeBar.classList.add('show');
     clearTimeout(modeBarTimer);
     modeBarTimer = setTimeout(() => {
@@ -1994,11 +2208,11 @@
     document.addEventListener('mousemove', (e) => {
       _lastMouseY = e.clientY;
       const nearTop = e.clientY < 75;
-      if (nearTop && !state.zenMode) { modeBar.classList.add('show'); clearTimeout(modeBarTimer); }
+      if (nearTop) { modeBar.classList.add('show'); clearTimeout(modeBarTimer); }
       else if (!nearTop) modeBar.classList.remove('show');
       const nearBottom = e.clientY > (window.innerHeight - 80);
       const nearCenter = Math.abs(e.clientX - window.innerWidth / 2) < 260;
-      if (nearBottom && nearCenter && !state.zenMode) fsBtn.classList.add('show');
+      if (nearBottom && nearCenter) fsBtn.classList.add('show');
       else fsBtn.classList.remove('show');
     });
   }
@@ -2028,7 +2242,6 @@
   }
   if (TOUCH) {
     const toggleFullscreen = () => {
-      if (state.zenMode) return;
       if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
       else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
     };
@@ -2039,7 +2252,6 @@
     const topZone = document.createElement('div');
     topZone.id = 'topHotzone';
     topZone.addEventListener('click', () => {
-      if (state.zenMode) return;
       modeBar.classList.add('show');
       clearTimeout(modeBarTimer);
       modeBarTimer = setTimeout(() => modeBar.classList.remove('show'), 2600);
@@ -2084,30 +2296,27 @@
       const tag = e.target && e.target.tagName;
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) ||
                      !!(e.target && e.target.isContentEditable);
-      // Esc 始终生效（输入框内也能关闭浮层 / 退出禅意）
+      // Esc 始终生效（输入框内也能关闭浮层）
       if (e.key === 'Escape') {
-        /* 裁剪浮窗是模态：打开时 Esc 只关它，不误触禅意退出或其它浮层 */
+        /* 裁剪浮窗是模态：打开时 Esc 只关它，不误触其它浮层 */
         const cropModalEl = $('#cropModal');
         if (cropModalEl && cropModalEl.classList.contains('show')) {
           closeCropper();
           return;
         }
-        if (state.zenMode) toggleZenMode();
         closeSettings(); closeFontDetail(); closeBgDetail();
         const pop = $('#datePickerPopover');
         if (pop) pop.classList.remove('show');
         return;
       }
       if (typing) return;
-      /* 裁剪浮窗打开时屏蔽主界面快捷键，避免空格 / Z / F 误触 */
+      /* 裁剪浮窗打开时屏蔽主界面快捷键，避免空格 / F 误触 */
       const cropOpen = $('#cropModal');
       if (cropOpen && cropOpen.classList.contains('show')) return;
       if (e.code === 'Space') {
         e.preventDefault();
         if (state.settings.mode === 'pomodoro') togglePomodoro();
         if (state.settings.mode === 'stopwatch') toggleStopwatch();
-      } else if (e.key === 'z' || e.key === 'Z') {
-        toggleZenMode();
       } else if (e.key === 'f' || e.key === 'F') {
         fsBtn.click();
       } else if (e.key === '1') { setMode('clock'); }
@@ -2118,14 +2327,10 @@
 
   /* ===== 事件绑定 ===== */
   function bindEvents() {
-    initGroupCollapse();
     initSettingsSearch();
     document.querySelectorAll('.modeBtn').forEach((btn) => {
       btn.addEventListener('click', () => setMode(btn.dataset.mode));
     });
-    const zenBtn = $('#modeZenBtn');
-    if (zenBtn) zenBtn.addEventListener('click', toggleZenMode);
-    /* v1.7.9：顶部退出按钮已删除，禅意由键盘 Z/Esc 或连点时钟三下退出 */
 
     timerToggleBtn.addEventListener('click', () => {
       if (state.settings.mode === 'pomodoro') togglePomodoro();
@@ -2139,9 +2344,8 @@
     if (mottoWrap) mottoWrap.addEventListener('click', showNextMotto);
 
     elClock.addEventListener('click', (e) => {
-      if (e.target.closest('#timerControls') || e.target.closest('#mottoWrap')) return;
-      /* v1.7.9：禅意模式下连点时钟三下退出（不开设置） */
-      if (state.zenMode) { registerZenTap(); return; }
+      if (e.target.closest('#timerControls') || e.target.closest('#mottoWrap')
+          || e.target.closest('.pqArr')) return;
       openSettings();
     });
     elClock.addEventListener('keydown', (e) => {
@@ -2168,6 +2372,10 @@
     $('#swFlip').addEventListener('change', function () {
       state.settings.flip = this.checked; saveSettings(); applyFlip();
     });
+    const swSegGhost = $('#swSegGhost');
+    if (swSegGhost) swSegGhost.addEventListener('change', function () {
+      state.settings.segGhost = this.checked; saveSettings(); applySegGhost();
+    });
     const swMotto = $('#swMotto');
     if (swMotto) swMotto.addEventListener('change', function () {
       state.settings.showMotto = this.checked; saveSettings(); applyMottoSetting();
@@ -2186,18 +2394,21 @@
       if (window.StudySound) window.StudySound.playFocusChime();
     });
 
-    /* 番茄钟时长 */
+    /* 番茄钟时长：专注时长 = 时 + 分（内部仍存总分钟 pomoWorkMin，上限 12 小时）；休息只有分钟 */
     const pomoWorkInput = $('#pomoWorkInput'), pomoBreakInput = $('#pomoBreakInput');
-    function updatePomoWork(val) {
-      const v = Math.min(120, Math.max(1, val));
+    const pomoWorkHourInput = $('#pomoWorkHourInput');
+    function pomoWorkSaved() { return state.settings.pomoWorkMin || 25; }
+    function updatePomoWork(totalMin) {
+      const v = Math.min(720, Math.max(1, totalMin));
       state.settings.pomoWorkMin = v;
-      if (pomoWorkInput) pomoWorkInput.value = v;
+      paintPomoInputs();
       saveSettings();
       const p = state.pomodoro;
       if (p.status === 'work' && !p.isRunning) {
-        p.remaining = v * 60; p.phaseTotal = p.remaining;
+        p.remaining = pomoDurationSec(true); p.phaseTotal = p.remaining;
         saveTimers(); renderCurrentMode();
       }
+      updatePomoQuick();
     }
     function updatePomoBreak(val) {
       const v = Math.min(60, Math.max(1, val));
@@ -2206,30 +2417,90 @@
       saveSettings();
       const p = state.pomodoro;
       if (p.status === 'break' && !p.isRunning) {
-        p.remaining = v * 60; p.phaseTotal = p.remaining;
+        p.remaining = pomoDurationSec(false); p.phaseTotal = p.remaining;
         saveTimers(); renderCurrentMode();
       }
+      updatePomoQuick();
     }
-    if (pomoWorkInput) pomoWorkInput.addEventListener('change', function () {
-      updatePomoWork(parseInt(this.value, 10) || 25);
+    /* v1.11.3：主界面时长调整——时钟框里每一列数字上下的三角箭头。
+       分 ±1（专注 1–720、休息 1–60 分钟）；时 ±60 分钟；秒 ±5（0–55）。
+       按住箭头连续加减（先慢后快），点一下只走一格。 */
+    function quickAdjustPomo(unit, delta) {
+      if (!delta) return;
+      const isWork = state.pomodoro.status === 'work';
+      const keyMin = isWork ? 'pomoWorkMin' : 'pomoBreakMin';
+      const keySec = isWork ? 'pomoWorkSec' : 'pomoBreakSec';
+      const maxMin = isWork ? 720 : 60;
+      let min = state.settings[keyMin] || (isWork ? 25 : 5);
+      let sec = state.settings[keySec] || 0;
+      if (unit === 'sec') {
+        /* 秒到边界继续按住时跨到分钟上，手感接近真实表盘 */
+        if (sec + delta > 55) { sec = 0; min = Math.min(maxMin, min + 1); }
+        else if (sec + delta < 0) { sec = 55; min = Math.max(1, min - 1); }
+        else sec = sec + delta;
+      } else {
+        const step = unit === 'hour' ? (delta > 0 ? 60 : -60) : delta;
+        min = Math.min(maxMin, Math.max(1, min + step));
+        paintPomoInputs();
+      }
+      state.settings[keyMin] = min;
+      state.settings[keySec] = sec;
+      saveSettings();
+      const p = state.pomodoro;
+      if (!p.isRunning) {
+        p.remaining = min * 60 + sec;
+        p.phaseTotal = p.remaining;
+        saveTimers();
+        renderCurrentMode();
+      }
+      updatePomoQuick();
+    }
+    /* 按住连发：按下立即走一格，380ms 后每 90ms 走一格；按住超过 1.8s 加速到 45ms，
+       从 25 分一路加到小时不必点几十下 */
+    document.querySelectorAll('#time .pqArr').forEach((btn) => {
+      let holdTimer = null, repTimer = null, holdFrom = 0;
+      const fire = () => quickAdjustPomo(btn.dataset.unit, parseInt(btn.dataset.delta, 10) || 0);
+      const step = () => {
+        fire();
+        repTimer = setTimeout(step, Date.now() - holdFrom > 1800 ? 45 : 90);
+      };
+      const stop = () => {
+        clearTimeout(holdTimer); clearTimeout(repTimer);
+        holdTimer = repTimer = null;
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        holdFrom = Date.now();
+        fire();
+        holdTimer = setTimeout(step, 380);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, stop));
+      btn.addEventListener('click', (e) => { e.stopPropagation(); });
     });
-    if ($('#pomoWorkUp')) $('#pomoWorkUp').addEventListener('click', () => updatePomoWork((state.settings.pomoWorkMin || 25) + 1));
-    if ($('#pomoWorkDown')) $('#pomoWorkDown').addEventListener('click', () => updatePomoWork((state.settings.pomoWorkMin || 25) - 1));
+    if (pomoWorkInput) pomoWorkInput.addEventListener('change', function () {
+      const mm = Math.min(59, Math.max(0, parseInt(this.value, 10) || 0));
+      updatePomoWork(Math.floor(pomoWorkSaved() / 60) * 60 + mm);
+    });
+    if (pomoWorkHourInput) pomoWorkHourInput.addEventListener('change', function () {
+      const hh = Math.min(12, Math.max(0, parseInt(this.value, 10) || 0));
+      updatePomoWork(hh * 60 + (pomoWorkSaved() % 60));
+    });
+    if ($('#pomoWorkUp')) $('#pomoWorkUp').addEventListener('click', () => updatePomoWork(pomoWorkSaved() + 1));
+    if ($('#pomoWorkDown')) $('#pomoWorkDown').addEventListener('click', () => updatePomoWork(pomoWorkSaved() - 1));
+    if ($('#pomoWorkHourUp')) $('#pomoWorkHourUp').addEventListener('click', () => updatePomoWork(pomoWorkSaved() + 60));
+    if ($('#pomoWorkHourDown')) $('#pomoWorkHourDown').addEventListener('click', () => updatePomoWork(pomoWorkSaved() - 60));
     if (pomoBreakInput) pomoBreakInput.addEventListener('change', function () {
       updatePomoBreak(parseInt(this.value, 10) || 5);
     });
     if ($('#pomoBreakUp')) $('#pomoBreakUp').addEventListener('click', () => updatePomoBreak((state.settings.pomoBreakMin || 5) + 1));
     if ($('#pomoBreakDown')) $('#pomoBreakDown').addEventListener('click', () => updatePomoBreak((state.settings.pomoBreakMin || 5) - 1));
 
-    /* v1.7.8：时长显示格式开关（总分钟 / 自适应）与触摸端显示模式切换 */
-    const swPomoTotalMin = $('#swPomoTotalMin');
-    if (swPomoTotalMin) swPomoTotalMin.addEventListener('change', function () {
-      state.settings.pomoTimeStyle = this.checked ? 'totalMinutes' : 'adaptive';
-      saveSettings(); renderCurrentMode();
-    });
-    const swStopwatchTotalMin = $('#swStopwatchTotalMin');
-    if (swStopwatchTotalMin) swStopwatchTotalMin.addEventListener('change', function () {
-      state.settings.swTimeStyle = this.checked ? 'totalMinutes' : 'adaptive';
+    /* 时长显示格式：番茄钟与正计时合并成一个「显示为总分钟」开关 */
+    const swTotalMin = $('#swTotalMin');
+    if (swTotalMin) swTotalMin.addEventListener('change', function () {
+      const style = this.checked ? 'totalMinutes' : 'adaptive';
+      state.settings.pomoTimeStyle = style;
+      state.settings.swTimeStyle = style;
       saveSettings(); renderCurrentMode();
     });
     const modeSwitchGroup = $('#modeSwitchGroup');
@@ -2261,8 +2532,7 @@
     const dateSizeRange = $('#dateSizeRange');
     dateSizeRange.addEventListener('input', () => {
       elDate.style.fontSize = dateSizeRange.value + 'px';
-      $('#dateSizeVal').textContent = dateSizeRange.value + 'px';
-      $('#dateSizeOut').textContent = dateSizeRange.value;
+      $('#dateSizeVal').textContent = dateSizeRange.value;
     });
     dateSizeRange.addEventListener('change', () => {
       state.settings.dateSize = parseInt(dateSizeRange.value, 10); saveSettings(); applyDate();
@@ -2270,8 +2540,6 @@
     const dateSpacingRange = $('#dateSpacingRange');
     dateSpacingRange.addEventListener('input', () => {
       elDate.style.letterSpacing = (dateSpacingRange.value / 100) + 'em';
-      $('#dateSpacingVal').textContent = (dateSpacingRange.value / 100) + 'em';
-      $('#dateSpacingOut').textContent = (dateSpacingRange.value / 100);
     });
     dateSpacingRange.addEventListener('change', () => {
       state.settings.dateSpacing = dateSpacingRange.value / 100; saveSettings(); applyDate();
@@ -2279,8 +2547,7 @@
     const todoSizeRange = $('#todoSizeRange');
     todoSizeRange.addEventListener('input', () => {
       const px = parseInt(todoSizeRange.value, 10);
-      $('#todoSizeVal').textContent = px + 'px';
-      $('#todoSizeOut').textContent = px;
+      $('#todoSizeVal').textContent = px;
       remindL.style.fontSize = px + 'px'; remindR.style.fontSize = px + 'px';
     });
     todoSizeRange.addEventListener('change', () => {
@@ -2292,7 +2559,6 @@
       const op = todoOpacityRange.value / 100;
       document.querySelectorAll('.todoRemind .rmLine').forEach((el) => { el.style.opacity = op; });
       $('#todoOpacityVal').textContent = todoOpacityRange.value + '%';
-      $('#todoOpacityOut').textContent = todoOpacityRange.value;
     });
     todoOpacityRange.addEventListener('change', () => {
       state.settings.todoOpacity = todoOpacityRange.value / 100; saveSettings();
@@ -2301,37 +2567,41 @@
     const dimRange = $('#dimRange');
     if (dimRange) {
       dimRange.addEventListener('input', () => {
-        const pct = parseInt(dimRange.value, 10);
+        const pct = snapDim(parseInt(dimRange.value, 10));
+        if (pct !== parseInt(dimRange.value, 10)) {
+          dimRange.value = pct;  // 靠档时把滑块也吸过去
+          paintRange(dimRange);  // 程序化改值不会触发填充重绘，补一次
+        }
         state.settings.dim = pct / 100;
         elVignette.style.opacity = state.settings.dim;
         $('#dimVal').textContent = pct + '%';
-        $('#dimOut').textContent = pct;
       });
       dimRange.addEventListener('change', () => {
-        state.settings.dim = parseInt(dimRange.value, 10) / 100; saveSettings();
+        state.settings.dim = snapDim(parseInt(dimRange.value, 10)) / 100; saveSettings();
         syncWindowRainBackdrop();
       });
     }
     const blurRange = $('#blurRange');
     if (blurRange) {
       blurRange.addEventListener('input', () => {
-        const b = parseInt(blurRange.value, 10) || 0;
-        state.settings.bgBlur = b;
+        const pct = parseInt(blurRange.value, 10) || 0;
+        state.settings.bgBlur = blurPctToPx(pct);
         applyBgBlur();
-        $('#blurVal').textContent = b + 'px';
-        $('#blurOut').textContent = b;
+        $('#blurVal').textContent = pct + '%';
       });
       blurRange.addEventListener('change', () => {
-        state.settings.bgBlur = parseInt(blurRange.value, 10) || 0;
+        state.settings.bgBlur = blurPctToPx(blurRange.value);
         saveSettings();
         syncWindowRainBackdrop();
       });
     }
 
     /* v1.9.3：拖动滑块时设置面板半透明，方便看时钟变化。
+       v1.11.1：字号 / 粗细改用常驻的「时钟预览」块反馈，不再变透明，
+       带 data-nodim 的滑块跳过；其余（日期、待办、背景暗化与模糊度）保持原行为。
        触摸设备既没有 mouseleave、change 也常不触发，导致松手后一直半透明。
        用「指针抬起 / 触摸结束」立即恢复 + 停止输入 0.7 秒自动恢复双保险。 */
-    const ranges = document.querySelectorAll('#settingsBox input[type=range]');
+    const ranges = document.querySelectorAll('#settingsBox input[type=range]:not([data-nodim])');
     let undimTimer = null;
     const undim = () => {
       clearTimeout(undimTimer);
@@ -2506,7 +2776,7 @@
     if (!window.StudyWindowRain) return;
     const url = resolveBg(state.settings.bg);
     window.StudyWindowRain.setBackdrop(!url || url === 'black' ? '' : url,
-      U.clamp(state.settings.dim, 0.15, 1, 0.62),
+      U.clamp(state.settings.dim, 0, 1, 0.62),
       U.clamp(state.settings.bgBlur, 0, 20, 0));
   }
 
@@ -2536,12 +2806,14 @@
     }
   }
 
-  /* WebGL2 不可用时给出就地说明，不让用户以为「坏了」 */
+  /* WebGL2 不可用时给出就地说明，不让用户以为「坏了」。
+     v1.11.1：这行提示平时隐藏（不再常驻说明），只在真正不支持时才显示。 */
   function markWindowRainUnsupported() {
     const hint = $('#fxHint');
     if (!hint) return;
     hint.textContent = '当前浏览器不支持 WebGL2，窗户雨滴无法启用。可换用较新的浏览器，或改用细雨、飘雪等粒子效果。';
     hint.style.color = '#ffb4a2';
+    hint.style.display = 'block';
   }
 
   function initParticles() {
@@ -2779,10 +3051,19 @@
     setupShortcuts();
     setupOnboard();
     bindSizeControl();
+    /* v1.11.1：任意滑块拖动时同步填充比例（事件委托，新增滑块无需单独绑定） */
+    if (document.addEventListener) {
+      document.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t && t.type === 'range') paintRange(t);
+      }, true);
+    }
+    paintAllRanges();
 
     preloadFonts();
     applyFont(); syncSize(); applyFlip(); applySecStyle(); syncSecStyleButtons();
     applyDate(); applyMottoSetting(); renderTodos();
+    startMottoRotation();   // 名句每 5 分钟自动翻页
     window.addEventListener('resize', () => {
       clearTimeout(relayoutTimer);
       relayoutTimer = setTimeout(relayoutForViewport, 140);
