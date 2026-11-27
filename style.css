@@ -540,15 +540,27 @@ html.font-variable .clockPreview {
 #bgDetail.show { display: flex }
 #bgDetailBox {
   width: 640px; max-width: 92vw;
-  background: var(--panel-bg-deep); backdrop-filter: var(--panel-blur);
+  /* 内容型浮窗用实色：原来的玻璃面板会把背后壁纸透到缩略图之间的缝隙里，
+     看起来像每张预览图四周包了一圈光晕（壁纸越亮越明显）。 */
+  background: #0e131b;
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
   padding: 24px 26px; box-shadow: var(--panel-shadow);
-  max-height: 88vh; overflow-y: auto; scrollbar-width: none;
+  /* 只有中间的壁纸列表滚动，标题与「返回」按钮固定在浮窗里 */
+  display: flex; flex-direction: column;
+  max-height: 88vh; overflow: hidden;
 }
-#bgDetailBox::-webkit-scrollbar { width: 0; height: 0; display: none }
-#bgDetailBox .fdLabel { font-size: 13px; letter-spacing: .08em; color: var(--white-60); margin-bottom: 12px }
-#bgDetailBox .bgGrid { margin-bottom: 12px }
-#bgDetailBox .fdBtns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px }
+#bgDetailBox .fdLabel { flex: 0 0 auto; font-size: 13px; letter-spacing: .08em; color: var(--white-60); margin-bottom: 12px }
+#bgDetailBox .bgGrid {
+  flex: 1 1 auto; min-height: 0; margin-bottom: 12px;
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#bgDetailBox .bgGrid::-webkit-scrollbar { width: 0; height: 0; display: none }
+#bgDetailBox .dbHint { flex: 0 0 auto }
+#bgDetailBox .fdBtns {
+  flex: 0 0 auto; display: flex; gap: 10px; justify-content: flex-end;
+  margin-top: 0; padding-top: 12px; border-top: 1px solid var(--white-08);
+}
 
 /* ===== 自定义壁纸裁剪浮窗（比例锁定 16:9 / 4:3） ===== */
 #cropModal {
@@ -673,10 +685,10 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .bgRow {
   display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden;
   padding: 2px 2px 8px; scroll-snap-type: x proximity;
-  scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent;
+  /* 已有左右箭头，滚动条不再显示 */
+  scrollbar-width: none;
 }
-.bgRow::-webkit-scrollbar { height: 5px }
-.bgRow::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px }
+.bgRow::-webkit-scrollbar { display: none }
 /* 横滚栏两侧的小箭头：贴着卡片垂直居中，到头自动淡出 */
 .bgRowWrap { position: relative; min-width: 0 }
 .bgScrollArrow {
@@ -698,11 +710,16 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   position: relative; aspect-ratio: 16/9; flex: 0 0 25%; min-width: 0;
   scroll-snap-align: start;
   border-radius: 10px; overflow: hidden;
-  cursor: pointer; border: 2px solid transparent; transition: all .2s;
+  cursor: pointer; transition: transform .2s, box-shadow .2s;
+  /* 深色底 + no-repeat：亚像素取整时边缘只会混向暗色，不会冒出亮边或重复的图边 */
+  background-color: #0a0c10; background-repeat: no-repeat;
   background-size: cover; background-position: center;
 }
 .bgCard:hover { transform: scale(1.03) }
-.bgCard.active { border-color: var(--color-accent); box-shadow: 0 0 0 2px var(--color-accent-glow) }
+/* 不再用「透明边框 + 图片画到 border-box」：那样图片会在圆角外多画一圈 2px，
+   叠在 overflow 的 padding-box 裁切上，看上去像描了一圈亮光。
+   选中态改用内阴影描边，视觉一致但不产生多余的一圈。 */
+.bgCard.active { box-shadow: inset 0 0 0 2px var(--color-accent), 0 0 0 2px var(--color-accent-glow) }
 .bgCard .tag {
   position: absolute; left: 0; bottom: 0; right: 0;
   padding: 3px 6px; font-size: 10px; background: rgba(0,0,0,.55);
@@ -1851,6 +1868,18 @@ html.seg-font .segOnly { display: flex; }
 /* 嵌套小分组（日期字号 / 字间距 / 待办字号与透明度）间距收紧 */
 .toggles .sGroup { margin-top: 10px !important; margin-bottom: 0 !important; }
 
+/* 目标名称：固定「距离 ___ 还有」句式，只填中间的词 */
+.targetNameRow { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto }
+.targetAffix { font-size: 13px; color: var(--white-55); white-space: nowrap }
+.targetNameInput {
+  width: 104px; padding: 6px 10px; border-radius: 8px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+  color: #fff; font-size: 13px; font-family: inherit; text-align: center;
+  outline: none; transition: border-color .2s, box-shadow .2s;
+}
+.targetNameInput:focus { border-color: var(--color-accent); box-shadow: 0 0 10px var(--color-accent-glow) }
+.targetNameInput::placeholder { color: var(--white-35) }
+
 /* 目标名称 / 目标日期：窄宽度下改为上下排列，控件保持一行不换行 */
 .dateSettingRow { flex-direction: column; align-items: flex-start; gap: 10px; }
 .dateSettingRow > div:first-child { width: 100%; }
@@ -1872,6 +1901,10 @@ html.seg-font .segOnly { display: flex; }
 @media (max-width: 520px) {
   #bgDetailBox .bgCard { flex-basis: 46% }
   #fontDetailBox .fdGrid { grid-template-columns: repeat(2, 1fr); }
+  /* 目标名称一行放不下，收窄输入框与两侧文字间距 */
+  .targetNameRow { gap: 6px }
+  .targetNameInput { width: 76px }
+  .targetAffix { font-size: 12px }
 }
 
 /* ===== 设置搜索（v1.12.0：默认收成圆钮，点开才展开成长条） =====

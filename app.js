@@ -28,10 +28,23 @@
     { id: 'city_sunny',        name: '高楼俯瞰',       url: 'assets/city_sunny_real.jpg',      group: 'vibe' },
     { id: 'city_night',        name: '高楼俯瞰·夜空',  url: 'assets/city_night_real.jpg',      group: 'vibe' }
   ];
+  /* v2.0.2：宫崎骏动漫（卡片不显示名字，入口行显示组名）+ 作者摄影作品（名字即原文件名） */
+  const GHIBLI_COUNT = 13;
+  for (let gi = 1; gi <= GHIBLI_COUNT; gi++) {
+    const k = String(gi).padStart(2, '0');
+    DEFAULT_BGS.push({ id: `ghibli_${k}`, name: '', noTag: true, group: 'ghibli', url: `assets/walls/ghibli/g${k}.jpg` });
+  }
+  [
+    ['01', '暮叶桥海'], ['02', '桥下花海'], ['03', '桥夜摇曳'], ['04', '于草地呼吸'],
+    ['05', '花之呼吸'], ['06', '绿园寻踪'], ['07', '行远将至'], ['08', '求是一路']
+  ].forEach(([k, nm]) => {
+    DEFAULT_BGS.push({ id: `photo_${k}`, name: nm, group: 'photo', url: `assets/walls/photo/p${k}.jpg` });
+  });
   const BG_GROUPS = [
     { id: 'default', name: '默认' },
     { id: 'vibe', name: 'Vibe 氛围' },
-    { id: 'photo', name: '作者摄影作品' }
+    { id: 'photo', name: '作者摄影作品' },
+    { id: 'ghibli', name: '宫崎骏动漫' }
   ];
 
   /* ===== 字体方案（Outfit 第二位、真可变字体；stops 为固定档位 / 状态词表） ===== */
@@ -208,7 +221,7 @@
     showYear: true, showMonthDay: true, showWeekday: true,
     todoSize: 14, todoOpacity: 0.6, todoSide: 'L', showMotto: true, showCountdown: false,
     soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
-    targetTitle: '距离 目标 还有', targetDate: getDefaultTargetDate(),
+    targetTitle: '目标', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
     pomoTimeStyle: 'adaptive', swTimeStyle: 'adaptive', clockWeight: 700
   }, loadSettings());
@@ -243,6 +256,14 @@
     initialSettings.particleEffect = 'windowRain';
   }
   if (FX_LIST.indexOf(initialSettings.particleEffect) < 0) initialSettings.particleEffect = 'rain';
+
+  /* v2.0.1：目标名称只存中间的词，界面固定「距离 xxx 还有 N 天」；
+     旧数据里存的是整句「距离 目标 还有」，这里把前后缀剥掉，避免出现「距离 距离 目标 还有 还有N天」 */
+  if (typeof initialSettings.targetTitle === 'string') {
+    const t = initialSettings.targetTitle.trim()
+      .replace(/^距离\s*/, '').replace(/\s*还有$/, '').trim();
+    initialSettings.targetTitle = t || '目标';
+  }
   delete initialSettings.glassRain;
 
   /* ===== 计时器持久化状态 ===== */
@@ -502,20 +523,27 @@
           if (url) entry.target.style.backgroundImage = `url("${url}")`;
           lazyObserver.unobserve(entry.target);
         });
-      }, { root: document.querySelector('#bgDetailBox') || null });
+      }, { root: document.querySelector('#bgGrid') || null });
     }
 
     const customCards = (state.customBgs || []).map((b) => ({
-      id: b.id, name: '自定义', url: b.url, custom: true, objectUrl: b.objectUrl, group: 'custom'
+      /* v2.0.1：自定义壁纸不再单开一组，直接排在「默认」组里（纯黑之后、上传入口之前） */
+      id: b.id, name: '自定义', url: b.url, custom: true, objectUrl: b.objectUrl, group: 'default'
     }));
-    /* 预设壁纸在前，用户自己上传的永远排在最后（单独一组，仅在有自定义时出现） */
+    /* 预设壁纸在前，用户自己上传的排在「默认」组末尾 */
     const all = DEFAULT_BGS.concat(customCards);
-    const groups = BG_GROUPS.concat(customCards.length ? [{ id: 'custom', name: '我的自定义' }] : []);
+    const groups = BG_GROUPS.slice();
 
     // 入口行显示当前壁纸名称
     const curBg = all.find((b) => b.id === state.settings.bg);
     const curNameEl = $('#bgCurName');
-    if (curNameEl) curNameEl.textContent = curBg ? (curBg.custom ? '自定义壁纸' : curBg.name) : '默认壁纸';
+    if (curNameEl) {
+      /* 宫崎骏动漫组不显示单张名字（name 为空），入口行退回显示组名 */
+      const grp = curBg ? BG_GROUPS.find((g) => g.id === curBg.group) : null;
+      curNameEl.textContent = curBg
+        ? (curBg.custom ? '自定义壁纸' : (curBg.name || (grp && grp.name) || '默认壁纸'))
+        : '默认壁纸';
+    }
 
     const makeCard = (b) => {
       const div = document.createElement('div');
@@ -543,10 +571,13 @@
           saveSettings(); buildBgGrid(); applyBg();
         };
       } else {
-        const tag = document.createElement('span');
-        tag.className = 'tag';
-        tag.textContent = b.name;
-        div.appendChild(tag);
+        /* noTag：宫崎骏动漫这类不希望卡片上出现名字的分组 */
+        if (b.name && !b.noTag) {
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.textContent = b.name;
+          div.appendChild(tag);
+        }
         div.onclick = () => {
           state.settings.bg = b.id; saveSettings(); buildBgGrid(); applyBg();
         };
@@ -1410,11 +1441,11 @@
     saveTimers(); renderCurrentMode(); updateTimerControls();
   }
 
-  /* ===== 目标倒数日：主界面一行文字，只按天计 ===== */
+  /* ===== 目标倒数日：固定「距离 xxx 还有 N 天」，设置里只改中间的 xxx ===== */
   function renderCountdownLine() {
     const days = U.daysUntil(state.settings.targetDate);
-    const title = (state.settings.targetTitle || '距离 目标 还有').trim();
-    countdownLine.textContent = `${title}${days}天`;
+    const name = (state.settings.targetTitle || '目标').trim() || '目标';
+    countdownLine.textContent = `距离 ${name} 还有${days}天`;
   }
 
   function updateTimerControls() {
@@ -1944,7 +1975,7 @@
     }
     paintPomoInputs();
 
-    if ($('#targetTitleInput')) $('#targetTitleInput').value = state.settings.targetTitle || '距离 目标 还有';
+    if ($('#targetTitleInput')) $('#targetTitleInput').value = state.settings.targetTitle || '目标';
     if ($('#targetDateInput')) $('#targetDateInput').value = state.settings.targetDate || '';
     if (state.settings.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(state.settings.targetDate)) {
       const parts = state.settings.targetDate.split('-');
@@ -2319,9 +2350,7 @@
         if (state.settings.mode === 'stopwatch') toggleStopwatch();
       } else if (e.key === 'f' || e.key === 'F') {
         fsBtn.click();
-      } else if (e.key === '1') { setMode('clock'); }
-      else if (e.key === '2') { setMode('pomodoro'); }
-      else if (e.key === '3') { setMode('stopwatch'); }
+      }
     });
   }
 
@@ -2521,7 +2550,7 @@
     /* 倒数日配置 */
     const targetTitleInput = $('#targetTitleInput');
     if (targetTitleInput) targetTitleInput.addEventListener('input', function () {
-      state.settings.targetTitle = this.value; saveSettings(); renderCountdownLine();
+      state.settings.targetTitle = this.value.trim(); saveSettings(); renderCountdownLine();
     });
     const targetDateInput = $('#targetDateInput');
     if (targetDateInput) targetDateInput.addEventListener('change', function () {

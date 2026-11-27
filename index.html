@@ -41,12 +41,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="自习模拟器">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>自习模拟器 v2.0.0</title>
+<title>自习模拟器 v2.0.1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1">
-<link rel="stylesheet" href="style.css?v=2.0.0">
+<link rel="stylesheet" href="style.css?v=2.0.1">
 </head>
 <body>
 
@@ -65,11 +65,11 @@
   <div class="spSpin"></div>
 </div>
 
-<!-- 顶部模式切换栏 -->
+<!-- 顶部模式切换栏（按钮不带 title，鼠标悬停不再弹提示） -->
 <div id="modeBar" role="toolbar" aria-label="模式切换">
-  <button class="modeBtn active" data-mode="clock" title="时钟（快捷键 1）">时钟</button>
-  <button class="modeBtn" data-mode="pomodoro" title="番茄钟（快捷键 2）">番茄钟</button>
-  <button class="modeBtn" data-mode="stopwatch" title="正计时（快捷键 3）">正计时</button>
+  <button class="modeBtn active" data-mode="clock">时钟</button>
+  <button class="modeBtn" data-mode="pomodoro">番茄钟</button>
+  <button class="modeBtn" data-mode="stopwatch">正计时</button>
 </div>
 
 <!-- 主时钟 / 计时器主体 -->
@@ -428,7 +428,11 @@
           </div>
           <div class="toggleRow">
             <div><div class="tName">目标名称</div></div>
-            <input type="text" id="targetTitleInput" placeholder="输入倒数标题" aria-label="倒数目标名称" style="width:160px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff">
+            <div class="targetNameRow">
+              <span class="targetAffix">距离</span>
+              <input type="text" id="targetTitleInput" class="targetNameInput" placeholder="目标" maxlength="20" aria-label="目标名称">
+              <span class="targetAffix">还有</span>
+            </div>
           </div>
           <div class="toggleRow dateSettingRow">
             <div><div class="tName">目标日期</div></div>
@@ -517,7 +521,7 @@
     </div> <!-- /sContent -->
     </div> <!-- /sMain -->
     <!-- v1.11.4：版本号移到面板左下角，淡显，不占标题行 -->
-    <span class="ver" id="verText">v2.0.0</span>
+    <span class="ver" id="verText">v2.0.1</span>
     <!-- v1.12.2：右下角作者署名，与版本号同款淡显小字 -->
     <span class="credit">由 TRG 制作的自习时钟</span>
   </div> <!-- /settingsBox -->
@@ -594,7 +598,7 @@
 <!-- 背景壁纸选择浮窗 -->
 <div id="bgDetail" role="dialog" aria-modal="true" aria-label="选择背景壁纸">
   <div id="bgDetailBox">
-    <div class="fdLabel">选择背景壁纸</div>
+    <!-- 顶栏「选择背景壁纸」标题已删除，直接进壁纸列表 -->
     <div class="bgGrid" id="bgGrid"></div>
         <div id="dbHint" class="miniHint dbHint" style="display:none"></div>
     <div class="fdBtns">
@@ -673,13 +677,13 @@
 <input type="file" id="fileInput" accept="image/*" aria-label="上传自定义壁纸">
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.0.0"></script>
-<script src="db.js?v=2.0.0"></script>
-<script src="sound.js?v=2.0.0"></script>
-<script src="ambient.js?v=2.0.0"></script>
-<script src="particles.js?v=2.0.0"></script>
-<script src="window-rain.js?v=2.0.0"></script>
-<script src="app.js?v=2.0.0"></script>
+<script src="util.js?v=2.0.1"></script>
+<script src="db.js?v=2.0.1"></script>
+<script src="sound.js?v=2.0.1"></script>
+<script src="ambient.js?v=2.0.1"></script>
+<script src="particles.js?v=2.0.1"></script>
+<script src="window-rain.js?v=2.0.1"></script>
+<script src="app.js?v=2.0.1"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

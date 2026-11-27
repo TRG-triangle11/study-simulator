@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.0.0', () => assert.strictEqual(U.VERSION, '2.0.0'));
+check('版本号为 2.0.1', () => assert.strictEqual(U.VERSION, '2.0.1'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -700,7 +700,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.0.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.0.1', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -763,6 +763,19 @@ check('DEFAULT_BGS 引用的壁纸均存在', () => {
   const names = ['默认·纯黑', '高楼夜景', '沿江高楼', '高楼黄昏', '高楼俯瞰', '高楼俯瞰·夜空'];
   names.forEach((n) => assert.ok(app.includes("'" + n + "'"), '缺少改名后的壁纸 ' + n));
   assert.ok(!/unavailable:\s*true/.test(app), '仍残留占位条目');
+  // v2.0.2：宫崎骏动漫 13 张 + 作者摄影作品 8 张，文件必须真实存在
+  assert.ok(app.includes('const GHIBLI_COUNT = 13'), '宫崎骏动漫未按 13 张接入');
+  for (let i = 1; i <= 13; i++) {
+    const p = 'assets/walls/ghibli/g' + String(i).padStart(2, '0') + '.jpg';
+    assert.ok(fs.existsSync(path.join(ROOT, p)), '缺少 ' + p);
+  }
+  ['01', '02', '03', '04', '05', '06', '07', '08'].forEach((k) => {
+    const p = 'assets/walls/photo/p' + k + '.jpg';
+    assert.ok(fs.existsSync(path.join(ROOT, p)), '缺少 ' + p);
+  });
+  // 摄影作品名字就是原文件名
+  ['暮叶桥海', '桥下花海', '桥夜摇曳', '于草地呼吸', '花之呼吸', '绿园寻踪', '行远将至', '求是一路']
+    .forEach((n) => assert.ok(app.includes("'" + n + "'"), '摄影作品缺名字 ' + n));
 });
 check('v1.10.0：两张定稿壁纸接入且网页无占位', () => {
   const app = read('app.js');
@@ -788,7 +801,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.0.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.0.1', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']
@@ -1022,8 +1035,10 @@ check('v1.12.2：壁纸分组滚动栏 + 作者署名', () => {
   assert.ok(app.includes("wrap.className = 'bgRowWrap'") && css.includes('.bgRowWrap {'), '滚动栏未包一层箭头容器');
   assert.ok(app.includes("b.className = 'bgScrollArrow bgScroll'") && css.includes('.bgScrollArrow {'), '缺少左右滚动箭头');
   assert.ok(app.includes('row.scrollBy({') && css.includes('.bgScrollArrow.is-hidden'), '箭头点击或到头淡出缺失');
-  // 自定义壁纸仍在最后，但上传入口挪到「默认」组
-  assert.ok(app.includes("groups = BG_GROUPS.concat(customCards.length"), '自定义壁纸未单列最后一组');
+  // 自定义壁纸并入「默认」组，不再单开一组；上传入口也在默认组末尾
+  assert.ok(app.includes("custom: true, objectUrl: b.objectUrl, group: 'default'"), '自定义壁纸未并入默认组');
+  assert.ok(app.includes('const groups = BG_GROUPS.slice();') && !app.includes("id: 'custom', name: '我的自定义'"),
+    '仍在单独创建「我的自定义」分组');
   assert.ok(app.includes("g.id === 'default'"), '上传卡片未放在默认组');
   // 作者署名：设置右下 + 引导底部
   assert.ok(html.includes('class="credit"') && html.includes('由 TRG 制作的自习时钟'), '设置右下角缺署名');
@@ -1072,4 +1087,67 @@ check('名句 5 分钟自动轮换 + 三角改圆角', () => {
   assert.ok(css.includes('--triMask:') && css.includes('mask-image: var(--triMask)') && css.includes('rotate(180deg)'),
     '三角未改为圆角蒙版或未翻转');
   assert.ok(!css.includes('border-bottom: calc(var(--fs, 120px) * .115) solid currentColor'), '尖锐的 border 三角仍在');
+});
+
+check('v2.0.1：模式按钮无提示 / 去掉数字快捷键 / 壁纸浮窗固定返回 / 目标名称只填中间词', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  const css = read('style.css');
+  const bar = html.match(/<div id="modeBar"[\s\S]*?<\/div>/)[0];
+  assert.ok(!/title=/.test(bar), '模式按钮仍带 title 悬停提示');
+  assert.ok(!app.includes("e.key === '1') { setMode") && !app.includes("else if (e.key === '2')"),
+    '数字键切换模式的快捷键仍在');
+  assert.ok(css.includes('#bgDetailBox {') && css.includes('display: flex; flex-direction: column;')
+    && css.includes('#bgDetailBox .bgGrid {') && css.includes('overflow-y: auto'), '壁纸浮窗未改成列表滚动 + 固定底部按钮');
+  assert.ok(css.includes('.bgRow::-webkit-scrollbar { display: none }'), '横滚栏滚动条未隐藏');
+  assert.ok(app.includes("targetTitle: '目标'") && app.includes('`距离 ${name} 还有${days}天`'), '目标名称未固定为「距离 xxx 还有 N 天」');
+  assert.ok(app.includes("replace(/^距离\\s*/, '')") && app.includes("replace(/\\s*还有$/, '')"), '旧目标名称数据未迁移');
+  assert.ok(html.includes('class="targetNameRow"') && html.includes('>距离</span>') && html.includes('>还有</span>'),
+    '目标名称输入框两侧缺少固定句式');
+});
+
+check('v2.0.2：新增宫崎骏动漫分组 / 动漫卡不显示名字 / 摄影作品名即文件名', () => {
+  const app = read('app.js');
+  const css = read('style.css');
+  const groups = ['default', 'vibe', 'photo', 'ghibli'];
+  const order = Array.from(app.matchAll(/const BG_GROUPS = \[([\s\S]*?)\];/g))[0];
+  assert.ok(order, '未找到 BG_GROUPS');
+  const ids = Array.from(order[1].matchAll(/id: '([a-z]+)'/g), (m) => m[1]);
+  assert.deepStrictEqual(ids, groups, '分组顺序应为 默认 / Vibe 氛围 / 作者摄影作品 / 宫崎骏动漫');
+  assert.ok(/'宫崎骏动漫'/.test(order[1]), '缺少「宫崎骏动漫」分组');
+  // 动漫卡不写字：noTag + name 为空，卡片渲染处按 noTag 跳过
+  assert.ok(app.includes('noTag: true') && app.includes('if (b.name && !b.noTag)'),
+    '宫崎骏动漫卡片仍会显示名字');
+  // 入口行拿不到名字时退回组名
+  assert.ok(app.includes("curBg.name || (grp && grp.name)"), '入口行未退回显示组名');
+  // 组内不再出现空占位
+  assert.ok(css.includes('.bgEmpty {'), '空组占位样式被误删');
+});
+
+check('v2.0.3：壁纸卡去掉透明边框亮圈 / 浮窗无顶栏标题 / 摄影组在前', () => {
+  const app = read('app.js');
+  const html = read('index.html');
+  const css = read('style.css');
+  // 卡片不再用透明边框把图片画到 border-box（会沿圆角多出一圈亮边）
+  const card = css.slice(css.indexOf('.bgCard {'), css.indexOf('.bgCard:hover'));
+  assert.ok(!card.includes('border: 2px solid transparent'), '壁纸卡仍带透明边框，会出现一圈亮边');
+  assert.ok(/\.bgCard\.active \{ box-shadow: inset 0 0 0 2px var\(--color-accent\)/.test(css),
+    '选中态未改为内阴影描边');
+  // 浮窗顶栏标题已删除
+  const box = html.slice(html.indexOf('id="bgDetailBox"'), html.indexOf('id="cropModal"'));
+  assert.ok(!box.includes('选择背景壁纸</div>'), '浮窗顶栏「选择背景壁纸」仍在');
+  // 摄影作品排在宫崎骏动漫之前
+  const order = Array.from(app.matchAll(/const BG_GROUPS = \[([\s\S]*?)\];/g))[0][1];
+  assert.ok(order.indexOf("'photo'") < order.indexOf("'ghibli'"), '作者摄影作品未排在宫崎骏动漫之前');
+  assert.ok(app.includes("'求是一路'") && !app.includes("'IMG_4115'"), 'IMG_4115 未改名为「求是一路」');
+});
+
+check('v2.0.4：壁纸浮窗改成实色面板，避免玻璃把壁纸透进缩略图缝隙', () => {
+  const css = read('style.css');
+  const box = css.slice(css.indexOf('#bgDetailBox {'), css.indexOf('#bgDetailBox .fdLabel'));
+  assert.ok(!box.includes('backdrop-filter'), '壁纸浮窗仍带 backdrop-filter 玻璃底');
+  assert.ok(box.includes('background: #0e131b'), '壁纸浮窗未改实色底');
+  const card = css.slice(css.indexOf('.bgCard {'), css.indexOf('.bgCard:hover'));
+  assert.ok(card.includes('background-color: #0a0c10') && card.includes('background-repeat: no-repeat'),
+    '缩略图缺少深色底 / no-repeat 兜底');
 });
