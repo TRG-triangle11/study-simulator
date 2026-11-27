@@ -1099,6 +1099,9 @@ check('v2.0.1：模式按钮无提示 / 去掉数字快捷键 / 壁纸浮窗固�
     '数字键切换模式的快捷键仍在');
   assert.ok(css.includes('#bgDetailBox {') && css.includes('display: flex; flex-direction: column;')
     && css.includes('#bgDetailBox .bgGrid {') && css.includes('overflow-y: auto'), '壁纸浮窗未改成列表滚动 + 固定底部按钮');
+  const btns = (css.match(/#bgDetailBox \.fdBtns \{([\s\S]*?)\}/) || [])[1] || '';
+  assert.ok(/position:\s*absolute/.test(btns) && !/border-top/.test(btns) && !/padding-top/.test(btns),
+    '「返回」按钮未改成悬浮固定（仍占底部一整行）');
   assert.ok(css.includes('.bgRow::-webkit-scrollbar { display: none }'), '横滚栏滚动条未隐藏');
   assert.ok(app.includes("targetTitle: '目标'") && app.includes('`距离 ${name} 还有${days}天`'), '目标名称未固定为「距离 xxx 还有 N 天」');
   assert.ok(app.includes("replace(/^距离\\s*/, '')") && app.includes("replace(/\\s*还有$/, '')"), '旧目标名称数据未迁移');

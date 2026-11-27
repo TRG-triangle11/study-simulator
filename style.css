@@ -544,22 +544,34 @@ html.font-variable .clockPreview {
      看起来像每张预览图四周包了一圈光晕（壁纸越亮越明显）。 */
   background: #0e131b;
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
-  padding: 24px 26px; box-shadow: var(--panel-shadow);
-  /* 只有中间的壁纸列表滚动，标题与「返回」按钮固定在浮窗里 */
+  /* 底部收窄：「返回」按钮改为悬浮，不再占一整行 */
+  padding: 24px 26px 12px; box-shadow: var(--panel-shadow);
+  /* 只有中间的壁纸列表滚动；position 让悬浮按钮相对浮窗定位 */
+  position: relative;
   display: flex; flex-direction: column;
   max-height: 88vh; overflow: hidden;
 }
 #bgDetailBox .fdLabel { flex: 0 0 auto; font-size: 13px; letter-spacing: .08em; color: var(--white-60); margin-bottom: 12px }
 #bgDetailBox .bgGrid {
-  flex: 1 1 auto; min-height: 0; margin-bottom: 12px;
+  flex: 1 1 auto; min-height: 0; margin-bottom: 0;
+  /* 底部留白供悬浮按钮落位，滚到底也不会盖住最后一行 */
+  padding-bottom: calc(40px + var(--safe-bottom, 0px));
   overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: none;
 }
 #bgDetailBox .bgGrid::-webkit-scrollbar { width: 0; height: 0; display: none }
 #bgDetailBox .dbHint { flex: 0 0 auto }
+/* 「返回」做成悬浮固定按钮：脱离文档流、不再占底部一整行 */
 #bgDetailBox .fdBtns {
-  flex: 0 0 auto; display: flex; gap: 10px; justify-content: flex-end;
-  margin-top: 0; padding-top: 12px; border-top: 1px solid var(--white-08);
+  position: absolute; right: 20px; z-index: 3;
+  bottom: calc(12px + var(--safe-bottom, 0px));
+  display: flex; gap: 10px; justify-content: flex-end;
+  margin: 0; padding: 0; border: 0;
+}
+#bgDetailBox .fdBtns .fdBtn.back {
+  padding: 8px 20px; border-radius: 999px;
+  background: var(--white-10);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5);
 }
 
 /* ===== 自定义壁纸裁剪浮窗（比例锁定 16:9 / 4:3） ===== */
