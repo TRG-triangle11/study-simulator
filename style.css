@@ -434,11 +434,15 @@ html.font-variable .clockPreview {
   position: relative;
   display: flex; flex-direction: column;
   width: 580px; max-width: 94vw;
-  /* v1.11.4：设置面板高度固定，切换分类不再忽长忽短。
-     570px = 外观页在字号拉到 200px 时的最高内容（411）+ 头尾，留 5px 余量；
-     内容更长的页（日期待办）在 .sBody 里内部滚动，面板本身不动。
-     矮屏仍按视口收缩。 */
-  height: min(570px, calc(100vh - 48px));
+  /* 面板高度跟着视口走，不同设备/全屏前后都自适应：
+     16:9 带浏览器栏（视口约 554px）→ 522px，比原来 506px 稍微伸长；
+     16:9 全屏（720px）→ 688px；iPad 4:3（768px）→ 736px。
+     外观页连屏幕效果选项一起约 469px，加头尾 153px = 622px，
+     原先锁死 570px 时要往下滚才看得到日期字号滑块，现在高视口都能一页装下。
+     上限 740px 防止 1080p 以上把面板拉成大片空板；dvh 让浏览器栏收起时同步变长。 */
+  height: min(calc(100vh - 32px), 740px);
+  height: min(calc(100dvh - 32px), 740px);
+  max-height: none;
   background: var(--panel-bg); backdrop-filter: var(--panel-blur); -webkit-backdrop-filter: var(--panel-blur);
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
   padding: 22px 26px; box-shadow: var(--panel-shadow);
@@ -1374,8 +1378,8 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 去掉标题后不再需要标题下方的 8px 间距，上下内边距同步收一点，卡片贴合内容 */
 #tab-backdrop > #fxGroup { padding: 8px 14px }
 #tab-backdrop > #dateShowGroup { padding: 10px 14px }
-/* 日期字号 / 字间距：标题与滑块拉开（原来只有 8px，太贴） */
-#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 13px }
+/* 日期字号 / 字间距：标题与滑块拉开到 20px（面板伸长后不再挤在一起） */
+#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }
 /* 三个子开关等宽横排；滑块收窄，免得在整宽卡片里拉成一条长线 */
 #dateShowGroup .dateSub { flex-wrap: nowrap }
 #dateShowGroup .subToggle { flex: 1 1 0; min-width: 0; padding: 7px 10px }

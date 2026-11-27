@@ -184,8 +184,8 @@ check('设置分四类：字体 / 外观 / 番茄钟 / 目标与待办', () => {
   assert.ok(css.includes('#tab-backdrop > #mottoGroup') && css.includes('#tab-backdrop > #dateShowGroup')
     && css.includes('grid-row: 4 }'), '寄语与日期显示未整宽独占一行');
   assert.ok(css.includes('#dateShowGroup .dateSub { flex-wrap: nowrap }'), '三个子开关未强制横排');
-  // 日期字号 / 字间距的标题与滑块之间要留出 13px，不能贴着
-  assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 13px }'), '日期滑块与标题间距过近');
+  // 日期字号 / 字间距的标题与滑块之间要留出 20px，不能贴着
+  assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }'), '日期滑块与标题间距过近');
   // 「屏幕效果」「日期显示」两张卡去掉标题，只留内容
   ['fxGroup', 'dateShowGroup'].forEach((id) => {
     assert.ok(!new RegExp('<div class="sGroup[^"]*" id="' + id + '">\\s*<div class="sLabel"').test(html), id + ' 的标题未删除');
@@ -228,8 +228,10 @@ check('v1.11.1：分栏紧凑排版 + 固定面板尺寸 + 番茄钟快速调整
   assert.ok(css.includes('.sTabPane.splitGrid > .sGroup { align-self: stretch; }'), '分栏卡片仍未拉伸对齐');
   assert.ok(!/\.sTabPane\.splitGrid > \.sGroup \{ align-self: start; \}/.test(css), '分栏卡片仍按内容高度留白');
   assert.ok(css.includes('.sTabPane.splitGrid > .splitRight { grid-column: 2; align-self: stretch; }'), '右列卡片未拉伸');
-  // v1.11.4：面板高度固定（切换分类不再忽长忽短），长页在内容区内部滚动
-  assert.ok(css.includes('height: min(570px, calc(100vh - 48px));'), '面板高度未固定');
+  // 面板高度按视口自适应（矮屏收缩、全屏 / 平板伸长），内容区保留滚动兜底
+  assert.ok(css.includes('height: min(calc(100vh - 32px), 740px);'), '缺少 vh 兜底的自适应高度');
+  assert.ok(css.includes('height: min(calc(100dvh - 32px), 740px);'), '缺少 dvh 自适应高度');
+  assert.ok(!css.includes('height: min(570px'), '仍残留 570px 固定上限');
   assert.ok(!/min-height: min\(500px/.test(css), '仍残留随内容变化的最小高度');
   assert.ok(/\.sBody \{[\s\S]*?overflow-y: auto;/.test(css), '内容区不能内部滚动');
   assert.ok(css.includes('height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px)'), '移动端未固定高度');
@@ -1188,4 +1190,14 @@ check('v2.0.1 追加：Futura / Barlow / Avenir Next 三款几何字体 + 9 档�
   });
   assert.ok(css.includes("font-family: 'Jost'; font-style: normal; font-weight: 100 900"), 'Jost 可变字重未声明');
   assert.ok(css.includes("font-family: 'Nunito Sans'; font-style: normal; font-weight: 100 900"), 'Nunito Sans 可变字重未声明');
+});
+check('设置面板高度随视口自适应，日期标题与滑块间距拉开', () => {
+  const css = read('style.css');
+  const box = css.slice(css.indexOf('#settingsBox {'), css.indexOf('#settings.show #settingsBox'));
+  assert.ok(/height:\s*min\(calc\(100vh - 32px\), 740px\)/.test(box), '缺少 vh 兜底的自适应高度');
+  assert.ok(/height:\s*min\(calc\(100dvh - 32px\), 740px\)/.test(box), '面板未按 dvh 自适应');
+  assert.ok(box.includes('max-height: none'), '面板仍被 max-height 限制');
+  assert.ok(!/height:\s*min\(570px/.test(box), '面板仍锁死 570px 上限');
+  assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }'),
+    '日期字号 / 字间距标题与滑块间距未拉开到 20px');
 });
