@@ -52,7 +52,19 @@ const SHELL = [
   './assets/fonts/dseg7-classic-400-normal.woff2',
   './assets/fonts/space-mono-700.woff2',
   './assets/fonts/ibm-plex-mono-700.woff2',
-  './assets/fonts/outfit-variable.woff2?v=fonts1'
+  './assets/fonts/outfit-variable.woff2?v=fonts1',
+  /* v2.0.1：Barlow 静态 9 字重 + Jost / Nunito Sans 可变字体（均为 SIL OFL 1.1） */
+  './assets/fonts/barlow-100.woff2?v=fonts1',
+  './assets/fonts/barlow-200.woff2?v=fonts1',
+  './assets/fonts/barlow-300.woff2?v=fonts1',
+  './assets/fonts/barlow-400.woff2?v=fonts1',
+  './assets/fonts/barlow-500.woff2?v=fonts1',
+  './assets/fonts/barlow-600.woff2?v=fonts1',
+  './assets/fonts/barlow-700.woff2?v=fonts1',
+  './assets/fonts/barlow-800.woff2?v=fonts1',
+  './assets/fonts/barlow-900.woff2?v=fonts1',
+  './assets/fonts/jost-variable.woff2?v=fonts1',
+  './assets/fonts/nunito-sans-variable.woff2?v=fonts1'
 ];
 
 self.addEventListener('install', (event) => {

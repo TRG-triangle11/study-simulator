@@ -21,6 +21,21 @@
 /* Outfit 可变字体：wght 轴 100-900，字体粗细可连续变化 */
 @font-face { font-family: 'Outfit'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('assets/fonts/outfit-variable.woff2?v=fonts1') format('woff2'), url('assets/fonts/outfit-variable.woff2') format('woff2'); }
 
+/* v2.0.1 追加三款几何无衬线，授权均为 SIL OFL 1.1（见 assets/fonts/OFL-*.txt）：
+   Barlow 为静态 9 字重；Jost / Nunito Sans 为可变字体，用作 Futura / Avenir Next 的开源回退。
+   Futura / Avenir Next 是 Monotype 商业字体，仅在 app.js 的字体栈里引用系统名，此处不分发其文件。 */
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 100; font-display: swap; src: url('assets/fonts/barlow-100.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 200; font-display: swap; src: url('assets/fonts/barlow-200.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 300; font-display: swap; src: url('assets/fonts/barlow-300.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/barlow-400.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/barlow-500.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/barlow-600.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/barlow-700.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 800; font-display: swap; src: url('assets/fonts/barlow-800.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 900; font-display: swap; src: url('assets/fonts/barlow-900.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Jost'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('assets/fonts/jost-variable.woff2?v=fonts1') format('woff2'); }
+@font-face { font-family: 'Nunito Sans'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('assets/fonts/nunito-sans-variable.woff2?v=fonts1') format('woff2'); }
+
 /* ===== CSS 变量 ===== */
 :root {
   /* 默认字体：全面嵌入 HarmonyOS Sans SC */

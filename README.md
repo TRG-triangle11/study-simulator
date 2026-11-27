@@ -7,7 +7,7 @@
 ## 功能特性
 
 - **三种模式**：实时时钟、番茄钟（自定义专注/休息时长）、正计时（从 0 开始累计专注时长，可暂停 / 继续 / 重置）。**主界面大时钟在任何模式下都常驻**；日期下方可选显示一行「距离 高考 还有287天」的目标倒数，只按自然日计算，相关设置集中在「设置 → 📓 目标与待办 → 目标倒计时」。
-- **离线字体**：HarmonyOS Sans SC、DSEG7 Classic、Space Mono、IBM Plex Mono、Outfit 共 5 套自托管字体，全部 SIL OFL 许可，不依赖网络或系统字体；切换前统一预加载，避免字形闪烁。
+- **离线字体**：自托管 8 套 SIL OFL 字体（HarmonyOS Sans SC、DSEG7 Classic、Space Mono、IBM Plex Mono、Outfit、Barlow，以及作为回退的 Jost、Nunito Sans），不依赖网络或系统字体；切换前统一预加载，避免字形闪烁。字体选择共 8 款，其中 **Futura / Avenir Next** 是 Monotype 商业字体，授权不允许随网站分发字体文件，故只在 macOS / iOS 上引用系统自带原版，Windows 端自动回退到几何风格相近的 Jost / Nunito Sans，项目内不打包商业字体文件。
 - **每日寄语**：114 条简短的中外名句，居中显示于时钟下方，每 5 分钟自动换一句、点击可立即换，可在设置中关闭。
 - **窗户雨滴特效**：基于开源项目 [raindrop-fx](https://github.com/SardineFish/raindrop-fx)（MIT）的 WebGL2 实时雨滴，大颗水珠带真实折射与下滑拖尾，像窗外在下雨；与细雨、飘雪等并列在「设置 → 🎨 外观」，由「屏幕动态效果」总开关统一控制。
 - **PWA 可安装**：带 manifest 与 Service Worker，可「添加到主屏幕」独立运行、断网可用；已适配 iOS 的 `apple-mobile-web-app-*` 与刘海安全区。

@@ -56,7 +56,17 @@
     { id: 'dseg7',      name: '数码管',                css: '"DSEG7 Classic", "Consolas", monospace', sample: '12:34:56', segment: true,
       stops: [{ w: 400, label: '常规' }, { w: 700, label: '粗' }] },
     { id: 'spacemono',  name: '几何等宽',              css: '"Space Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
-    { id: 'plexmono',   name: '工业等宽',              css: '"IBM Plex Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 }
+    { id: 'plexmono',   name: '工业等宽',              css: '"IBM Plex Mono", "Consolas", monospace', sample: '12:34:56', fixed: 700 },
+    /* 三款几何无衬线（对应用户提供的 Futura-Bold / Barlow-Bold / AvenirNext-Bold）。
+       注意：Futura 与 Avenir Next 是 Monotype 商业字体，macOS / iOS 系统自带但授权不允许
+       把字体文件放进网站分发，所以这里只引用系统字体名、不提供 @font-face 文件；
+       Windows 端由 OFL 授权的 Jost / Nunito Sans 作视觉相近的回退。Barlow 为 OFL，可完整自托管。 */
+    { id: 'futura',     name: 'Futura',                css: '"Futura-Bold", "Futura", "Jost", "Segoe UI", sans-serif', sample: '12:34:56',
+      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
+    { id: 'barlow',     name: 'Barlow',                css: '"Barlow", "Segoe UI", sans-serif', sample: '12:34:56',
+      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] },
+    { id: 'avenir',     name: 'Avenir Next',           css: '"AvenirNext-Bold", "Avenir Next", "Nunito Sans", "Segoe UI", sans-serif', sample: '12:34:56',
+      stops: [{ w: 100, label: '极细' }, { w: 200, label: '特细' }, { w: 300, label: '细' }, { w: 400, label: '常规' }, { w: 500, label: '中等' }, { w: 600, label: '半粗' }, { w: 700, label: '粗' }, { w: 800, label: '特粗' }, { w: 900, label: '极粗' }] }
   ];
 
   /* ===== 励志/专注寄语 ===== */

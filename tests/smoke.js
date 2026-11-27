@@ -571,7 +571,7 @@ check('v1.9.1：字体顺序 / 字重档位滑块 / 单档字体置灰', () => {
   // Outfit 移到第二位，其余顺移
   const fontsBlock = (app.match(/const FONTS = \[([\s\S]*?)\n  \];/) || [])[1] || '';
   const order = Array.from(fontsBlock.matchAll(/\{ id: '(\w+)'/g), (m) => m[1]);
-  assert.deepStrictEqual(order, ['modern', 'outfit', 'dseg7', 'spacemono', 'plexmono'], '字体顺序不符');
+  assert.deepStrictEqual(order, ['modern', 'outfit', 'dseg7', 'spacemono', 'plexmono', 'futura', 'barlow', 'avenir'], '字体顺序不符');
   // 档位滑块（索引 0..n-1），界面不出现 100-900 数字与说明行
   assert.ok(html.includes('id="clockWeightRange" min="0" max="5" step="1"'), '字重滑块不是档位式');
   assert.ok(html.includes('id="clockWeightVal"') && !html.includes('clockWeightOut'), '字重状态未改为标签显示');
@@ -1153,4 +1153,39 @@ check('v2.0.4：壁纸浮窗改成实色面板，避免玻璃把壁纸透进缩�
   const card = css.slice(css.indexOf('.bgCard {'), css.indexOf('.bgCard:hover'));
   assert.ok(card.includes('background-color: #0a0c10') && card.includes('background-repeat: no-repeat'),
     '缩略图缺少深色底 / no-repeat 兜底');
+});
+
+check('v2.0.1 追加：Futura / Barlow / Avenir Next 三款几何字体 + 9 档粗细', () => {
+  const app = read('app.js');
+  const css = read('style.css');
+  const sw = read('sw.js');
+  const fontsBlock = (app.match(/const FONTS = \[([\s\S]*?)\n  \];/) || [])[1] || '';
+  ['futura', 'barlow', 'avenir'].forEach((id) => {
+    assert.ok(fontsBlock.includes("{ id: '" + id + "'"), id + ' 未加入字体列表');
+    const at = app.indexOf("{ id: '" + id + "'");
+    const seg = app.slice(at, at + 800);
+    assert.ok(seg.includes('stops: [{ w: 100') && seg.includes("w: 900, label: '极粗'"), id + ' 未配满 9 档字重');
+  });
+  /* 商业字体只引用系统名，绝不打包文件 */
+  assert.ok(fontsBlock.includes('"Futura-Bold", "Futura", "Jost"')
+    && fontsBlock.includes('"AvenirNext-Bold", "Avenir Next", "Nunito Sans"'),
+    'Futura / Avenir Next 未用「系统名优先 + OFL 回退」字体栈');
+  assert.ok(!css.includes("font-family: 'Futura'") && !css.includes("font-family: 'Avenir Next'"),
+    '误把商业字体打包成 @font-face');
+  /* Barlow 9 档 + 两套可变回退：@font-face、文件、SW 缓存三者齐全 */
+  for (let w = 100; w <= 900; w += 100) {
+    const f = 'assets/fonts/barlow-' + w + '.woff2';
+    assert.ok(fs.existsSync(path.join(ROOT, f)), f + ' 缺失');
+    assert.ok(css.includes("font-weight: " + w + "; font-display: swap; src: url('" + f + "?v=fonts1')"), f + ' 未注册 @font-face');
+    assert.ok(sw.includes("'./" + f + "?v=fonts1'"), f + ' 未进 SW 缓存');
+  }
+  ['jost-variable.woff2', 'nunito-sans-variable.woff2'].forEach((n) => {
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/' + n)), n + ' 缺失');
+    assert.ok(sw.includes('assets/fonts/' + n + '?v=fonts1'), n + ' 未进 SW 缓存');
+  });
+  ['OFL-barlow.txt', 'OFL-jost.txt', 'OFL-nunito-sans.txt'].forEach((n) => {
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/' + n)), n + ' 授权文件缺失');
+  });
+  assert.ok(css.includes("font-family: 'Jost'; font-style: normal; font-weight: 100 900"), 'Jost 可变字重未声明');
+  assert.ok(css.includes("font-family: 'Nunito Sans'; font-style: normal; font-weight: 100 900"), 'Nunito Sans 可变字重未声明');
 });
