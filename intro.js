@@ -40,10 +40,12 @@
   ];
 
   var GOLDEN = Math.PI * (3 - Math.sqrt(5));
-  var FONT_STACK = '"HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif';
-  var SIZES = [34, 27, 20, 14.5, 11];
-  var WEIGHTS = [800, 800, 700, 600, 500];
-  var P_CLOUD = 1300, P_SPHERE = 1450, P_CLOCK = 1550;   // 三幕时长，合计约 4.3s
+  /* 中文衬线：苹果走宋体 / 思源宋体，Windows 走宋体。衬线笔画细，
+     小字号比无衬线吃亏，所以档位整体略放大，字重只用衬线真实存在的 400 / 600 / 700。 */
+  var FONT_STACK = '"Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif';
+  var SIZES = [33, 26, 19.5, 15.5, 12.5];
+  var WEIGHTS = [700, 600, 400, 400, 400];
+  var P_CLOUD = 1800, P_SPHERE = 1700, P_CLOCK = 1800;   // 三幕时长，合计约 5.3s，节奏更从容
 
   var cv = null, ctx = null, dpr = 1, W = 0, H = 0, cx = 0, cy = 0, scale = 1;
   var particles = [], clockTargets = [], accent = '#5fd08a';
@@ -52,13 +54,17 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  /* 飞入用减速曲线（落位自然）；幕与幕之间用平滑的 S 曲线，起手收尾都不突兀 */
   function ease(t) { t = clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); }
+  function easeInOut(t) { t = clamp(t, 0, 1); return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  function smoothstep(a, b, x) { var t = clamp((x - a) / Math.max(1e-6, b - a), 0, 1); return t * t * (3 - 2 * t); }
 
+  /* 衬线笔画细，小字比无衬线更吃亮度，所以低档位透明度不再压得太狠 */
   function colorOf(tier) {
     if (tier === 2) return accent;
     if (tier <= 1) return '#ffffff';
-    if (tier === 3) return 'rgba(255,255,255,.74)';
-    return 'rgba(255,255,255,.44)';
+    if (tier === 3) return 'rgba(255,255,255,.84)';
+    return 'rgba(255,255,255,.64)';
   }
 
   function sizeOf() {
@@ -71,25 +77,75 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  /* 词云落位：黄金角螺旋铺满一个略扁的椭圆，大词在中心、小词在外围 */
+  /* 词云落位：真正的碰撞布局 —— 大词沿黄金角螺旋先占中心，小词往里填缝隙，
+     星尘补空白。比单纯按序号铺螺旋密得多，也不会把几个大词叠成一团。 */
   function buildCloud() {
     var n = particles.length;
-    var R = Math.min(W, H) * 0.43;
-    var sorted = particles.slice().sort((a, b) => a.tier - b.tier);
+    var R = Math.min(W, H) * 0.48;
+    var sorted = particles.slice().sort(function (a, b) { return a.tier - b.tier; });
+    var placed = [];
+    var out = Math.max(W, H) * 0.78;
+
+    /* 大词几乎不允许重叠（它们最显眼，一叠就读不出来），
+       小词放宽一些，负责把缝隙填满 —— 这样既密实又不糊成一坨 */
+    function overlaps(x, y, w, h, tier) {
+      var kx = tier <= 1 ? 0.94 : (tier === 2 ? 0.82 : 0.68);
+      var ky = tier <= 1 ? 0.98 : (tier === 2 ? 0.88 : 0.80);
+      for (var j = 0; j < placed.length; j++) {
+        var q = placed[j];
+        if (Math.abs(x - q.x) * 2 < (w + q.w) * kx &&
+            Math.abs(y - q.y) * 2 < (h + q.h) * ky) return true;
+      }
+      return false;
+    }
+
     for (var i = 0; i < n; i++) {
-      var t = i / Math.max(1, n - 1);
-      var ang = i * GOLDEN;
-      var rad = R * Math.sqrt(t);
       var p = sorted[i];
-      p.cloudX = cx + Math.cos(ang) * rad + rand(-24, 24);
-      p.cloudY = cy + Math.sin(ang) * rad * 0.76 + rand(-18, 18);
-      p.cloudRot = rand(-0.09, 0.09);
-      var out = Math.max(W, H) * 0.78;
-      var a2 = rand(0, Math.PI * 2);
-      p.startX = cx + Math.cos(a2) * out;
-      p.startY = cy + Math.sin(a2) * out;
-      p.startRot = rand(-0.55, 0.55);
-      p.delay = rand(0, 0.3);
+      var size = SIZES[p.tier] * scale;
+      ctx.font = WEIGHTS[p.tier] + ' ' + size.toFixed(1) + 'px ' + FONT_STACK;
+      var tw = p.text ? ctx.measureText(p.text).width : 0;
+      var th = size * 1.18;
+      var pos = null, k, ang, rad, x, y;
+
+      if (p.text) {
+        for (k = 0; k < 260; k++) {
+          ang = k * GOLDEN;
+          rad = R * Math.sqrt(0.04 + 0.96 * (k / 260));
+          x = cx + Math.cos(ang) * rad;
+          y = cy + Math.sin(ang) * rad * 0.80;
+          if (!overlaps(x, y, tw, th, p.tier)) { pos = { x: x, y: y }; break; }
+        }
+      } else {
+        /* 星尘：找文字之间的空隙，找不到就随机散在椭圆里 */
+        for (k = 0; k < 80; k++) {
+          ang = k * GOLDEN * 1.7;
+          rad = R * Math.sqrt(0.02 + 0.98 * (k / 80)) * 1.04;
+          x = cx + Math.cos(ang) * rad;
+          y = cy + Math.sin(ang) * rad * 0.82;
+          if (!overlaps(x, y, 10, 10, 4)) { pos = { x: x, y: y }; break; }
+        }
+      }
+      if (!pos) {
+        var a2 = rand(0, Math.PI * 2), r2 = R * Math.sqrt(Math.random()) * 1.03;
+        pos = { x: cx + Math.cos(a2) * r2, y: cy + Math.sin(a2) * r2 * 0.80 };
+      }
+      p.cloudX = pos.x; p.cloudY = pos.y;
+      p.cloudRot = rand(-0.05, 0.05);
+      if (p.text) placed.push({ x: pos.x, y: pos.y, w: tw, h: th });
+
+      var a3 = rand(0, Math.PI * 2);
+      p.startX = cx + Math.cos(a3) * out;
+      p.startY = cy + Math.sin(a3) * out;
+      p.startRot = rand(-0.5, 0.5);
+      /* 起点与落点之间给一个垂直偏移的控制点：飘入走轻微弧线，不是直线冲进来 */
+      var mx = (p.startX + p.cloudX) / 2, my = (p.startY + p.cloudY) / 2;
+      var dx = p.cloudX - p.startX, dy = p.cloudY - p.startY;
+      var len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var bend = rand(-0.16, 0.16) * len;
+      p.ctrlX = mx - dy / len * bend;
+      p.ctrlY = my + dx / len * bend;
+      p.delay = rand(0, 0.34);
+      p.phase = rand(0, Math.PI * 2);
       p.x = p.startX; p.y = p.startY; p.rot = p.startRot;
     }
   }
@@ -137,7 +193,7 @@
     var n = particles.length;
     var y = 1 - (i / Math.max(1, n - 1)) * 2;
     var r = Math.sqrt(Math.max(0, 1 - y * y));
-    var theta = i * GOLDEN + t * 0.00048;
+    var theta = i * GOLDEN + t * 0.00038;
     var px = Math.cos(theta) * r, pz = Math.sin(theta) * r;
     var R = Math.min(W, H) * 0.33;
     var persp = 3.2 / (3.2 - pz);
@@ -157,43 +213,60 @@
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
-  function word(p, alpha) {
+  /* sc：整体缩放（凝聚成球时字会边淡出边缩小，像化成一捧光点）
+     atX / atY：单独指定绘制位置（球幕里字不再跟着球面跑，只轻微向内收） */
+  function word(p, alpha, sc, dy, atX, atY) {
     if (alpha <= 0.005 || p.ghost || !p.text) return;
+    var k = sc == null ? 1 : sc;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(p.x, p.y);
+    ctx.translate(atX == null ? p.x : atX, (atY == null ? p.y : atY) + (dy || 0));
     ctx.rotate(p.rot);
-    ctx.font = WEIGHTS[p.tier] + ' ' + (SIZES[p.tier] * scale).toFixed(1) + 'px ' + FONT_STACK;
+    ctx.font = WEIGHTS[p.tier] + ' ' + (SIZES[p.tier] * scale * k).toFixed(1) + 'px ' + FONT_STACK;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = colorOf(p.tier);
     ctx.fillText(p.text, 0, 0);
     ctx.restore();
   }
 
-  function renderCloud(t) {
+  function renderCloud(t, now) {
     var k = t / P_CLOUD;
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i];
       var u = ease((k - p.delay) / (1 - p.delay));
-      p.x = p.startX + (p.cloudX - p.startX) * u;
-      p.y = p.startY + (p.cloudY - p.startY) * u;
+      /* 二次贝塞尔：起手带一点横向分量，落位时切线趋于水平，比直线更柔 */
+      var iu = 1 - u;
+      p.x = iu * iu * p.startX + 2 * iu * u * p.ctrlX + u * u * p.cloudX;
+      p.y = iu * iu * p.startY + 2 * iu * u * p.ctrlY + u * u * p.cloudY;
       p.rot = p.startRot + (p.cloudRot - p.startRot) * u;
-      /* 陪衬粒子在飘入阶段只是很淡的星尘，不抢词的视觉 */
-      if (p.ghost) dot(p.x, p.y, 1.1 * scale, accent, Math.min(0.2, u * 0.2));
-      else word(p, Math.min(1, u * 1.6));
+      /* 落位后极轻微地浮动，词云不会「死」在某一帧 */
+      var bob = Math.sin(now * 0.0011 + p.phase) * 1.8 * u;
+      /* 陪衬粒子在飘入阶段只是极淡的星尘，几乎不抢词的视觉 */
+      if (p.ghost) dot(p.x, p.y + bob, 0.9 * scale, accent, Math.min(0.11, u * 0.11));
+      else word(p, Math.min(1, u * 1.5), 1, bob);
     }
   }
 
   function renderSphere(t) {
     var k = t / P_SPHERE;
-    var wordA = Math.max(0, 1 - k * 2.8);
-    var dotA = Math.min(1, k * 2.4);
+    /* 交叉窗口整体后移：球成形的前半段字还带着，后半段才缩小化掉，
+       光点从很淡开始亮 —— 是「字凝成光点」，不是字忽然消失 */
+    var wordA = 1 - smoothstep(0.12, 0.74, k);
+    var wordSc = 1 - smoothstep(0.06, 0.78, k) * 0.5;
+    var dotA = smoothstep(0.22, 0.86, k);
+    /* 跟随系数由柔到紧：起手轻，后半段才贴住球面，避免开场猛冲 */
+    var follow = 0.045 + 0.075 * smoothstep(0, 0.8, k);
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i], s = sphereTarget(i, t);
-      p.x += (s.x - p.x) * 0.17;
-      p.y += (s.y - p.y) * 0.17;
+      p.x += (s.x - p.x) * follow;
+      p.y += (s.y - p.y) * follow;
       p.depth = s.depth;
-      if (wordA > 0) word(p, wordA);
+      /* 字只向中心轻收 22% 然后化掉；光点自己飞向球面 —— 避免字全挤在球上糊成一坨 */
+      if (wordA > 0.004) {
+        var wx = p.cloudX + (cx - p.cloudX) * 0.22 * k;
+        var wy = p.cloudY + (cy - p.cloudY) * 0.22 * k;
+        word(p, wordA, wordSc, 0, wx, wy);
+      }
       var r = ((p.ghost ? 0.8 : 1.2) + s.depth * 1.8) * scale;
       var bright = s.depth > 0.62;
       dot(p.x, p.y, r, bright ? '#ffffff' : accent,
@@ -202,9 +275,15 @@
   }
 
   function enterClock() {
+    var R = Math.min(W, H) * 0.235;
     for (var i = 0; i < particles.length; i++) {
-      particles[i].fromX = particles[i].x;
-      particles[i].fromY = particles[i].y;
+      var p = particles[i], c = clockTargets[i];
+      p.fromX = p.x;
+      p.fromY = p.y;
+      var dx = c.x - cx, dy = c.y - cy;
+      var rr = clamp(Math.sqrt(dx * dx + dy * dy) / R, 0, 1);
+      /* 外圈先落、内圈稍晚：先勾出轮廓，再往里填满，收拢感更顺 */
+      p.cdelay = (1 - rr) * 0.24;
     }
   }
 
@@ -212,44 +291,52 @@
     var k = t / P_CLOCK;
     for (var i = 0; i < particles.length; i++) {
       var p = particles[i], c = clockTargets[i];
-      var u = ease((k - p.delay * 0.6) / (1 - p.delay * 0.6));
+      var u = easeInOut((k - p.cdelay) / (1 - p.cdelay));
       p.x = p.fromX + (c.x - p.fromX) * u;
       p.y = p.fromY + (c.y - p.fromY) * u;
       var a = c.big ? 0.95 : (c.dim ? 0.3 : 0.68);
       dot(p.x, p.y, c.big ? 2.7 * scale : (c.dim ? 1.1 : 1.6) * scale,
         c.big ? '#ffffff' : (i % 7 === 0 ? '#ffffff' : accent), a * (0.35 + u * 0.65), c.big);
     }
+    /* 描边在最后一段淡入，定格时不会「啪」地多出一整圈线 */
+    var ringA = smoothstep(0.60, 0.96, k);
+    if (ringA > 0.004) drawClockRing(ringA);
+  }
+
+  /* 表盘描边：圆环 + 三根指针 + 中心点。a 为整体不透明度，0 时不画 */
+  function drawClockRing(a) {
+    if (a <= 0.004) return;
+    var R = Math.min(W, H) * 0.235;
+    ctx.save();
+    ctx.globalAlpha = a * 0.16; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    var d = new Date();
+    var ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2 - Math.PI / 2;
+    var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * Math.PI * 2 - Math.PI / 2;
+    var sa = d.getSeconds() / 60 * Math.PI * 2 - Math.PI / 2;
+    ctx.translate(cx, cy); ctx.lineCap = 'round';
+    ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2 * scale;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ha) * R * .5, Math.sin(ha) * R * .5); ctx.stroke();
+    ctx.globalAlpha = a * 0.82; ctx.lineWidth = 2.2 * scale;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ma) * R * .72, Math.sin(ma) * R * .72); ctx.stroke();
+    ctx.globalAlpha = a * 0.8; ctx.strokeStyle = accent; ctx.lineWidth = 1.3 * scale;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(sa) * R * .84, Math.sin(sa) * R * .84); ctx.stroke();
+    ctx.globalAlpha = a; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, 3 * scale, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 
   /* 定格：粒子组成的表盘 + 描边圆环 / 指针，让「时钟的模样」清晰可辨 */
   function drawClockStatic() {
     ctx.clearRect(0, 0, W, H);
-    var R = Math.min(W, H) * 0.235;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-    ctx.restore();
     for (var i = 0; i < clockTargets.length; i++) {
       var c = clockTargets[i];
       dot(c.x, c.y, c.big ? 2.7 * scale : (c.dim ? 1.1 : 1.6) * scale,
         c.big ? '#ffffff' : (i % 7 === 0 ? '#ffffff' : accent),
         c.big ? 0.95 : (c.dim ? 0.3 : 0.68), c.big);
     }
-    var d = new Date();
-    var ha = ((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2 - Math.PI / 2;
-    var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * Math.PI * 2 - Math.PI / 2;
-    var sa = d.getSeconds() / 60 * Math.PI * 2 - Math.PI / 2;
-    ctx.save(); ctx.translate(cx, cy); ctx.lineCap = 'round';
-    ctx.globalAlpha = .9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2 * scale;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ha) * R * .5, Math.sin(ha) * R * .5); ctx.stroke();
-    ctx.globalAlpha = .82; ctx.lineWidth = 2.2 * scale;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ma) * R * .72, Math.sin(ma) * R * .72); ctx.stroke();
-    ctx.globalAlpha = .8; ctx.strokeStyle = accent; ctx.lineWidth = 1.3 * scale;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(sa) * R * .84, Math.sin(sa) * R * .84); ctx.stroke();
-    ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(0, 0, 3 * scale, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-    ctx.globalAlpha = 1;
+    drawClockRing(1);
   }
 
   function frame(now) {
@@ -258,7 +345,7 @@
     var ph = t < P_CLOUD ? 0 : (t < P_CLOUD + P_SPHERE ? 1 : (t < P_CLOUD + P_SPHERE + P_CLOCK ? 2 : 3));
     if (ph !== phase) { phase = ph; if (ph === 2) enterClock(); }
     ctx.clearRect(0, 0, W, H);
-    if (ph === 0) renderCloud(t);
+    if (ph === 0) renderCloud(t, now);
     else if (ph === 1) renderSphere(t - P_CLOUD);
     else if (ph === 2) renderClock(t - P_CLOUD - P_SPHERE);
     else { drawClockStatic(); finish(); return; }

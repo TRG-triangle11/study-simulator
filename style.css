@@ -836,7 +836,8 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 #onboard {
   position: fixed; inset: 0; z-index: 30;
   opacity: 0; pointer-events: none; transition: opacity .45s ease;
-  background: radial-gradient(ellipse at 50% 42%, #16222c 0%, #0c1219 52%, #06090e 100%);
+  /* 中性偏暖的深墨底，配中文衬线更像夜读 / 书卷，而不是科技蓝 */
+  background: radial-gradient(ellipse at 50% 42%, #1a1d20 0%, #0d0f12 54%, #060708 100%);
   overflow: hidden;
 }
 #onboard.show { opacity: 1; pointer-events: auto }
@@ -858,12 +859,17 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   transition: opacity .9s ease, transform .9s ease;
 }
 #onboard.obFinal .obWelcome { opacity: 1; transform: none; pointer-events: auto }
+/* 配文用中文衬线（宋体 / 思源宋体），字距拉开，和词云的气质一致 */
 .obWelcome h1 {
-  margin: 0 0 12px; font-size: clamp(20px, 3.2vw, 34px); font-weight: 600;
-  letter-spacing: .12em; color: #fff;
+  margin: 0 0 12px; font-size: clamp(21px, 3.4vw, 36px); font-weight: 600;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
+  letter-spacing: .16em; color: #fff;
   text-shadow: 0 2px 22px rgba(0, 0, 0, .75);
 }
-.obSub { margin: 0 0 24px; font-size: 12px; letter-spacing: .24em; color: var(--white-50) }
+.obSub {
+  margin: 0 0 24px; font-size: 12px; letter-spacing: .3em; color: var(--white-50);
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
+}
 .obBtn {
   padding: 11px 34px; border: none; border-radius: 10px;
   background: #fff; color: #111;
