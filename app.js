@@ -2467,22 +2467,34 @@
   /* ===== 新手引导 ===== */
   const onboardEl = $('#onboard');
   function showOnboard() {
-    if (onboardEl) onboardEl.classList.add('show');
+    if (onboardEl) {
+      onboardEl.classList.remove('touring');
+      onboardEl.classList.add('show');
+    }
     /* 全屏引导动画：铺满词云 → 横向流动 → 聚球 → 收成光点 → 展开成时钟/书/笔；
        减少动效偏好直接定格 */
     if (window.StudyIntro) window.StudyIntro.play({ reduced: REDUCED });
   }
   function hideOnboard() {
-    if (onboardEl) onboardEl.classList.remove('show');
+    if (onboardEl) onboardEl.classList.remove('show', 'touring');
     if (window.StudyIntro) window.StudyIntro.stop();
+    if (window.StudyTour) window.StudyTour.stop();
   }
   function closeOnboard() { hideOnboard(); try { localStorage.setItem(OBKEY, '1'); } catch (e) {} }
+  /* 点「开始专注自习」不直接进主页，先过一遍功能介绍（tour.js） */
+  function openTour() {
+    if (!window.StudyTour) { closeOnboard(); return; }
+    if (window.StudyIntro) window.StudyIntro.stop();
+    if (onboardEl) onboardEl.classList.add('touring');
+    window.StudyTour.start();
+  }
   function setupOnboard() {
     let seen = false;
     try { seen = localStorage.getItem(OBKEY) === '1'; } catch (e) {}
     const closeBtn = $('#obClose'), reopenBtn = $('#obReopen');
-    if (closeBtn) closeBtn.addEventListener('click', closeOnboard);
+    if (closeBtn) closeBtn.addEventListener('click', openTour);
     if (reopenBtn) reopenBtn.addEventListener('click', showOnboard);
+    document.addEventListener('study:tour-done', closeOnboard);
     if (!seen) setTimeout(showOnboard, 400);
   }
 
@@ -2506,6 +2518,9 @@
         return;
       }
       if (typing) return;
+      /* 引导页（开场动画 / 功能介绍）打开时，主界面快捷键一律不响应 */
+      const obEl = $('#onboard');
+      if (obEl && obEl.classList.contains('show')) return;
       /* 裁剪浮窗打开时屏蔽主界面快捷键，避免空格 / F 误触 */
       const cropOpen = $('#cropModal');
       if (cropOpen && cropOpen.classList.contains('show')) return;

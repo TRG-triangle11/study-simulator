@@ -885,6 +885,73 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
+/* ===== 引导第二段：功能介绍（tour.js） ===== */
+.obTour {
+  position: absolute; inset: 0; z-index: 3;
+  opacity: 0; pointer-events: none;
+  transition: opacity .5s ease;
+}
+.obTour.show { opacity: 1; pointer-events: auto }
+
+/* 文字永远待在一角，和元素分居两侧；四种版式自由搭配 */
+.tourText {
+  position: absolute;
+  max-width: min(44vw, 520px);
+  transition: opacity .42s ease, transform .42s cubic-bezier(.22, 1, .36, 1);
+  will-change: opacity, transform;
+}
+.tourText.pos-tl { left: clamp(20px, 8vw, 130px); top: clamp(56px, 17vh, 190px); text-align: left }
+.tourText.pos-bl { left: clamp(20px, 8vw, 130px); bottom: clamp(112px, 22vh, 230px); text-align: left }
+.tourText.pos-tr { right: clamp(20px, 8vw, 130px); top: clamp(56px, 18vh, 200px); text-align: right }
+
+.tourTitle {
+  margin: 0;
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
+  font-size: clamp(44px, 7.4vw, 96px);
+  font-weight: 400; line-height: 1.1; letter-spacing: .04em;
+  color: #15334f;
+}
+.tourSub {
+  margin: clamp(14px, 2.2vh, 24px) 0 0;
+  font-size: clamp(15px, 1.5vw, 20px);
+  letter-spacing: .16em; color: #3a7fae;
+}
+
+.tourBar {
+  position: absolute; left: 0; right: 0;
+  bottom: calc(30px + var(--safe-bottom, 0px));
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 clamp(20px, 8vw, 130px);
+  gap: 18px;
+}
+.tourSkip {
+  border: 0; background: none; padding: 6px 2px;
+  font-size: 13px; letter-spacing: .06em; color: rgba(36, 85, 125, .48);
+  cursor: pointer;
+}
+.tourSkip:hover { color: rgba(36, 85, 125, .8) }
+.tourDots { display: flex; align-items: center; gap: 9px }
+.tourDot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: rgba(36, 85, 125, .2);
+  transition: width .32s ease, background .32s ease, border-radius .32s ease;
+}
+.tourDot.on { width: 22px; border-radius: 4px; background: #3a7fae }
+.tourNext {
+  border: 0; border-radius: 999px; padding: 12px 28px;
+  background: #24557d; color: #fff;
+  font-size: 14px; font-weight: 600; letter-spacing: .04em;
+  cursor: pointer; transition: background .2s, transform .1s;
+  box-shadow: 0 8px 22px rgba(36, 85, 125, .22);
+}
+.tourNext:hover { background: #1b4367 }
+.tourNext:active { transform: scale(.97) }
+
+/* 进入功能页后，开场那套按钮 / 提示 / 署名都让位 */
+#onboard.touring .obWelcome,
+#onboard.touring .obSkipHint,
+#onboard.touring .obCredit { opacity: 0; pointer-events: none }
+
 /* ===== 自定义暗黑毛玻璃数字微调步进器 (NumStepper) ===== */
 .numStepper {
   display: inline-flex;
@@ -1115,6 +1182,16 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   /* 新手引导：词云与欢迎语都由 canvas 按视口自适应，窄屏只收紧按钮 */
   .obWelcome { bottom: calc(13% + var(--safe-bottom, 0px)); padding: 0 18px }
   .obBtn { width: 100%; max-width: 300px }
+  /* 功能页：手机上文字缩到 60vw，元素退到角落低一点，避免压字 */
+  .tourText { max-width: 46vw }
+  .tourTitle { font-size: clamp(36px, 10.5vw, 56px) }
+  .tourSub { font-size: 14px; letter-spacing: .1em }
+  .tourText.pos-tl { top: 12vh; left: 18px }
+  .tourText.pos-bl { bottom: 21vh; left: 18px }
+  .tourText.pos-tr { top: 12vh; right: 18px }
+  .tourBar { bottom: calc(22px + var(--safe-bottom, 0px)); padding: 0 18px; gap: 10px }
+  .tourNext { padding: 11px 20px; font-size: 13px }
+  .tourSkip { font-size: 12px }
 
   /* 时钟与日期调整 */
   #clock { padding: 16px 20px }

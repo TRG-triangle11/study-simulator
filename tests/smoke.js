@@ -81,7 +81,7 @@ check('JS 中引用的 #id 均存在于 index.html', () => {
 check('index.html 脚本加载顺序正确（util 最先）', () => {
   const html = read('index.html');
   const order = Array.from(html.matchAll(/<script src="([^"]+)"/g), (m) => m[1].split('?')[0]);
-  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'intro.js', 'app.js']);
+  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'intro.js', 'tour.js', 'app.js']);
 });
 check('模式栏为时钟 / 番茄钟 / 正计时，大时钟常驻', () => {
   const html = read('index.html');
@@ -1074,11 +1074,15 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   ['function drawDial(', 'function drawBook(', 'function drawPen('].forEach((fn) => {
     assert.ok(intro.includes(fn), '终态缺学习元素 ' + fn);
   });
-  // 性能：词云走离屏位图 + 单次 drawImage，球用批量 path 而非逐点 arc+fill
-  assert.ok(intro.includes('cloudCv = document.createElement') && intro.includes('drawImage(cloudCv'),
-    '词云未改为离屏预渲染，流动会卡顿');
+  // 性能：词云分三档预渲染成离屏位图 + 每帧仅 drawImage；球用批量 path
+  assert.ok(intro.includes('layerCv.push(c)') && intro.includes('drawImage(layerCv[idx]'),
+    '词云未改为分层离屏预渲染，流动会卡顿');
+  assert.ok(intro.includes('function layerOffset(') && intro.includes('function drawLayer('),
+    '缺分层流动（画面固定、文字流动）实现');
   assert.ok(intro.includes('function drawDots(') && intro.includes('ctx.beginPath();\n      for (var q = 0'),
     '粒子未批量绘制');
+  assert.ok(intro.includes('function fillRows') || intro.includes('逐行扫描密排'),
+    '小词未用行扫描填满');
   // 浅色底 + 单一蓝色系，字体三种混排
   assert.ok(css.includes('background: radial-gradient(ellipse at 50% 38%, #fbfdff'), '引导页仍是深色底');
   assert.ok(intro.includes("var SERIF =") && intro.includes("var SANS =") && intro.includes("var GEO ="),
@@ -1090,6 +1094,28 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(intro.includes('var vtext =') && intro.includes('var htext ='), '欢迎语未做横竖混排');
   assert.ok(intro.includes('GOLDEN') && intro.includes('performance.now()'), '缺少黄金角球面或动画时钟');
   assert.ok(read('sw.js').includes("'./intro.js?v="), 'intro.js 未加入 SW 离线外壳');
+});
+
+check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景深 · 翻页）', () => {
+  const html = read('index.html'), css = read('style.css');
+  const tour = read('tour.js'), app = read('app.js');
+  assert.ok(html.includes('id="obTour"') && html.includes('src="tour.js?v='), '功能页 DOM / 脚本未接入');
+  assert.ok(html.includes('id="tourTitle"') && html.includes('id="tourSub"') && html.includes('id="tourNext"'),
+    '缺标题 / 副标题 / 下一步');
+  assert.ok(html.includes('id="tourSkip"') && html.includes('id="tourDots"'), '缺跳过 / 进度点');
+  const slides = (tour.match(/\{ title: '/g) || []).length;
+  assert.ok(slides === 4, '功能页应为 4 页，实际 ' + slides);
+  ['artTomato', 'artDial', 'artWindow', 'artList'].forEach((fn) => {
+    assert.ok(tour.includes('function ' + fn), '缺元素绘制 ' + fn);
+  });
+  assert.ok(tour.includes('远景') && tour.includes('0.12 * e') && tour.includes('0.07 * e'), '缺景深远景 / 中景层');
+  assert.ok(css.includes('.tourText.pos-tl') && css.includes('.tourText.pos-bl') && css.includes('.tourText.pos-tr'),
+    '缺自由搭配的版式');
+  assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场按钮未让位');
+  assert.ok(app.includes("closeBtn.addEventListener('click', openTour)"), '「开始」未接入功能页');
+  assert.ok(app.includes("document.addEventListener('study:tour-done', closeOnboard)"), '功能页结束未接回关闭');
+  assert.ok(app.includes('window.StudyTour.start()'), '未启动功能页');
+  assert.ok(read('sw.js').includes("'./tour.js?v="), 'tour.js 未加入 SW 离线外壳');
 });
 
 check('番茄钟板块：无副标题 / 提示音居首 / 时分双步进 / 合并总分钟 / 跳过改名', () => {

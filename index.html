@@ -559,6 +559,19 @@
     <button class="obBtn" id="obClose">开始专注自习</button>
   </div>
   <p class="obCredit">由 TRG 制作 · 愿每一次专注，都让你离想成为的自己更近一点。</p>
+
+  <!-- 第二段：功能介绍（tour.js）——点「开始」后才进入，逐页换位介绍核心功能 -->
+  <div class="obTour" id="obTour" aria-hidden="true">
+    <div class="tourText pos-tl" id="tourText">
+      <h2 class="tourTitle" id="tourTitle">番茄钟</h2>
+      <p class="tourSub" id="tourSub">即刻专注。</p>
+    </div>
+    <div class="tourBar">
+      <button class="tourSkip" id="tourSkip" type="button">跳过</button>
+      <div class="tourDots" id="tourDots"></div>
+      <button class="tourNext" id="tourNext" type="button">下一步</button>
+    </div>
+  </div>
 </div>
 
 <!-- 字体选择详情浮窗 -->
@@ -663,6 +676,7 @@
 <script src="particles.js?v=2.0.1"></script>
 <script src="window-rain.js?v=2.0.1"></script>
 <script src="intro.js?v=2.0.1"></script>
+<script src="tour.js?v=2.0.1"></script>
 <script src="app.js?v=2.0.1"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */

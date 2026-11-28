@@ -1,17 +1,14 @@
 /**
- * intro.js — 自习模拟器首次引导动画
+ * intro.js — 自习模拟器首次引导：开场动画
  *
- * 分镜：密集平面词云淡入 → 横向流动 → 化散成光点聚成球 → 收成一粒光点
- *       → 光点展开成「时钟 + 书本 + 笔」，欢迎语横竖混排浮现
+ * 分镜：整屏密集词云淡入 → **画面不动、文字分层流动** → 文字凝聚成光点球
+ *       → 全部收成一粒光点 → 光点展开成「时钟 + 书本 + 笔」+ 欢迎语
  *
  * 性能取向：
- *   1) 词云是「一次性预渲染的离屏位图」，流动阶段每帧只做一次 drawImage，
- *      不再逐字 fillText / save / restore —— 这是之前卡顿的主因；
+ *   1) 词云按三档字号预渲染成三张离屏位图，流动阶段每帧只做 3 次 drawImage，
+ *      不同层速度不同 → 视差式「文字在流、画面不动」；
  *   2) 球与光点用批量 path（一次 beginPath + 多次 arc + 一次 fill）分三档色绘制；
- *   3) 全程不做 shadowBlur。
- *
- * 视觉：浅色纸底 + 单一蓝色系五档墨色（靠明度分层，不靠色相对比）。
- * 字体三种混排：大字宋体（书卷气）、小字黑体（清晰）、英文几何无衬线。
+ *   3) 全程不做 shadowBlur / 逐字 fillText。
  */
 (function () {
   'use strict';
@@ -24,23 +21,22 @@
   var SANS = '"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei","Segoe UI",sans-serif';
   var GEO = '"Outfit","Jost","Avenir Next","Segoe UI",sans-serif';
 
-  /* ---------- 蓝色系五档墨色：深 → 浅 ---------- */
+  /* ---------- 四档：大字拉开层次，小字统一 19px 保证密度 ---------- */
   var TIERS = [
-    { size: 37, weight: 700, font: SERIF, color: '#15334f' },
-    { size: 26, weight: 400, font: SERIF, color: '#24557d' },
-    { size: 18, weight: 600, font: SANS, color: '#3a7fae' },
-    { size: 14, weight: 400, font: SANS, color: '#5d9dc7' },
-    { size: 11, weight: 400, font: SANS, color: '#84aecb' }
+    { size: 54, weight: 700, font: SERIF, color: '#15334f' },
+    { size: 38, weight: 400, font: SERIF, color: '#24557d' },
+    { size: 27, weight: 600, font: SANS, color: '#3a7fae' },
+    { size: 19, weight: 400, font: SANS, color: '#5d9dc7' }
   ];
 
   /* ---------- 各幕时长 ---------- */
   var P_IN = 700;        // 词云淡入
-  var P_FLOW = 2000;     // 横向流动
-  var P_SPHERE = 1600;   // 词散成光点、聚成球
+  var P_FLOW = 2600;     // 文字分层流动（画面不动）
+  var P_SPHERE = 1600;   // 文字凝聚成光点球
   var P_COLLAPSE = 850;  // 球收成一粒光点
   var P_FORGE = 1500;    // 光点展开成图形 + 欢迎语
 
-  /* ---------- 词表：最后一栏 'v' = 竖排，'geo' = 几何无衬线 ---------- */
+  /* ---------- 词表：第三栏 'v' = 竖排，'geo' = 几何无衬线 ---------- */
   var WORDS = [
     /* 产品核心（最大） */
     ['即刻计时', 0], ['番茄钟', 0], ['正计时', 0], ['自习世界', 0], ['心流', 0], ['专注', 0],
@@ -83,18 +79,19 @@
     ['今天也算数', 4], ['安静的野心', 4], ['不声张', 4], ['事上磨', 4], ['知行合一', 4],
     ['心不旁骛', 4], ['笃行', 4], ['少即是多', 4], ['断网', 4], ['合上手机', 4],
     ['半页笔记', 4], ['把手机放远', 4], ['从十分钟开始', 4], ['不赶时间', 4], ['慢慢来比较快', 4],
-    ['做减法', 4], ['留一点余地', 4], ['窗明几净', 4], ['心静自然凉', 4], ['一寸春', 4],
-    ['纸灯', 4], ['夜读', 4], ['晨读', 4], ['默写', 4], ['划重点', 4],
-    ['半页纸', 4], ['抄一遍', 4], ['做完这道', 4], ['合上书', 4], ['再坐一会', 4],
-    ['把光调暗', 4], ['今天', 4], ['明天', 4], ['昨天', 4], ['此刻就好', 4],
-    ['不急不躁', 4], ['沉着', 4], ['认真', 4], ['踏实', 4], ['耐心', 4],
-    ['一点一点', 4], ['一遍又一遍', 4], ['手感', 4], ['天赋', 4], ['积累', 4],
-    ['习惯', 4], ['重复', 4], ['刻意练习', 4], ['复盘一下', 4], ['打个勾', 4],
-    ['清空桌面', 4], ['泡杯茶', 4], ['伸个懒腰', 4], ['开窗', 4], ['关灯前', 4]
+    ['做减法', 4], ['留一点余地', 4], ['窗明几净', 4], ['心静自然凉', 4], ['纸灯', 4],
+    ['夜读', 4], ['晨读', 4], ['默写', 4], ['划重点', 4], ['半页纸', 4],
+    ['抄一遍', 4], ['做完这道', 4], ['合上书', 4], ['再坐一会', 4], ['把光调暗', 4],
+    ['今天', 4], ['明天', 4], ['昨天', 4], ['此刻就好', 4], ['不急不躁', 4],
+    ['沉着', 4], ['认真', 4], ['踏实', 4], ['耐心', 4], ['一点一点', 4],
+    ['一遍又一遍', 4], ['手感', 4], ['天赋', 4], ['积累', 4], ['习惯', 4],
+    ['重复', 4], ['刻意练习', 4], ['复盘一下', 4], ['打个勾', 4], ['清空桌面', 4],
+    ['泡杯茶', 4], ['伸个懒腰', 4], ['开窗', 4], ['关灯前', 4], ['晨光', 4]
   ];
 
   var cv = null, ctx = null, dpr = 1, W = 0, H = 0, cx = 0, cy = 0, scale = 1;
-  var cloudCv = null, cloudCtx = null, cloudDpr = 1, cloudW = 0, SWAY = 0;
+  var cloudDpr = 1, cloudW = 0, SWAY = 0;
+  var layerCv = [], layerCtx = [];
   var items = [], dots = [];
   var raf = null, timer = null, startedAt = 0, phase = -1, finished = false, playing = false;
   var root = null;
@@ -122,31 +119,68 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     /* 词云离屏位图比视口宽出左右各一个摆动量，平移时永远不会露白 */
-    SWAY = clamp(W * 0.045, 24, 78);
+    SWAY = clamp(W * 0.055, 30, 96);
     cloudW = W + SWAY * 2;
-    cloudDpr = Math.min(2, dpr);
-    cloudCv = document.createElement('canvas');
-    cloudCv.width = Math.round(cloudW * cloudDpr);
-    cloudCv.height = Math.round(H * cloudDpr);
-    cloudCtx = cloudCv.getContext('2d');
-    cloudCtx.setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
+    cloudDpr = Math.min(1.75, dpr);
+
+    layerCv = []; layerCtx = [];
+    for (var i = 0; i < 3; i++) {
+      var c = document.createElement('canvas');
+      c.width = Math.round(cloudW * cloudDpr);
+      c.height = Math.round(H * cloudDpr);
+      var g = c.getContext('2d');
+      g.setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
+      layerCv.push(c);
+      layerCtx.push(g);
+    }
   }
 
-  /* ---------- 词云布局：网格占位 + 随机采样，铺满且不叠字 ---------- */
+  /* ---------- 词云布局 ----------
+     大字自由散落当「视觉锚点」（best-of-N 取最分散的位置），
+     小字用行扫描密排把缝隙吃掉 —— 这是「铺满整屏、空隙少」的关键。 */
   function buildCloud() {
     items = [];
     dots = [];
 
-    var CELL = 6;
+    var CELL = 4;
     var gw = Math.ceil(cloudW / CELL) + 2;
     var gh = Math.ceil(H / CELL) + 2;
     var grid = new Uint8Array(gw * gh);
-    var list = [];
-    var i;
+    var big = [], baseSmall = [], i;
+    var big1Used = 0;
+
+    function fits(px, py, w, h) {
+      if (w > cloudW - 6 || h > H - 6) return false;
+      if (px - w / 2 < 1 || px + w / 2 > cloudW - 1) return false;
+      if (py - h / 2 < 1 || py + h / 2 > H - 1) return false;
+      var x0 = Math.floor((px - w / 2) / CELL);
+      var x1 = Math.floor((px + w / 2) / CELL);
+      var y0 = Math.floor((py - h / 2) / CELL);
+      var y1 = Math.floor((py + h / 2) / CELL);
+      for (var yy = y0; yy <= y1; yy++) {
+        var row = yy * gw;
+        for (var xx = x0; xx <= x1; xx++) if (grid[row + xx]) return false;
+      }
+      return true;
+    }
+
+    function mark(px, py, w, h) {
+      var x0 = Math.max(0, Math.floor((px - w / 2) / CELL));
+      var x1 = Math.min(gw - 1, Math.floor((px + w / 2) / CELL));
+      var y0 = Math.max(0, Math.floor((py - h / 2) / CELL));
+      var y1 = Math.min(gh - 1, Math.floor((py + h / 2) / CELL));
+      for (var yy = y0; yy <= y1; yy++) {
+        var row = yy * gw;
+        for (var xx = x0; xx <= x1; xx++) grid[row + xx] = 1;
+      }
+    }
 
     for (i = 0; i < WORDS.length; i++) {
       var w = WORDS[i];
-      var tier = w[1];
+      var tier = Math.min(3, w[1]);
+      /* 38px 那档只留 12 个，再多整屏就吵了 */
+      if (tier === 1) { if (big1Used >= 12) tier = 2; else big1Used++; }
+
       var flag = w[2];
       var tr = TIERS[tier];
       var vertical = flag === 'v';
@@ -156,92 +190,113 @@
       var tw, th;
 
       if (vertical) {
-        tw = size * 1.06;
-        th = size * 1.18 * text.length;
+        tw = size * 1.08;
+        th = size * 1.2 * text.length;
       } else {
-        cloudCtx.font = tr.weight + ' ' + size.toFixed(1) + 'px ' + font;
-        tw = cloudCtx.measureText(text).width;
-        th = size * 1.08;
+        layerCtx[0].font = tr.weight + ' ' + size.toFixed(1) + 'px ' + font;
+        tw = layerCtx[0].measureText(text).width;
+        th = size * 1.06;
       }
-      list.push({
+      var it = {
         text: text, tier: tier, vertical: vertical, font: font,
         size: size, weight: tr.weight, color: tr.color, w: tw, h: th
+      };
+      if (tier <= 1) big.push(it);
+      else baseSmall.push(it);
+    }
+
+    /* 1) 大字：best-of-N 采样，挑离已有大字最远的位置 —— 自然错落不扎堆 */
+    big.sort(function (a, b) { return a.tier - b.tier || b.w * b.h - a.w * a.h; });
+    for (i = 0; i < big.length; i++) {
+      var bt = big[i];
+      if (bt.w > cloudW - 8) continue;
+      var best = null, bestScore = -1;
+      for (var n = 0; n < 18; n++) {
+        var bx = rand(bt.w / 2 + 3, cloudW - bt.w / 2 - 3);
+        var by = rand(bt.h / 2 + 3, H - bt.h / 2 - 3);
+        if (!fits(bx, by, bt.w, bt.h)) continue;
+        var score = 1e9;
+        for (var q = 0; q < items.length; q++) {
+          var dx = bx - items[q].x, dy = by - items[q].y;
+          var d = dx * dx + dy * dy;
+          if (d < score) score = d;
+        }
+        if (score > bestScore) { bestScore = score; best = { x: bx, y: by }; }
+      }
+      if (!best) continue;
+      bt.x = best.x; bt.y = best.y;
+      mark(best.x, best.y, bt.w, bt.h);
+      items.push(bt);
+    }
+
+    /* 2) 小词：先按屏幕面积把词表复制到足够多（词表本身填不满整屏），
+          再逐行扫描密排 —— 行内见到大字的洞就往后挪，放不下就换行。
+          复制第 2 轮起错开起点 + 淡一档墨色，避免同一屏里撞见同一个词。 */
+    var need = Math.max(baseSmall.length, Math.round(cloudW * H / 3050));
+    var nBase = baseSmall.length;
+    var half = Math.floor(nBase / 2);
+    var small = [];
+    for (i = 0; i < need; i++) {
+      var rep = Math.floor(i / nBase);
+      var src = baseSmall[(i + rep * half) % nBase];
+      small.push(rep === 0 ? src : {
+        text: src.text, tier: src.tier, vertical: src.vertical, font: src.font,
+        size: src.size, weight: src.weight, w: src.w, h: src.h,
+        color: TIERS[Math.min(3, src.tier + 1)].color
       });
     }
 
-    /* 大字先占位（它们最显眼），同档内先放面积大的 */
-    list.sort(function (a, b) {
-      if (a.tier !== b.tier) return a.tier - b.tier;
-      return b.w * b.h - a.w * a.h;
-    });
+    var q2 = [], q3 = [];
+    for (i = 0; i < small.length; i++) (small[i].tier === 2 ? q2 : q3).push(small[i]);
 
-    function fits(x, y, w2, h2) {
-      if (w2 > cloudW - 6 || h2 > H - 6) return false;
-      if (x - w2 / 2 < 1 || x + w2 / 2 > cloudW - 1) return false;
-      if (y - h2 / 2 < 1 || y + h2 / 2 > H - 1) return false;
-      var x0 = Math.floor((x - w2 / 2) / CELL);
-      var x1 = Math.floor((x + w2 / 2) / CELL);
-      var y0 = Math.floor((y - h2 / 2) / CELL);
-      var y1 = Math.floor((y + h2 / 2) / CELL);
-      for (var yy = y0; yy <= y1; yy++) {
-        var row = yy * gw;
-        for (var xx = x0; xx <= x1; xx++) if (grid[row + xx]) return false;
+    var i2 = 0, i3 = 0, turn = 0;
+    var yi = 6;
+
+    while (yi < H - 12) {
+      /* 每三行插一行 27px 的大一号字，避免整屏都是同一档、出现横向条带 */
+      var preferBig = (turn % 3 === 0) && i2 < q2.length;
+      var q = preferBig ? q2 : q3;
+      var qi = preferBig ? i2 : i3;
+      if (qi >= q.length) {
+        q = preferBig ? q3 : q2;
+        qi = preferBig ? i3 : i2;
+        preferBig = !preferBig;
+        if (qi >= q.length) break;
       }
-      return true;
-    }
 
-    function mark(x, y, w2, h2) {
-      var x0 = Math.max(0, Math.floor((x - w2 / 2) / CELL));
-      var x1 = Math.min(gw - 1, Math.floor((x + w2 / 2) / CELL));
-      var y0 = Math.max(0, Math.floor((y - h2 / 2) / CELL));
-      var y1 = Math.min(gh - 1, Math.floor((y + h2 / 2) / CELL));
-      for (var yy = y0; yy <= y1; yy++) {
-        var row = yy * gw;
-        for (var xx = x0; xx <= x1; xx++) grid[row + xx] = 1;
-      }
-    }
+      var head = q[qi];
+      if (yi + head.h > H - 2) break;
+      var rowCY = yi + head.h / 2;
+      var xs = 2, cnt = 0;
 
-    for (i = 0; i < list.length; i++) {
-      var it = list[i];
-      if (it.w > cloudW - 8) continue;
-      var pos = null;
-      /* 三档尝试：原尺寸 → 缩 18% → 缩 34%，密度优先，不轻易丢词 */
-      var mul = [1, 0.82, 0.66];
-      for (var si = 0; si < mul.length && !pos; si++) {
-        var m = mul[si], w2, h2;
-        if (m === 1) {
-          w2 = it.w; h2 = it.h;
-        } else if (it.vertical) {
-          w2 = it.size * m * 1.06;
-          h2 = it.size * m * 1.18 * it.text.length;
-        } else {
-          cloudCtx.font = it.weight + ' ' + (it.size * m).toFixed(1) + 'px ' + it.font;
-          w2 = cloudCtx.measureText(it.text).width;
-          h2 = it.size * m * 1.08;
+      while (qi < q.length) {
+        var st = q[qi];
+        if (st.h > head.h * 1.1 || yi + st.h > H - 2) break;
+        var found = -1;
+        for (var sx = xs; sx <= cloudW - st.w - 2; sx += 3) {
+          if (fits(sx + st.w / 2, rowCY, st.w, st.h)) { found = sx; break; }
         }
-        if (w2 > cloudW - 8 || h2 > H - 8) continue;
-        for (var kk = 0; kk < 700; kk++) {
-          var sx2 = rand(w2 / 2 + 2, cloudW - w2 / 2 - 2);
-          var sy2 = rand(h2 / 2 + 2, H - h2 / 2 - 2);
-          if (fits(sx2, sy2, w2, h2)) {
-            pos = { x: sx2, y: sy2 };
-            if (m !== 1) { it.size *= m; it.w = w2; it.h = h2; }
-            break;
-          }
-        }
+        if (found < 0) break;
+        /* 垂直微抖 + 词距随机：打散「一行一条线」的表格感，仍不压字 */
+        st.x = found + st.w / 2;
+        st.y = rowCY + rand(-2, 2);
+        mark(st.x, rowCY, st.w, st.h);
+        items.push(st);
+        xs = found + st.w + rand(5, 17);
+        qi++;
+        cnt++;
       }
-      if (!pos) continue;
-
-      it.x = pos.x; it.y = pos.y;
-      mark(pos.x, pos.y, it.w, it.h);
-      items.push(it);
+      if (preferBig) i2 = qi; else i3 = qi;
+      yi += head.h + rand(4, 8);
+      turn++;
+      if (cnt === 0) yi += 3;   // 整行被大字占满：继续往下，不会死循环
     }
 
     /* 粒子由词生成：大字多给几颗，像从笔画里散出来的光 */
     for (i = 0; i < items.length; i++) {
       var it2 = items[i];
-      var cnt = it2.tier <= 1 ? 3 : (it2.tier === 2 ? 2 : 1);
-      for (var c = 0; c < cnt; c++) {
+      var pc = it2.tier <= 1 ? 3 : (it2.tier === 2 ? 2 : 1);
+      for (var c2 = 0; c2 < pc; c2++) {
         dots.push({
           x: it2.x - SWAY + rand(-it2.w * 0.36, it2.w * 0.36),
           y: it2.y + rand(-it2.h * 0.36, it2.h * 0.36),
@@ -249,7 +304,6 @@
         });
       }
     }
-    /* 再补一层散点，球与光点才够密 */
     while (dots.length < 720) {
       dots.push({ x: rand(0, W), y: rand(0, H), d: 0.45, sh: 1 });
     }
@@ -260,19 +314,24 @@
     }
   }
 
-  /* 词云一次性画进离屏位图 */
+  function layerOf(tier) { return tier <= 1 ? 2 : (tier === 2 ? 1 : 0); }
+
+  /* 三档字号各画进一张离屏位图 */
   function paintCloud() {
-    var g = cloudCtx;
-    g.setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
-    g.clearRect(0, 0, cloudW, H);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    for (var i = 0; i < items.length; i++) {
+    var i;
+    for (i = 0; i < 3; i++) {
+      layerCtx[i].setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
+      layerCtx[i].clearRect(0, 0, cloudW, H);
+      layerCtx[i].textAlign = 'center';
+      layerCtx[i].textBaseline = 'middle';
+    }
+    for (i = 0; i < items.length; i++) {
       var it = items[i];
+      var g = layerCtx[layerOf(it.tier)];
       g.font = it.weight + ' ' + it.size.toFixed(1) + 'px ' + it.font;
       g.fillStyle = it.color;
       if (it.vertical) {
-        var lh = it.size * 1.18;
+        var lh = it.size * 1.2;
         var y0 = it.y - (it.text.length - 1) * lh / 2;
         for (var j = 0; j < it.text.length; j++) g.fillText(it.text.charAt(j), it.x, y0 + j * lh);
       } else {
@@ -281,7 +340,7 @@
     }
   }
 
-  /* ---------- 球面目标：sh 把一部分点压进内层，球才有体积 ---------- */
+  /* ---------- 球面目标 ---------- */
   function spherePos(i, t) {
     var n = dots.length;
     var y = 1 - (i / Math.max(1, n - 1)) * 2;
@@ -297,7 +356,6 @@
   var DOT_COLORS = ['#8ab6d4', '#4889b5', '#235f8c'];
   var DOT_ALPHA = [0.6, 0.78, 0.94];
 
-  /* 批量画点：按景深分三档，每档一次 beginPath + 一次 fill */
   function drawDots() {
     var bucket = [[], [], []];
     for (var i = 0; i < dots.length; i++) {
@@ -320,7 +378,6 @@
     ctx.globalAlpha = 1;
   }
 
-  /* 中心光点：两层圆模拟辉光，比 shadowBlur 便宜 */
   function glow(x, y, r, a) {
     if (a <= 0.004) return;
     ctx.globalAlpha = a * 0.22;
@@ -335,47 +392,54 @@
     ctx.globalAlpha = 1;
   }
 
-  /* 流动偏移：FLOW 与 SPHERE 共用，衔接处不会跳 */
-  function swayAt(k) {
-    return Math.sin(k * 2.3 - 0.5) * SWAY * 0.5 + SWAY * 0.24 * easeInOut(k);
+  /* 每层一条自己的时间曲线：小字层流得快、大字层几乎不动 —— 画面本身不变，
+     只有文字在流，靠速度差拉出视差。 */
+  function layerOffset(k, speed) {
+    return (Math.sin(k * 3.4 * speed - 0.5) * 0.32 + 0.55 * easeInOut(k) * speed) * SWAY;
   }
 
-  function drawCloudBitmap(alpha, sc, offsetX, offsetY) {
+  function drawLayer(idx, k, speed, dy, alpha, sc) {
     if (alpha <= 0.004) return;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(cx, cy);
-    ctx.scale(sc, sc);
-    ctx.translate(-cx, -cy);
-    ctx.drawImage(cloudCv, -SWAY + offsetX, offsetY, cloudW, H);
+    if (sc && sc !== 1) {
+      ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+    }
+    ctx.drawImage(layerCv[idx], -SWAY + layerOffset(k, speed), dy || 0, cloudW, H);
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
-  /* ---------- 第 1 幕：整屏词云淡入（整体缩放，不做逐字，零卡顿） ---------- */
+  /* ---------- 第 1 幕：整屏词云淡入 ---------- */
   function renderCloudIn(t) {
     var k = clamp(t / P_IN, 0, 1);
     var a = smoothstep(0, 0.62, k);
-    var sc = 1.075 - 0.075 * easeInOut(k);
-    drawCloudBitmap(a, sc, 0, 0);
+    var sc = 1.06 - 0.06 * easeInOut(k);
+    var dy = Math.sin(k * 2.1) * 3;
+    drawLayer(0, k * 0.4, 1.0, dy, a, sc);
+    drawLayer(1, k * 0.4, 0.66, dy * 0.7, a, sc);
+    drawLayer(2, k * 0.4, 0.34, dy * 0.5, a, sc);
   }
 
-  /* ---------- 第 2 幕：横向流动 ---------- */
+  /* ---------- 第 2 幕：画面不动，文字分层流动 ---------- */
   function renderFlow(t) {
     var k = clamp(t / P_FLOW, 0, 1);
-    var sc = 1 + 0.022 * easeInOut(k);
-    var dy = Math.sin(k * 2.1) * 5;
-    drawCloudBitmap(1, sc, swayAt(k), dy);
+    var dy = Math.sin(k * 2.1) * 4;
+    drawLayer(0, k, 1.0, dy, 1, 1);
+    drawLayer(1, k, 0.62, dy * 0.7, 1, 1);
+    drawLayer(2, k, 0.30, dy * 0.45, 1, 1);
   }
 
-  /* ---------- 第 3 幕：词淡出，光点从字上散开、聚成球 ---------- */
+  /* ---------- 第 3 幕：文字淡出，光点从字上散开、聚成球 ---------- */
   function renderSphere(t) {
     var k = clamp(t / P_SPHERE, 0, 1);
 
     var cloudA = 1 - smoothstep(0.02, 0.56, k);
     if (cloudA > 0.004) {
-      var sc = 1.022 + 0.05 * smoothstep(0, 0.6, k);
-      drawCloudBitmap(cloudA, sc, swayAt(1), Math.sin(2.1) * 5);
+      var sc = 1 + 0.05 * smoothstep(0, 0.6, k);
+      drawLayer(0, 1, 1.0, Math.sin(2.1) * 4, cloudA, sc);
+      drawLayer(1, 1, 0.62, Math.sin(2.1) * 4 * 0.7, cloudA, sc);
+      drawLayer(2, 1, 0.30, Math.sin(2.1) * 4 * 0.45, cloudA, sc);
     }
 
     var dotA = smoothstep(0.06, 0.5, k);
@@ -392,7 +456,6 @@
     drawDots();
   }
 
-  /* 进入收束前，记下每颗点的当前位置 */
   function enterCollapse() {
     for (var i = 0; i < dots.length; i++) {
       dots[i].bx = dots[i].x;
@@ -415,18 +478,13 @@
     glow(cx, cy, 4.5 * scale, smoothstep(0.45, 1, k));
   }
 
-  /* ---------- 终态几何 ----------
-     基准按 800px 视口高设计（tight 缩放），小屏整体等比收紧。
-     构图：上排「时钟居中 + 书本左下 + 笔右下」，
-           下排「欢迎来到（横排，左）+ 自习世界（竖排，右）」，中间留白。 */
+  /* ---------- 终态几何 ---------- */
   function finalGeo() {
     var tight = clamp(H / 800, 0.62, 1.35);
     var R = 82 * tight;
     var vSize = 66 * tight;
     var hSize = 35 * tight;
     var vgap = vSize * 1.16;
-    /* 竖排四字 + 按钮要挤在同一屏里：先算出文字块能到的最低位置，
-       再把整组图形往上顶，矮屏（16:9 带浏览器栏）才不会压住按钮 */
     var vTopMax = H * 0.87 - 46 - (vgap * 3 + vSize * 0.62);
     var gy = Math.min(cy - H * 0.21, vTopMax - R * 1.32 - vSize * 0.86);
     var vTop = gy + R * 1.32 + vSize * 0.86;
@@ -444,7 +502,6 @@
     };
   }
 
-  /* 时钟：圆环按角度生长，刻度与指针分批浮现 */
   function drawDial(k, g) {
     var ringK = smoothstep(0.02, 0.40, k);
     if (ringK <= 0.002) return;
@@ -454,7 +511,6 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* 圆环 */
     ctx.globalAlpha = 0.9;
     ctx.strokeStyle = '#24557d';
     ctx.lineWidth = 2.2 * scale;
@@ -462,7 +518,6 @@
     ctx.arc(dx, dy, R, -Math.PI / 2, -Math.PI / 2 + TAU * ringK);
     ctx.stroke();
 
-    /* 12 个刻度 */
     var tickK = smoothstep(0.20, 0.62, k);
     if (tickK > 0.002) {
       ctx.strokeStyle = '#3a7fae';
@@ -480,7 +535,6 @@
       }
     }
 
-    /* 三根指针按当下真实时间 */
     var handK = smoothstep(0.38, 0.78, k);
     if (handK > 0.002) {
       var now = new Date();
@@ -518,14 +572,12 @@
     ctx.globalAlpha = 1;
   }
 
-  /* 摊开的书本：时钟左下方 */
   function drawBook(k, g) {
     var bk = smoothstep(0.44, 0.82, k);
     if (bk <= 0.002) return;
     var R = g.R;
     var by = g.gy + R * 0.80 + (1 - bk) * 10;
     var bw = R * 0.66, bh = R * 0.55;
-    /* 窄屏（手机竖屏）不能让书被左边缘切掉 */
     var bx = Math.max(cx - R * 1.70, bw + 6);
 
     ctx.save();
@@ -546,7 +598,6 @@
     ctx.quadraticCurveTo(bw * 0.5, -bh * 0.62, 0, -bh * 0.34);
     ctx.stroke();
 
-    /* 书脊 */
     ctx.globalAlpha = 0.7 * bk;
     ctx.lineWidth = 1.3 * scale;
     ctx.beginPath();
@@ -554,7 +605,6 @@
     ctx.lineTo(0, bh * 0.44);
     ctx.stroke();
 
-    /* 两页上的字迹 */
     ctx.globalAlpha = 0.42 * bk;
     ctx.lineWidth = 1.1 * scale;
     for (var side = -1; side <= 1; side += 2) {
@@ -571,7 +621,6 @@
     ctx.globalAlpha = 1;
   }
 
-  /* 斜放的笔：时钟右下方 */
   function drawPen(k, g) {
     var pk = smoothstep(0.54, 0.9, k);
     if (pk <= 0.002) return;
@@ -587,7 +636,6 @@
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* 笔尖：实心锥形（空心三角会读成箭头） */
     ctx.lineWidth = 1.2 * scale;
     ctx.fillStyle = '#24557d';
     ctx.beginPath();
@@ -598,14 +646,12 @@
     ctx.fill();
     ctx.stroke();
 
-    /* 笔杆：一根实心粗线，是「笔」的主要识别特征 */
     ctx.lineWidth = 5 * scale;
     ctx.beginPath();
     ctx.moveTo(-len * 0.36, 0);
     ctx.lineTo(len * 0.46, 0);
     ctx.stroke();
 
-    /* 笔夹：与笔杆平行的一小段 + 右端回钩 */
     ctx.lineWidth = 1.8 * scale;
     ctx.globalAlpha = 0.72 * pk;
     ctx.beginPath();
@@ -614,7 +660,6 @@
     ctx.lineTo(len * 0.40, -len * 0.012);
     ctx.stroke();
 
-    /* 笔冠：笔杆末端一道横线 */
     ctx.globalAlpha = 0.8 * pk;
     ctx.beginPath();
     ctx.moveTo(len * 0.46, -len * 0.055);
@@ -625,7 +670,6 @@
     ctx.globalAlpha = 1;
   }
 
-  /* 欢迎语：横排「欢迎来到」在左，竖排「自习世界」在右，合成 L 形版面 */
   function drawWelcomeText(k, g) {
     if (k <= 0.3) return;
     var vtext = '自习世界';
@@ -637,7 +681,6 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    /* 竖排四字，自上而下逐字浮现 */
     ctx.font = '400 ' + g.vSize.toFixed(1) + 'px ' + SERIF;
     ctx.fillStyle = '#15334f';
     for (i = 0; i < vtext.length; i++) {
@@ -647,7 +690,6 @@
       ctx.fillText(vtext.charAt(i), g.vx, vtop + i * vgap);
     }
 
-    /* 横排四字，自左向右晕开 */
     ctx.font = '400 ' + g.hSize.toFixed(1) + 'px ' + SERIF;
     ctx.fillStyle = '#24557d';
     var hgap = g.hSize * 1.26;
@@ -659,7 +701,6 @@
       ctx.fillText(htext.charAt(i), hx0 + i * hgap, g.hy);
     }
 
-    /* TRG：几何无衬线小字，落在横排下方 */
     var c = smoothstep(0.64, 0.92, k);
     if (c > 0.004) {
       ctx.globalAlpha = c * 0.85;
@@ -673,14 +714,10 @@
     ctx.globalAlpha = 1;
   }
 
-  /* ---------- 第 5 幕：光点展开成终态 ---------- */
   function renderForge(k) {
     var g = finalGeo();
-
-    /* 光点先收掉，让位给线条 */
     var ga = 1 - smoothstep(0.0, 0.22, k);
     if (ga > 0.004) glow(cx, cy, 4.5 * scale, ga);
-
     drawDial(k, g);
     drawBook(k, g);
     drawPen(k, g);
@@ -694,15 +731,10 @@
     renderForge(1);
   }
 
-  /* ---------- 主循环 ---------- */
   function frame(now) {
     if (!playing) return;
     var t = now - startedAt;
-    var t1 = P_IN;
-    var t2 = t1 + P_FLOW;
-    var t3 = t2 + P_SPHERE;
-    var t4 = t3 + P_COLLAPSE;
-    var t5 = t4 + P_FORGE;
+    var t1 = P_IN, t2 = t1 + P_FLOW, t3 = t2 + P_SPHERE, t4 = t3 + P_COLLAPSE;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -726,12 +758,13 @@
 
   function finish() {
     if (finished) return;
+    /* 已经进入功能介绍页时，点画布 / 按键都不该把开场定格图又画回来 */
+    if (root && root.classList.contains('touring')) return;
     finished = true; playing = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     drawStatic();
     if (root) root.classList.add('obFinal');
     if (timer) clearInterval(timer);
-    /* 定格的时钟真的在走：只重画表盘，代价极小 */
     timer = setInterval(drawStatic, 1000);
   }
 
@@ -769,7 +802,7 @@
   function onResize() {
     if (!root || !root.classList.contains('show')) return;
     if (finished) { sizeOf(); buildCloud(); paintCloud(); drawStatic(); }
-    else finish();     // 动画途中改尺寸，直接给定格画面，避免坐标错乱
+    else finish();
   }
 
   function init() {
