@@ -1051,7 +1051,7 @@ check('v1.12.2：壁纸分组滚动栏 + 作者署名', () => {
   assert.ok(html.includes('class="obCredit"') && html.includes('由 TRG 制作'), '引导页缺作者介绍');
 });
 
-check('引导页全屏词云动画（飘入 → 球 → 时钟）+ 竖滑块标注字重', () => {
+check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/书/笔）+ 竖滑块标注字重', () => {
   const html = read('index.html'), css = read('style.css');
   const intro = read('intro.js'), app = read('app.js');
   assert.ok(html.includes('id="obCanvas"') && html.includes('src="intro.js?v='), '全屏动画画布 / 脚本未接入');
@@ -1063,11 +1063,31 @@ check('引导页全屏词云动画（飘入 → 球 → 时钟）+ 竖滑块标�
   assert.ok(css.includes('font-size: 16px; font-weight: 700;'), '竖滑块标注字重未调细');
   assert.ok(app.includes('window.StudyIntro.play({ reduced: REDUCED })'), '引导动画未接入减少动效偏好');
   // 词库要够密集（原来只有 19 个词）
-  const words = (intro.match(/\['[^']+',\s*[0-4]\]/g) || []).length;
-  assert.ok(words >= 100, '词云条目不足，实际 ' + words);
-  assert.ok(intro.includes('function buildCloud(') && intro.includes('function sphereTarget(')
-    && intro.includes('function buildClock(') && intro.includes('function drawClockStatic('),
-    '飘入 / 凝聚成球 / 变成时钟 / 定格四幕不全');
+  const words = (intro.match(/\['[^']+',\s*[0-4]/g) || []).length;
+  assert.ok(words >= 150, '词云条目不足，实际 ' + words);
+  // 五幕：平面词云 → 流动 → 聚球 → 收成光点 → 展开成图形
+  ['function buildCloud(', 'function renderFlow(', 'function renderSphere(',
+    'function renderCollapse(', 'function renderForge('].forEach((fn) => {
+    assert.ok(intro.includes(fn), '分镜缺函数 ' + fn);
+  });
+  // 终态要有时钟 + 书本 + 笔三种学习元素
+  ['function drawDial(', 'function drawBook(', 'function drawPen('].forEach((fn) => {
+    assert.ok(intro.includes(fn), '终态缺学习元素 ' + fn);
+  });
+  // 性能：词云走离屏位图 + 单次 drawImage，球用批量 path 而非逐点 arc+fill
+  assert.ok(intro.includes('cloudCv = document.createElement') && intro.includes('drawImage(cloudCv'),
+    '词云未改为离屏预渲染，流动会卡顿');
+  assert.ok(intro.includes('function drawDots(') && intro.includes('ctx.beginPath();\n      for (var q = 0'),
+    '粒子未批量绘制');
+  // 浅色底 + 单一蓝色系，字体三种混排
+  assert.ok(css.includes('background: radial-gradient(ellipse at 50% 38%, #fbfdff'), '引导页仍是深色底');
+  assert.ok(intro.includes("var SERIF =") && intro.includes("var SANS =") && intro.includes("var GEO ="),
+    '字体未做多族混排');
+  assert.ok(intro.includes("'#15334f'") && intro.includes("'#24557d'") && intro.includes("'#3a7fae'"),
+    '蓝色系墨色分档缺失');
+  assert.ok(intro.includes("'v'"), '词云缺竖排词');
+  // 欢迎语横竖混排（竖排四字逐字 + 横排）
+  assert.ok(intro.includes('var vtext =') && intro.includes('var htext ='), '欢迎语未做横竖混排');
   assert.ok(intro.includes('GOLDEN') && intro.includes('performance.now()'), '缺少黄金角球面或动画时钟');
   assert.ok(read('sw.js').includes("'./intro.js?v="), 'intro.js 未加入 SW 离线外壳');
 });

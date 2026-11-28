@@ -2468,7 +2468,8 @@
   const onboardEl = $('#onboard');
   function showOnboard() {
     if (onboardEl) onboardEl.classList.add('show');
-    /* 全屏词云动画：字飘入 → 凝聚成球 → 变成时钟；减少动效偏好直接定格 */
+    /* 全屏引导动画：铺满词云 → 横向流动 → 聚球 → 收成光点 → 展开成时钟/书/笔；
+       减少动效偏好直接定格 */
     if (window.StudyIntro) window.StudyIntro.play({ reduced: REDUCED });
   }
   function hideOnboard() {

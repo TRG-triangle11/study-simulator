@@ -552,8 +552,10 @@
   <canvas id="obCanvas" aria-hidden="true"></canvas>
   <div class="obSkipHint" id="obSkipHint">点击任意处跳过动画</div>
   <div class="obWelcome">
-    <h1>欢迎来到TRG的自习世界</h1>
-    <p class="obSub">极简 · 沉浸 · 专注</p>
+    <!-- 欢迎语横竖混排由 intro.js 画在 canvas 上（与图形同一坐标系才对得齐），
+         这里留一份仅供读屏使用 -->
+    <h1 class="srOnly">欢迎来到TRG的自习世界</h1>
+    <p class="srOnly">极简 · 沉浸 · 专注</p>
     <button class="obBtn" id="obClose">开始专注自习</button>
   </div>
   <p class="obCredit">由 TRG 制作 · 愿每一次专注，都让你离想成为的自己更近一点。</p>

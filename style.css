@@ -836,54 +836,53 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 #onboard {
   position: fixed; inset: 0; z-index: 30;
   opacity: 0; pointer-events: none; transition: opacity .45s ease;
-  /* 中性偏暖的深墨底，配中文衬线更像夜读 / 书卷，而不是科技蓝 */
-  background: radial-gradient(ellipse at 50% 42%, #1a1d20 0%, #0d0f12 54%, #060708 100%);
+  /* 浅色纸底：文字与线稿统一走蓝色系，靠明度分层 */
+  background: radial-gradient(ellipse at 50% 38%, #fbfdff 0%, #f1f6fa 46%, #e6eef6 100%);
   overflow: hidden;
 }
 #onboard.show { opacity: 1; pointer-events: auto }
 #obCanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100% }
-/* 动画期间的跳过提示，定格后淡出 */
+/* 动画期间的跳过提示，定格后淡出；浅底上给个胶囊底，免得被词云压住 */
 .obSkipHint {
   position: absolute; right: calc(22px + var(--safe-right, 0px));
   bottom: calc(20px + var(--safe-bottom, 0px));
-  font-size: 12px; letter-spacing: .08em; color: var(--white-40);
+  padding: 5px 13px; border-radius: 999px;
+  background: rgba(250, 253, 255, .93);
+  font-size: 12px; letter-spacing: .08em; color: rgba(36, 85, 125, .5);
   pointer-events: none; transition: opacity .5s ease;
 }
 #onboard.obFinal .obSkipHint { opacity: 0 }
-/* 欢迎语：动画「变成时钟」后才淡入 */
+/* 定格后只浮出「开始」按钮；欢迎语文字由 canvas 绘制 */
 .obWelcome {
   position: absolute; left: 0; right: 0;
   bottom: calc(11% + var(--safe-bottom, 0px));
   text-align: center;
-  opacity: 0; transform: translateY(16px); pointer-events: none;
-  transition: opacity .9s ease, transform .9s ease;
+  opacity: 0; transform: translateY(14px); pointer-events: none;
+  transition: opacity .9s ease .12s, transform .9s ease .12s;
 }
 #onboard.obFinal .obWelcome { opacity: 1; transform: none; pointer-events: auto }
-/* 配文用中文衬线（宋体 / 思源宋体），字距拉开，和词云的气质一致 */
-.obWelcome h1 {
-  margin: 0 0 12px; font-size: clamp(21px, 3.4vw, 36px); font-weight: 600;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
-  letter-spacing: .16em; color: #fff;
-  text-shadow: 0 2px 22px rgba(0, 0, 0, .75);
-}
-.obSub {
-  margin: 0 0 24px; font-size: 12px; letter-spacing: .3em; color: var(--white-50);
-  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
-}
 .obBtn {
   padding: 11px 34px; border: none; border-radius: 10px;
-  background: #fff; color: #111;
+  background: #24557d; color: #fff;
   font-size: 14px; font-weight: 600; letter-spacing: .06em;
   cursor: pointer; transition: background .2s, transform .1s;
+  box-shadow: 0 6px 18px rgba(36, 85, 125, .22);
 }
-.obBtn:hover { background: #e8e8e8 }
+.obBtn:hover { background: #1b4367 }
 .obBtn:active { transform: scale(.97) }
-/* 作者一句话介绍：淡显在屏幕最下方 */
+/* 作者一句话介绍：定格后才出现，动画期间不跟词云抢位置 */
 .obCredit {
   position: absolute; left: 0; right: 0;
   bottom: calc(16px + var(--safe-bottom, 0px)); margin: 0;
   text-align: center; font-size: 11px; letter-spacing: .04em; line-height: 1.5;
-  color: var(--white-35);
+  color: rgba(36, 85, 125, .42);
+  opacity: 0; transition: opacity .7s ease .4s;
+}
+#onboard.obFinal .obCredit { opacity: 1 }
+/* 读屏可见、视觉隐藏 */
+.srOnly {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 
 /* ===== 自定义暗黑毛玻璃数字微调步进器 (NumStepper) ===== */
@@ -1113,9 +1112,8 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 /* ===== 响应式适配 ===== */
 @media (max-width: 768px) {
-  /* 新手引导：词云由 canvas 按视口自适应，窄屏只收紧欢迎语 */
+  /* 新手引导：词云与欢迎语都由 canvas 按视口自适应，窄屏只收紧按钮 */
   .obWelcome { bottom: calc(13% + var(--safe-bottom, 0px)); padding: 0 18px }
-  .obWelcome h1 { font-size: clamp(18px, 5.2vw, 26px); letter-spacing: .08em }
   .obBtn { width: 100%; max-width: 300px }
 
   /* 时钟与日期调整 */
