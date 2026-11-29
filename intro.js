@@ -141,6 +141,7 @@
   var probe = null;
   var raf = null, timer = null, startedAt = 0, phase = -1, finished = false, playing = false;
   var root = null, fontsReady = false, warmStarted = false, groupSeed = 0;
+  var welcomeShown = false;   // 欢迎语与「开始专注自习」按钮只在 tour 结束后才出现
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -656,27 +657,53 @@
     glow(cx, cy, 4.5 * scale, smoothstep(0.45, 1, k));
   }
 
-  /* ---------- 终态几何 ---------- */
+  /* ---------- 终态几何 ----------
+     宽屏（W/H ≥ 1.2）：图形组居中，文字「欢迎来到」在左、「自习世界」竖排在右，
+     三栏横向铺满屏幕，不再把内容堆在上半屏、下半屏空一大片。
+     窄屏 / 竖屏：图形在上、两组文字并排在下（横排偏左、竖排偏右）。 */
   function finalGeo() {
-    var tight = clamp(H / 800, 0.62, 1.35);
-    var R = 82 * tight;
-    var vSize = 66 * tight;
-    var hSize = 35 * tight;
-    var vgap = vSize * 1.16;
-    var vTopMax = H * 0.87 - 46 - (vgap * 3 + vSize * 0.62);
-    var gy = Math.min(cy - H * 0.21, vTopMax - R * 1.32 - vSize * 0.86);
-    var vTop = gy + R * 1.32 + vSize * 0.86;
+    var m = Math.min(W, H);
+    var wide = W / H >= 1.2;
+    var R, vSize, hSize, gy, vx, hx, hy, vgap, vTop;
+
+    if (wide) {
+      R = clamp(m * 0.21, 54, 158);
+      vSize = clamp(m * 0.108, 34, 96);
+      hSize = clamp(m * 0.060, 20, 52);
+      gy = cy - H * 0.03;
+      vgap = vSize * 1.18;
+      vTop = gy - vgap * 1.5;              // 四字整体以 gy 为中心
+      vx = Math.min(cx + W * 0.28, W - vSize * 0.7);
+      /* 「欢迎来到」贴着图形组左侧摆，既不压书本也不留缝 */
+      hx = cx - R * 2.30 - (hSize * 1.28 * 3) / 2 - 22;
+      hy = gy + hSize * 0.18;
+    } else {
+      R = clamp(m * 0.21, 46, 124);
+      vSize = clamp(m * 0.105, 30, 80);
+      hSize = clamp(m * 0.058, 18, 46);
+      gy = H * 0.35;
+      vgap = vSize * 1.18;
+      /* 竖排要落在按钮上方，同时让开右下角那支笔 */
+      vTop = Math.min(H * 0.50, H * 0.70 - vgap * 3);
+      vx = Math.max(cx + W * 0.19, cx + R * 1.45 + R * 0.62);
+      hx = cx - W * 0.20;
+      hy = vTop + vgap;
+    }
+    /* 别让文字顶出左右边缘 */
+    hx = Math.max(hx, hSize * 1.28 * 2 + 10);
+    vx = Math.min(vx, W - vSize * 0.62 - 8);
+
     return {
-      tight: tight,
+      wide: wide,
       R: R,
       gy: gy,
       vSize: vSize,
       hSize: hSize,
       vgap: vgap,
       vTop: vTop,
-      vx: Math.min(cx + W * 0.19, W - vSize * 0.8),
-      hx: Math.max(cx - W * 0.21, hSize * 2.6),
-      hy: vTop + vSize * 0.30
+      vx: vx,
+      hx: hx,
+      hy: hy
     };
   }
 
@@ -754,9 +781,10 @@
     var bk = smoothstep(0.44, 0.82, k);
     if (bk <= 0.002) return;
     var R = g.R;
-    var by = g.gy + R * 0.80 + (1 - bk) * 10;
-    var bw = R * 0.66, bh = R * 0.55;
-    var bx = Math.max(cx - R * 1.70, bw + 6);
+    var by = g.gy + R * 0.62 + (1 - bk) * 10;
+    /* 书本是「以中心向左右各 bw」画的，总宽 2×bw —— 按总宽留出与时钟的间隙 */
+    var bw = R * (g.wide ? 0.52 : 0.42), bh = R * (g.wide ? 0.46 : 0.40);
+    var bx = Math.max(cx - R * (g.wide ? 1.78 : 1.66), bw + 18);
 
     ctx.save();
     ctx.translate(bx, by);
@@ -803,7 +831,7 @@
     var pk = smoothstep(0.54, 0.9, k);
     if (pk <= 0.002) return;
     var R = g.R;
-    var px = cx + R * 1.62, py = g.gy + R * 0.78 + (1 - pk) * 10;
+    var px = cx + R * 1.45, py = g.gy + R * 0.55 + (1 - pk) * 10;
     var len = R * 1.10;
 
     ctx.save();
@@ -870,7 +898,7 @@
 
     ctx.font = '400 ' + g.hSize.toFixed(1) + 'px ' + FAM.serifCN;
     ctx.fillStyle = '#24557d';
-    var hgap = g.hSize * 1.26;
+    var hgap = g.hSize * 1.28;
     var hx0 = g.hx - hgap * (htext.length - 1) / 2;
     for (i = 0; i < htext.length; i++) {
       var b = smoothstep(0.48 + i * 0.06, 0.72 + i * 0.06, k);
@@ -886,27 +914,29 @@
       ctx.fillStyle = '#3a7fae';
       var tgap = g.hSize * 0.82;
       for (i = 0; i < 3; i++) {
-        ctx.fillText('TRG'.charAt(i), g.hx - tgap + i * tgap, g.hy + g.hSize * 1.62);
+        ctx.fillText('TRG'.charAt(i), g.hx - tgap + i * tgap, g.hy + g.hSize * 1.55);
       }
     }
     ctx.globalAlpha = 1;
   }
 
-  function renderForge(k) {
+  /* withText 为假时只落图形 —— 开场动画收在「时钟 + 书本 + 笔」，
+     欢迎语留到最后（功能介绍四页看完）才出现 */
+  function renderForge(k, withText) {
     var g = finalGeo();
     var ga = 1 - smoothstep(0.0, 0.22, k);
     if (ga > 0.004) glow(cx, cy, 4.5 * scale, ga);
     drawDial(k, g);
     drawBook(k, g);
     drawPen(k, g);
-    drawWelcomeText(k, g);
+    if (withText) drawWelcomeText(k, g);
   }
 
   function drawStatic() {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    renderForge(1);
+    renderForge(1, welcomeShown);
   }
 
   function frame(now) {
@@ -940,14 +970,38 @@
     if (root && root.classList.contains('touring')) return;
     finished = true; playing = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
+    welcomeShown = false;
     drawStatic();
-    if (root) root.classList.add('obFinal');
-    if (timer) clearInterval(timer);
-    timer = setInterval(drawStatic, 1000);
+    if (timer) { clearInterval(timer); timer = null; }
+    /* 这里不收尾：先去过四页功能介绍，欢迎页放到最后（见 showWelcome） */
+    document.dispatchEvent(new CustomEvent('study:intro-done'));
+  }
+
+  /* 功能介绍四页看完后回来：把欢迎语 + 「开始专注自习」按钮补上 */
+  function showWelcome() {
+    if (!cv) return;
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    playing = false; finished = true; welcomeShown = true;
+    if (root) root.classList.remove('touring');
+    sizeOf();
+    var t0 = performance.now(), DUR = 780;
+    function step(now) {
+      var k = clamp((now - t0) / DUR, 0, 1);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      renderForge(0.52 + 0.48 * k, true);
+      if (k < 1) { raf = requestAnimationFrame(step); return; }
+      raf = null;
+      drawStatic();
+      if (root) root.classList.add('obFinal');
+      if (timer) clearInterval(timer);
+      timer = setInterval(drawStatic, 1000);
+    }
+    raf = requestAnimationFrame(step);
   }
 
   function stop() {
-    playing = false; finished = false; phase = -1;
+    playing = false; finished = false; phase = -1; welcomeShown = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (timer) { clearInterval(timer); timer = null; }
     if (root) root.classList.remove('obFinal');
@@ -1005,6 +1059,7 @@
   }
   function onResize() {
     if (!root || !root.classList.contains('show')) return;
+    if (root.classList.contains('touring')) return;   // 功能页自己在管这块画布
     if (finished) { sizeOf(); buildCloud(); drawStatic(); }
     else finish();
   }
@@ -1026,5 +1081,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.StudyIntro = { play: play, finish: finish, stop: stop };
+  window.StudyIntro = { play: play, finish: finish, stop: stop, showWelcome: showWelcome };
 })();

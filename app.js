@@ -2481,20 +2481,28 @@
     if (window.StudyTour) window.StudyTour.stop();
   }
   function closeOnboard() { hideOnboard(); try { localStorage.setItem(OBKEY, '1'); } catch (e) {} }
-  /* 点「开始专注自习」不直接进主页，先过一遍功能介绍（tour.js） */
+  /* 开场动画一结束就进功能介绍（tour.js），欢迎页留到四页之后 */
   function openTour() {
-    if (!window.StudyTour) { closeOnboard(); return; }
+    if (!window.StudyTour) { showWelcome(); return; }
     if (window.StudyIntro) window.StudyIntro.stop();
     if (onboardEl) onboardEl.classList.add('touring');
     window.StudyTour.start();
+  }
+  /* 四页看完 → 回到「欢迎来到 TRG 的自习世界」+ 开始按钮 */
+  function showWelcome() {
+    if (onboardEl) onboardEl.classList.remove('touring');
+    if (window.StudyTour) window.StudyTour.stop();
+    if (window.StudyIntro) window.StudyIntro.showWelcome();
+    else closeOnboard();
   }
   function setupOnboard() {
     let seen = false;
     try { seen = localStorage.getItem(OBKEY) === '1'; } catch (e) {}
     const closeBtn = $('#obClose'), reopenBtn = $('#obReopen');
-    if (closeBtn) closeBtn.addEventListener('click', openTour);
+    if (closeBtn) closeBtn.addEventListener('click', closeOnboard);
     if (reopenBtn) reopenBtn.addEventListener('click', showOnboard);
-    document.addEventListener('study:tour-done', closeOnboard);
+    document.addEventListener('study:intro-done', openTour);
+    document.addEventListener('study:tour-done', showWelcome);
     if (!seen) setTimeout(showOnboard, 400);
   }
 

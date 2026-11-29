@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.1.0', () => assert.strictEqual(U.VERSION, '2.1.0'));
+check('版本号为 2.2.0', () => assert.strictEqual(U.VERSION, '2.2.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -705,7 +705,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.2.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -806,7 +806,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.2.0', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']
@@ -1140,7 +1140,7 @@ check('引导词云字体：字形子集体积 / 授权 / 离线外壳一致', (
 
 check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景深 · 翻页）', () => {
   const html = read('index.html'), css = read('style.css');
-  const tour = read('tour.js'), app = read('app.js');
+  const tour = read('tour.js'), app = read('app.js'), intro = read('intro.js');
   assert.ok(html.includes('id="obTour"') && html.includes('src="tour.js?v='), '功能页 DOM / 脚本未接入');
   assert.ok(html.includes('id="tourTitle"') && html.includes('id="tourSub"') && html.includes('id="tourNext"'),
     '缺标题 / 副标题 / 下一步');
@@ -1154,8 +1154,13 @@ check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景
   assert.ok(css.includes('.tourText.pos-tl') && css.includes('.tourText.pos-bl') && css.includes('.tourText.pos-tr'),
     '缺自由搭配的版式');
   assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场按钮未让位');
-  assert.ok(app.includes("closeBtn.addEventListener('click', openTour)"), '「开始」未接入功能页');
-  assert.ok(app.includes("document.addEventListener('study:tour-done', closeOnboard)"), '功能页结束未接回关闭');
+  assert.ok(app.includes("closeBtn.addEventListener('click', closeOnboard)"), '「开始专注自习」未接回关闭引导');
+  assert.ok(app.includes("document.addEventListener('study:intro-done', openTour)"), '开场动画结束未自动进入功能页');
+  assert.ok(app.includes("document.addEventListener('study:tour-done', showWelcome)"), '功能页结束未回到欢迎页');
+  assert.ok(intro.includes("dispatchEvent(new CustomEvent('study:intro-done'))"), '开场动画结束未派发事件');
+  assert.ok(intro.includes('function showWelcome()') && intro.includes('showWelcome: showWelcome'),
+    '缺欢迎页重绘入口');
+  assert.ok(tour.includes("'继续'"), '功能页末页按钮文案未改');
   assert.ok(app.includes('window.StudyTour.start()'), '未启动功能页');
   assert.ok(read('sw.js').includes("'./tour.js?v="), 'tour.js 未加入 SW 离线外壳');
 });

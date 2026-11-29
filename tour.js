@@ -364,7 +364,9 @@
     if (W < 620) R = Math.min(R, W * 0.175);
     var p = artPos(s.pos, R);
     var fn = ART[s.art] || artDial;
-    var e = easeOut(progress);
+    /* 从开场动画切过来时画布刚被清空，首帧给 45% 不透明度，
+       否则会闪一下空白再浮上来 */
+    var e = 0.45 + 0.55 * easeOut(progress);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -416,7 +418,8 @@
     titleEl.textContent = s.title;
     subEl.textContent = s.sub;
     textEl.className = 'tourText pos-' + s.pos;
-    nextBtn.textContent = slide === SLIDES.length - 1 ? '进入自习世界' : '下一步';
+    /* 末页之后还有「欢迎来到 · 开始专注自习」那一屏，所以这里只写「继续」 */
+    nextBtn.textContent = slide === SLIDES.length - 1 ? '继续' : '下一步';
     var i;
     for (i = 0; i < dotsEl.children.length; i++) {
       dotsEl.children[i].classList.toggle('on', i === slide);

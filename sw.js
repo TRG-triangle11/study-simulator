@@ -1,5 +1,5 @@
 /**
- * sw.js — 自习模拟器 Service Worker (v2.1.0)
+ * sw.js — 自习模拟器 Service Worker (v2.2.0)
  *
  * 目标：装到手机主屏后离线也能打开、断网不白屏。
  * 策略：
@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const CACHE = 'study-sim-' + VERSION;
 /* v1.7.3：壁纸等图片放独立媒体缓存，跨版本持久——
    版本更新只重建外壳缓存，不再把几十 MB 的壁纸一起清掉重新下载 */
@@ -28,16 +28,16 @@ const FONT_CACHE = 'study-sim-fonts';
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=2.1.0',
-  './util.js?v=2.1.0',
-  './db.js?v=2.1.0',
-  './sound.js?v=2.1.0',
-  './ambient.js?v=2.1.0',
-  './particles.js?v=2.1.0',
-  './window-rain.js?v=2.1.0',
-  './intro.js?v=2.1.0',
-  './tour.js?v=2.1.0',
-  './app.js?v=2.1.0',
+  './style.css?v=2.2.0',
+  './util.js?v=2.2.0',
+  './db.js?v=2.2.0',
+  './sound.js?v=2.2.0',
+  './ambient.js?v=2.2.0',
+  './particles.js?v=2.2.0',
+  './window-rain.js?v=2.2.0',
+  './intro.js?v=2.2.0',
+  './tour.js?v=2.2.0',
+  './app.js?v=2.2.0',
   './manifest.webmanifest',
   './assets/icons/app-icon-192.png',
   './assets/icons/app-icon-512.png',

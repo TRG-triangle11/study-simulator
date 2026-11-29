@@ -875,7 +875,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   font-size: 12px; letter-spacing: .08em; color: rgba(36, 85, 125, .5);
   pointer-events: none; transition: opacity .5s ease;
 }
+/* 定格后淡出；进功能介绍页要立刻消失（那里右下角是「下一步」，不能压着） */
 #onboard.obFinal .obSkipHint { opacity: 0 }
+#onboard.touring .obSkipHint { opacity: 0; transition: none }
 /* 定格后只浮出「开始」按钮；欢迎语文字由 canvas 绘制 */
 .obWelcome {
   position: absolute; left: 0; right: 0;
