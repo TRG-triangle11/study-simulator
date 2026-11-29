@@ -41,13 +41,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="自习模拟器">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>自习模拟器 v2.3.0</title>
+<title>自习模拟器 v2.1.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1">
 <script>
-/* v2.3.0：跟随系统深浅色。
+/* v2.1.0：跟随系统深浅色。
    在 CSS 之前就把 data-theme 写到 <html> 上，避免样式先按深色渲染一帧再翻成浅色；
    系统切换时同步更新并派发 study:theme，画布（引导动画）据此重绘。 */
 (function () {
@@ -58,12 +58,22 @@
     document.documentElement.style.colorScheme = light ? 'light' : 'dark';
   }
   apply();
+  /* 新用户：引导动画要抢在主页面前面。这里先把 <html> 标成 booting，
+     主界面（时钟 / 模式栏 / 角落按钮）在样式层就是不可见的，
+     等引导真正显示时再撤掉 —— 否则新手第一次打开会先闪一下时钟界面。 */
+  try {
+    if (localStorage.getItem('studySimOnboardSeen') !== '1') {
+      document.documentElement.classList.add('booting');
+      /* 兜底：脚本若中途出错，5 秒后照样把主界面放出来 */
+      setTimeout(function () { document.documentElement.classList.remove('booting'); }, 5000);
+    }
+  } catch (e) {}
   function onChange() { apply(); document.dispatchEvent(new CustomEvent('study:theme')); }
   try { mq.addEventListener('change', onChange); }
   catch (e) { try { mq.addListener(onChange); } catch (e2) { /* 老浏览器忽略 */ } }
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.3.0">
+<link rel="stylesheet" href="style.css?v=2.1.0">
 </head>
 <body>
 
@@ -539,7 +549,7 @@
     </div> <!-- /sContent -->
     </div> <!-- /sMain -->
     <!-- v1.11.4：版本号移到面板左下角，淡显，不占标题行 -->
-    <span class="ver" id="verText">v2.3.0</span>
+    <span class="ver" id="verText">v2.1.0</span>
     <!-- v1.12.2：右下角作者署名，与版本号同款淡显小字 -->
     <span class="credit">由 TRG 制作的自习时钟</span>
   </div> <!-- /settingsBox -->
@@ -570,15 +580,16 @@
   <canvas id="obCanvas" aria-hidden="true"></canvas>
   <div class="obSkipHint" id="obSkipHint">点击任意处跳过动画</div>
   <div class="obWelcome">
-    <!-- 欢迎语横竖混排由 intro.js 画在 canvas 上（与图形同一坐标系才对得齐），
-         这里留一份仅供读屏使用 -->
+    <!-- 欢迎语（左「欢迎来到」竖排 / 右「自习世界」竖排；TRG 由 canvas 画在书封横线上）以及
+         图形下方那两行小字（「正在进入自习世界……」「稍后可在设置重新预览动画」）
+         都由 intro.js 画在 canvas 上（与图形同一坐标系才对得齐），
+         这里留一份仅供读屏使用。v2.1.0：没有按钮，定格 3 秒自动进主界面。 -->
     <h1 class="srOnly">欢迎来到TRG的自习世界</h1>
-    <p class="srOnly">极简 · 沉浸 · 专注</p>
-    <button class="obBtn" id="obClose">开始专注自习</button>
+    <p class="srOnly">极简 · 沉浸 · 专注 · 稍后可在设置重新预览动画</p>
   </div>
   <p class="obCredit">由 TRG 制作 · 愿每一次专注，都让你离想成为的自己更近一点。</p>
 
-  <!-- 第二段：功能介绍（tour.js）——点「开始」后才进入，逐页换位介绍核心功能 -->
+  <!-- 第二段：功能介绍（tour.js）——开场动画一结束就自动进入，逐页换位介绍核心功能 -->
   <div class="obTour" id="obTour" aria-hidden="true">
     <div class="tourText pos-tl" id="tourText">
       <h2 class="tourTitle" id="tourTitle">番茄钟</h2>
@@ -687,15 +698,15 @@
 <input type="file" id="fileInput" accept="image/*" aria-label="上传自定义壁纸">
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.3.0"></script>
-<script src="db.js?v=2.3.0"></script>
-<script src="sound.js?v=2.3.0"></script>
-<script src="ambient.js?v=2.3.0"></script>
-<script src="particles.js?v=2.3.0"></script>
-<script src="window-rain.js?v=2.3.0"></script>
-<script src="intro.js?v=2.3.0"></script>
-<script src="tour.js?v=2.3.0"></script>
-<script src="app.js?v=2.3.0"></script>
+<script src="util.js?v=2.1.0"></script>
+<script src="db.js?v=2.1.0"></script>
+<script src="sound.js?v=2.1.0"></script>
+<script src="ambient.js?v=2.1.0"></script>
+<script src="particles.js?v=2.1.0"></script>
+<script src="window-rain.js?v=2.1.0"></script>
+<script src="intro.js?v=2.1.0"></script>
+<script src="tour.js?v=2.1.0"></script>
+<script src="app.js?v=2.1.0"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

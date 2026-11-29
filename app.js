@@ -24,6 +24,7 @@
      原图只在选中作为主背景时才下载，避免打开浮窗就拉 6.4 MB 大图。 */
   const DEFAULT_BGS = [
     { id: 'black',             name: '默认·纯黑',      url: 'black',             group: 'default' },
+    { id: 'white',             name: '默认·纯白',      url: 'white',             group: 'default' },
     { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night2.jpg', group: 'vibe' },
     { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night1.jpg', group: 'vibe' },
     { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg',  thumb: 'assets/walls/thumbs/v_desk_window_dusk.jpg', group: 'vibe' },
@@ -391,6 +392,10 @@
 
     /* v1.8.0：壁纸改版——只保留真正在用的壁纸；
        待做的图片单独记在「待做壁纸清单.md」，不再放进列表占位 */
+  /* 纯色壁纸（纯黑 / 纯白）：不走图片加载，直接给底色；
+     纯白还要把时钟数字翻成深墨，否则白底白字什么都看不见。 */
+  function isSolidBg(url) { return url === 'black' || url === 'white'; }
+
   function resolveBg(bgId) {
     const c = state.customBgs || [];
     for (let i = 0; i < c.length; i++) if (c[i].id === bgId) return c[i].url;
@@ -425,7 +430,7 @@
 
   function applyCropStyle(el, url, rect) {
     if (!el) return;
-    if (!rect || !url || url === 'black') {
+    if (!rect || !url || isSolidBg(url)) {
       el.style.backgroundSize = 'cover';
       el.style.backgroundPosition = 'center';
       return;
@@ -485,14 +490,16 @@
     const t = $('#bgThumb');
     if (!t) return;
     const url = resolveThumb(state.settings.bg);
-    if (!url || url === 'black') {
-      if (t.dataset.url !== 'black') {
-        t.dataset.url = 'black';
+    if (!url || isSolidBg(url)) {
+      if (t.dataset.url !== url) {
+        t.dataset.url = url;
         t.style.backgroundImage = 'none';
+        t.style.backgroundColor = url === 'white' ? '#fff' : '#0a0c10';
       }
-      applyCropStyle(t, 'black', null);
+      applyCropStyle(t, url, null);
       return;
     }
+    t.style.backgroundColor = '';
     if (t.dataset.url !== url) {
       t.dataset.url = url;
       t.style.backgroundImage = 'url("' + url + '")';
@@ -562,7 +569,9 @@
     }
     const url = resolveBg(state.settings.bg);
     applyBgBlur();
-    elVignette.style.opacity = U.clamp(state.settings.dim, 0, 1, 0.62);
+    var dimV = U.clamp(state.settings.dim, 0, 1, 0.62);
+    /* 纯白底上压暗会整片发灰，就不叫纯白了 —— 这一档直接关掉暗化 */
+    elVignette.style.opacity = resolveBg(state.settings.bg) === 'white' ? 0 : dimV;
     syncWindowRainBackdrop();
     renderBgThumb();
     /* 参数化裁剪：即使壁纸没换（url === _appliedBg）也要重算，改完裁剪框立即生效 */
@@ -571,10 +580,14 @@
 
     const gen = ++_bgGen;
 
-    if (url === 'black') {
+    /* 纯白壁纸：数字要翻成深墨（CSS 走 html[data-wall="white"]） */
+    document.documentElement.setAttribute('data-wall', url === 'white' ? 'white' : '');
+
+    if (isSolidBg(url)) {
+      bgCrossfade();
       elBg.style.backgroundImage = 'none';
-      elBg.style.backgroundColor = '#0a0c10';
-      _appliedBg = 'black';
+      elBg.style.backgroundColor = url === 'white' ? '#ffffff' : '#0a0c10';
+      _appliedBg = url;
       dismissSplash();
       return;
     }
@@ -630,7 +643,7 @@
      两者都只被读取、永不被覆盖，所以随时能「恢复原图」。 */
   function openBgEditor(b) {
     const src = b.custom ? (b.url || b.objectUrl) : b.url;
-    if (!src || src === 'black') return;
+    if (!src || isSolidBg(src)) return;
     openCropper(src, { mode: 'edit', bgId: b.id, ownUrl: false });
   }
 
@@ -676,6 +689,9 @@
       const cardUrl = b.thumb || b.url;
       if (b.url === 'black') {
         div.style.backgroundColor = '#0a0c10';
+      } else if (b.url === 'white') {
+        div.style.backgroundColor = '#ffffff';
+        div.style.borderColor = 'rgba(16, 28, 40, .16)';
       } else if (cardUrl) {
         if (lazyObserver) { div.dataset.bgUrl = cardUrl; lazyObserver.observe(div); }
         else div.style.backgroundImage = `url("${cardUrl}")`;
@@ -684,7 +700,7 @@
       /* 长按 520ms 进入裁剪编辑；移动超过 10px（横向滚动）或松手即取消，
          不与「点击选中」「删除」冲突 */
       let pressTimer = null, pressPos = null, longFired = false;
-      if (b.url !== 'black') {
+      if (!isSolidBg(b.url)) {
         const cancelPress = () => {
           if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
           pressPos = null;
@@ -2526,15 +2542,31 @@
   /* ===== 新手引导 ===== */
   const onboardEl = $('#onboard');
   function showOnboard() {
+    const de = document.documentElement;
+    const wasBooting = de.classList.contains('booting');
+    /* 时序上「先引导、后主界面」：引导打开期间给 <html> 挂 intro，
+       主界面整层不可见（不是被半透明层盖住），撤掉时才一起放出来。 */
+    de.classList.add('intro');
+    de.classList.remove('booting');
     if (onboardEl) {
       onboardEl.classList.remove('touring');
+      /* 重看动画时主界面会先消失，这里让引导直接全不透明，
+         不要「UI 先没了、纸底再淡入」那一下空拍 */
+      if (!wasBooting) {
+        onboardEl.classList.add('obInstant');
+        void onboardEl.offsetWidth;
+      }
       onboardEl.classList.add('show');
+      if (!wasBooting) {
+        requestAnimationFrame(() => onboardEl.classList.remove('obInstant'));
+      }
     }
     /* 全屏引导动画：铺满词云 → 横向流动 → 聚球 → 收成光点 → 展开成时钟/书/笔；
        减少动效偏好直接定格 */
     if (window.StudyIntro) window.StudyIntro.play({ reduced: REDUCED });
   }
   function hideOnboard() {
+    document.documentElement.classList.remove('booting', 'intro');
     if (onboardEl) onboardEl.classList.remove('show', 'touring');
     if (window.StudyIntro) window.StudyIntro.stop();
     if (window.StudyTour) window.StudyTour.stop();
@@ -2547,7 +2579,7 @@
     if (onboardEl) onboardEl.classList.add('touring');
     window.StudyTour.start();
   }
-  /* 四页看完 → 回到「欢迎来到 TRG 的自习世界」+ 开始按钮 */
+  /* 四页看完 → 回到「欢迎来到 TRG 的自习世界」，定格 3 秒自动进主界面 */
   function showWelcome() {
     if (onboardEl) onboardEl.classList.remove('touring');
     if (window.StudyTour) window.StudyTour.stop();
@@ -2557,12 +2589,22 @@
   function setupOnboard() {
     let seen = false;
     try { seen = localStorage.getItem(OBKEY) === '1'; } catch (e) {}
-    const closeBtn = $('#obClose'), reopenBtn = $('#obReopen');
-    if (closeBtn) closeBtn.addEventListener('click', closeOnboard);
+    const reopenBtn = $('#obReopen');
     if (reopenBtn) reopenBtn.addEventListener('click', showOnboard);
     document.addEventListener('study:intro-done', openTour);
     document.addEventListener('study:tour-done', showWelcome);
-    if (!seen) setTimeout(showOnboard, 400);
+    /* 欢迎页没有按钮：intro.js 定格 3 秒后派发这个事件，自动进主界面 */
+    document.addEventListener('study:welcome-done', closeOnboard);
+    /* 立刻显示：引导自己的纸底就是第一帧，不用再等 400ms 露一下时钟。
+       但要等 DOM 解析完 —— app.js 在解析阶段就 init 了，这时 intro.js 还没
+       取到画布，太早调用会白跑一次。 */
+    if (seen) {
+      document.documentElement.classList.remove('booting');
+    } else if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', showOnboard, { once: true });
+    } else {
+      showOnboard();
+    }
   }
 
   /* ===== 全局快捷键 ===== */
@@ -3056,7 +3098,7 @@
   function syncWindowRainBackdrop() {
     if (!window.StudyWindowRain) return;
     const url = resolveBg(state.settings.bg);
-    window.StudyWindowRain.setBackdrop(!url || url === 'black' ? '' : url,
+    window.StudyWindowRain.setBackdrop(!url || isSolidBg(url) ? '' : url,
       U.clamp(state.settings.dim, 0, 1, 0.62),
       U.clamp(state.settings.bgBlur, 0, 20, 0));
   }

@@ -591,7 +591,7 @@
     titleEl.textContent = s.title;
     subEl.textContent = s.sub;
     textEl.className = 'tourText pos-' + s.pos;
-    /* 末页之后还有「欢迎来到 · 开始专注自习」那一屏，所以这里只写「继续」 */
+    /* 末页之后是欢迎页（无按钮，定格 3 秒自动进主界面），所以这里只写「继续」 */
     nextBtn.textContent = slide === SLIDES.length - 1 ? '继续' : '下一步';
     var i;
     for (i = 0; i < dotsEl.children.length; i++) {

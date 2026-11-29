@@ -15,7 +15,7 @@
 })(typeof window !== 'undefined' ? window : null, function () {
   'use strict';
 
-  var VERSION = '2.3.0';
+  var VERSION = '2.1.0';
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 

@@ -528,6 +528,7 @@ html.font-variable .clockPreview {
   display: none; position: fixed; inset: 0; z-index: 12;
   align-items: center; justify-content: center; background: rgba(0,0,0,.5);
 }
+html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
 #fontDetail.show { display: flex }
 #fontDetailBox {
   width: 640px; max-width: 92vw;
@@ -878,7 +879,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 定格后淡出；进功能介绍页要立刻消失（那里右下角是「下一步」，不能压着） */
 #onboard.obFinal .obSkipHint { opacity: 0 }
 #onboard.touring .obSkipHint { opacity: 0; transition: none }
-/* 定格后只浮出「开始」按钮；欢迎语文字由 canvas 绘制 */
+/* 定格后整屏只剩 canvas 上的图案、欢迎语和「正在进入自习世界……」，
+   DOM 里只有给读屏用的隐藏文字（v2.1.0 取消了「开始专注自习」按钮，
+   3 秒后自动进入主界面）。 */
 .obWelcome {
   position: absolute; left: 0; right: 0;
   bottom: calc(11% + var(--safe-bottom, 0px));
@@ -886,16 +889,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   opacity: 0; transform: translateY(14px); pointer-events: none;
   transition: opacity .9s ease .12s, transform .9s ease .12s;
 }
-#onboard.obFinal .obWelcome { opacity: 1; transform: none; pointer-events: auto }
-.obBtn {
-  padding: 11px 34px; border: none; border-radius: 10px;
-  background: #24557d; color: #fff;
-  font-size: 14px; font-weight: 600; letter-spacing: .06em;
-  cursor: pointer; transition: background .2s, transform .1s;
-  box-shadow: 0 6px 18px rgba(36, 85, 125, .22);
-}
-.obBtn:hover { background: #1b4367 }
-.obBtn:active { transform: scale(.97) }
+#onboard.obFinal .obWelcome { opacity: 1; transform: none }
 /* 作者一句话介绍：定格后才出现，动画期间不跟词云抢位置 */
 .obCredit {
   position: absolute; left: 0; right: 0;
@@ -1205,9 +1199,8 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 /* ===== 响应式适配 ===== */
 @media (max-width: 768px) {
-  /* 新手引导：词云与欢迎语都由 canvas 按视口自适应，窄屏只收紧按钮 */
+  /* 新手引导：词云与欢迎语都由 canvas 按视口自适应，窄屏只收紧留白 */
   .obWelcome { bottom: calc(13% + var(--safe-bottom, 0px)); padding: 0 18px }
-  .obBtn { width: 100%; max-width: 300px }
   /* 功能页：手机上文字缩到 60vw，元素退到角落低一点，避免压字 */
   .tourText { max-width: 46vw }
   .tourTitle { font-size: clamp(36px, 10.5vw, 56px) }
@@ -1712,9 +1705,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   z-index: 7;
   width: 46px; height: 46px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--white-14); border-radius: 50%;
+  /* v2.1.0：左下角音量键不跟深浅色翻转 —— 它压在壁纸/图片上，
+     永远是「深色玻璃 + 浅色图标」，换到浅色主题也不变成白底黑图标。
+     所以这里用字面量 rgba，不用会随主题翻转的 --white-XX。 */
+  border: 1px solid rgba(255, 255, 255, .14); border-radius: 50%;
   background: rgba(12, 16, 22, .38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  color: var(--white-70); cursor: pointer;
+  color: rgba(255, 255, 255, .70); cursor: pointer;
   transition: all .25s ease; opacity: .6;
 }
 #ambientBtn:hover {
@@ -1724,7 +1720,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
    夜里看着像个小灯泡。改成「图标略微提亮 + 一圈收敛的淡光」，
    状态仍然一眼看得出，但不再抢时钟的视线。 */
 #ambientBtn.playing {
-  opacity: .82; color: var(--white-85); border-color: rgba(255, 255, 255, .22);
+  opacity: .82; color: rgba(255, 255, 255, .88); border-color: rgba(255, 255, 255, .22);
   background: rgba(28, 38, 52, .5);
 }
 #ambientBtn.playing svg {
@@ -2389,14 +2385,25 @@ html[data-theme="light"] {
   --white-90: rgba(16, 28, 40, .93);
   --white-92: rgba(16, 28, 40, .95);
 
-  --panel-bg: rgba(252, 253, 255, .93);
-  --panel-bg-deep: rgba(252, 253, 255, .97);
-  --panel-border: rgba(16, 28, 40, .13);
-  --panel-shadow: 0 22px 60px rgba(23, 42, 62, .16);
+  /* 浅色也要有毛玻璃：底色只留五成多的白，靠 backdrop-filter 把壁纸化开，
+     过强的白会把整个面板压成一块塑料板，和深色版的质感对不上。 */
+  --panel-bg: rgba(255, 255, 255, .78);
+  --panel-bg-deep: rgba(255, 255, 255, .84);
+  --panel-border: rgba(16, 28, 40, .12);
+  --panel-shadow: 0 22px 60px rgba(23, 42, 62, .18);
+  --panel-blur: blur(30px) saturate(190%);
 }
 
 /* ---- 二级浮窗 / 弹出层：换成实色浅底，不再透出壁纸 ---- */
-html[data-theme="light"] #bgDetailBox { background: #fdfeff; }
+html[data-theme="light"] #bgDetailBox {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+}
+html[data-theme="light"] #fontDetailBox,
+html[data-theme="light"] #cropBox {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+}
 html[data-theme="light"] #settingsSearchResults,
 html[data-theme="light"] .sSearchResults {
   background: rgba(253, 254, 255, .98);
@@ -2427,12 +2434,11 @@ html[data-theme="light"] .timerBtn {
   box-shadow: 0 2px 10px rgba(23, 42, 62, .10);
 }
 html[data-theme="light"] .timerBtn:hover { background: rgba(255, 255, 255, .92) }
-html[data-theme="light"] #ambientBtn,
+/* 左下角音量键不参与浅色适配（见 #ambientBtn 本体注释），只翻全屏圆钮 */
 html[data-theme="light"] #fsRoundBtn {
   background: rgba(255, 255, 255, .55); color: rgba(20, 34, 48, .74);
   border-color: rgba(16, 28, 40, .14);
 }
-html[data-theme="light"] #ambientBtn:hover,
 html[data-theme="light"] #fsRoundBtn:hover {
   background: rgba(255, 255, 255, .92); color: #16222e;
 }
@@ -2540,8 +2546,6 @@ html[data-theme="dark"] #onboard {
 html[data-theme="dark"] .obSkipHint {
   background: rgba(18, 28, 38, .92); color: rgba(200, 224, 241, .55);
 }
-html[data-theme="dark"] .obBtn { background: #b9d6e9; color: #0a1219 }
-html[data-theme="dark"] .obBtn:hover { background: #d8ebf8 }
 html[data-theme="dark"] .obCredit { color: rgba(200, 224, 241, .40) }
 html[data-theme="dark"] .tourTitle { color: #eaf5fd }
 html[data-theme="dark"] .tourSub { color: #8fbcd8 }
@@ -2552,6 +2556,24 @@ html[data-theme="dark"] .tourDot.on { background: #8fbcd8 }
 html[data-theme="dark"] .tourNext { background: #b9d6e9; color: #0a1219 }
 html[data-theme="dark"] .tourNext:hover { background: #d8ebf8 }
 html[data-theme="dark"] .obTour, html[data-theme="dark"] #onboard { color: #eaf5fd }
+
+/* 新用户首帧：引导出现之前，主界面一律不显示（只留壁纸 / 暗化层 / 引导）。
+   v2.1.0：这里不再是「用引导去盖住主界面」，而是**先藏后放**——
+   html.booting（解析期就打好，首帧生效）与 html.intro（引导打开期间一直挂着）
+   都会让主界面整层不可见，引导撤走时才一起放出来。
+   于是时序变成「纸底 → 词云动画 → 功能介绍 → 欢迎页 → 主界面」，
+   任何时候都不会先闪一下时钟再被盖住。 */
+html.booting body > *:not(#bg):not(#bgPrev):not(#vignette):not(#splash):not(#onboard),
+html.intro body > *:not(#bg):not(#bgPrev):not(#vignette):not(#splash):not(#onboard) {
+  opacity: 0 !important; pointer-events: none !important;
+}
+/* 首帧那一帧引导纸底就是全屏不透明的：不要 450ms 淡入，
+   否则前 0.45 秒是「壁纸 + 隐约的时钟」。 */
+html.booting #onboard { opacity: 1; pointer-events: auto; transition: none }
+/* 引导打开期间同理：纸底必须一直是不透明的整屏，不能有一帧掉回壁纸 */
+html.intro #onboard { opacity: 1; pointer-events: auto }
+/* 从设置里「重看动画」：主界面先消失、引导直接全不透明，不做淡入 */
+#onboard.obInstant { transition: none !important }
 
 /* ==========================================================
    v2.3.0：二级界面 —— 一级退到后面、二级弹入
@@ -2614,9 +2636,10 @@ html[data-theme="dark"] .obTour, html[data-theme="dark"] #onboard { color: #eaf5
   .calPopBtn:hover { transform: none; box-shadow: none }
   #fsRoundBtn:hover, #fsBtn:hover, #clock:hover { transform: none }
 }
-/* 触摸端的图标色 / 底也要按主题落地（上面那条只清掉了会「粘住」的装饰） */
-html[data-theme="light"] #ambientBtn:hover { background: rgba(255, 255, 255, .55); color: rgba(20, 34, 48, .74) }
-html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .38); color: var(--white-70) }
+/* 触摸端的图标色 / 底也要按主题落地（上面那条只清掉了会「粘住」的装饰）。
+   音量键例外：它恒深色，hover 底色固定为深玻璃，不跟主题走。 */
+html[data-theme="light"] #ambientBtn:hover,
+html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); color: #fff }
 html[data-theme="light"] #mottoWrap:hover #mottoText { color: rgba(255, 255, 255, .88) }
 
 /* v2.3.0 补：浅色下仍写死白字/深底的几处 */
@@ -2655,6 +2678,63 @@ html[data-theme="light"] .cropRatioBtn.active,
 html[data-theme="light"] .sideOpt.active,
 html[data-theme="light"] .particleOpt.active { color: #10301f }
 html[data-theme="light"] .cropRatioBtn.active { background: rgba(76, 175, 125, .16) }
-/* 裁剪浮窗底部按钮条与面板同色（浅色下浮窗用实色，滚动时不会出现一道更白的条） */
-html[data-theme="light"] #cropBox { background: #fdfeff }
-html[data-theme="light"] #cropBox .fdBtns { background: #fdfeff }
+/* 裁剪浮窗底部按钮条与面板同色：半透明下滚动时不会留一道更白的条 */
+html[data-theme="light"] #cropBox .fdBtns { background: transparent }
+
+
+/* ==========================================================
+   纯白壁纸：白底白字等于什么都看不见，整组文字翻成深墨
+   ----------------------------------------------------------
+   只改压在壁纸上的那几个元素（时钟 / 日期 / 倒计时 / 名句 /
+   目标 / 角落小字），面板自己有主题色，不受影响。
+   ========================================================== */
+html[data-wall="white"] { --color-text: #14202c; }
+/* 时钟数字是写死的白（压在壁纸上），纯白底上必须单独翻成黑 */
+html[data-wall="white"] #time { color: #14202c; }
+html[data-wall="white"] #timeGhost { color: rgba(20, 32, 44, .07); }
+html[data-wall="white"] #time.flip .tCell {
+  background: rgba(20, 32, 44, .045);
+  border-color: rgba(20, 32, 44, .13);
+  box-shadow: 0 .03em .14em rgba(23, 42, 62, .10);
+}
+html[data-wall="white"] #time.segment.flip .tCell {
+  box-shadow: 0 .06em .06em rgba(23, 42, 62, .10), 0 .14em .34em rgba(23, 42, 62, .12);
+  border-color: rgba(20, 32, 44, .18);
+}
+html[data-wall="white"] #time.flip .tCell::after { background: rgba(20, 32, 44, .13) }
+html[data-wall="white"] #time.flip .tCell::before { background: rgba(20, 32, 44, .05) }
+html[data-wall="white"] #date,
+html[data-wall="white"] #countdownLine,
+html[data-wall="white"] #mottoText,
+html[data-wall="white"] #targetTitle,
+html[data-wall="white"] .todoRemind .rmLabel,
+html[data-wall="white"] .ver,
+html[data-wall="white"] .credit {
+  color: rgba(20, 32, 44, .62);
+  text-shadow: none;
+  -webkit-text-shadow: none;
+}
+html[data-wall="white"] #mottoWrap:hover #mottoText { color: #14202c }
+html[data-wall="white"] .pqArr { color: rgba(20, 32, 44, .40) }
+html[data-wall="white"] .pqArr:hover { color: rgba(20, 32, 44, .85) }
+html[data-wall="white"] #clock { text-shadow: none }
+html[data-wall="white"] .todoRemind .rmLine.done { color: rgba(20, 32, 44, .30) }
+/* 浮在壁纸上的按钮：白底上用浅灰玻璃 + 深色图标 */
+html[data-wall="white"] #modeBar {
+  background: rgba(20, 32, 44, .05);
+  box-shadow: 0 4px 18px rgba(23, 42, 62, .10), inset 0 0 0 1px rgba(23, 42, 62, .06);
+}
+html[data-wall="white"] .modeBtn { color: rgba(20, 34, 48, .62) }
+html[data-wall="white"] .modeBtn.active,
+html[data-wall="white"] .modeBtn:hover { color: #101922 }
+html[data-wall="white"] .timerBtn {
+  background: rgba(255, 255, 255, .78); color: #16222e;
+  border-color: rgba(16, 28, 40, .14);
+  box-shadow: 0 2px 10px rgba(23, 42, 62, .10);
+}
+/* 纯白壁纸同理：右下角两枚按钮改深色，左下角音量键本来就是深玻璃 */
+html[data-wall="white"] #fsRoundBtn,
+html[data-wall="white"] #fsBtn {
+  background: rgba(255, 255, 255, .66); color: rgba(20, 34, 48, .72);
+  border-color: rgba(16, 28, 40, .14);
+}

@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.3.0', () => assert.strictEqual(U.VERSION, '2.3.0'));
+check('版本号为 2.1.0', () => assert.strictEqual(U.VERSION, '2.1.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -705,7 +705,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.3.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -806,7 +806,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.3.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']
@@ -1057,8 +1057,9 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(html.includes('id="obCanvas"') && html.includes('src="intro.js?v='), '全屏动画画布 / 脚本未接入');
   assert.ok(!html.includes('id="onboardBox"') && !html.includes('class="obCloud"'), '旧的卡片式引导仍在');
   assert.ok(html.includes('欢迎来到TRG的自习世界') && html.includes('class="obWelcome"'), '欢迎语文案缺失');
-  assert.ok(html.includes('id="obSkipHint"') && html.includes('id="obClose"') && html.includes('class="obCredit"'),
-    '跳过提示 / 开始按钮 / 署名缺失');
+  assert.ok(html.includes('id="obSkipHint"') && html.includes('class="obCredit"'),
+    '跳过提示 / 署名缺失');
+  assert.ok(!html.includes('id="obClose"'), 'v2.1.0 欢迎页不再有「开始专注自习」按钮');
   assert.ok(css.includes('#onboard.obFinal .obWelcome') && css.includes('#obCanvas {'), '定格态 / 画布样式缺失');
   assert.ok(css.includes('font-size: 16px; font-weight: 700;'), '竖滑块标注字重未调细');
   assert.ok(app.includes('window.StudyIntro.play({ reduced: REDUCED })'), '引导动画未接入减少动效偏好');
@@ -1067,18 +1068,28 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(words >= 260, '词云条目不足，实际 ' + words);
   assert.ok(intro.includes('var CN =') && intro.includes('var EN =') && intro.includes('var JP =')
     && intro.includes('var KR ='), '缺中 / 英 / 日 / 韩词库');
-  // 五幕：平面词云 → 流动 → 聚球 → 收成光点 → 展开成图形
+  // 五幕：平面词云 → 流动 → 聚球 → 收成光点 → 光点熄灭交接给功能页
+  // （开场结尾不再展开静物 —— 那幅画和结尾欢迎页相同；renderForge 只服务欢迎页）
   ['function buildCloud(', 'function renderFlow(', 'function renderSphere(',
-    'function renderCollapse(', 'function renderForge('].forEach((fn) => {
+    'function renderCollapse(', 'function renderBridge(', 'function renderForge('].forEach((fn) => {
     assert.ok(intro.includes(fn), '分镜缺函数 ' + fn);
   });
-  // 终态要有时钟 + 书本 + 笔三种学习元素
-  ['function drawDial(', 'function drawBook(', 'function drawPen('].forEach((fn) => {
+  // 开场流程：收光点后走衔接幕再 finish，结尾不再定格静物
+  assert.ok(intro.includes('renderBridge(t - t4)') && intro.includes('/ P_BRIDGE')
+    && !/\/ P_FORGE/.test(intro) && !intro.includes('renderForge(k);'),
+    '开场结尾仍会展开静物（和欢迎页重复）');
+  var finBody = intro.slice(intro.indexOf('function finish() {'), intro.indexOf('study:intro-done'));
+  assert.ok(finBody.length > 0 && finBody.includes('clearRect') && !finBody.includes('drawStatic()'),
+    'finish 未改成清屏交接');
+  // 终态是一张学习静物：书 / 计算器 / 铅笔 / 秒表
+  ['function drawStandBook(', 'function drawCalc(',
+    'function drawPencil(', 'function drawWatch('].forEach((fn) => {
     assert.ok(intro.includes(fn), '终态缺学习元素 ' + fn);
   });
   // 成带滚动：每条带一张离屏位图，整条横向循环 + 纵向漂移；带内网格避让，字不压字
-  assert.ok(intro.includes('function makeBand(') && intro.includes('function drawBand(')
-    && intro.includes('function drawScene('), '缺成带滚动（画面固定、文字流动）实现');
+  assert.ok(intro.includes('function bandBegin(') && intro.includes('function bandStep(')
+    && intro.includes('function drawBand(') && intro.includes('function drawScene('),
+    '缺成带滚动（画面固定、文字流动）实现');
   assert.ok(intro.includes('ctx.drawImage(b.cv') && intro.includes('wrap(b.phase + b.speed'),
     '带未按离屏位图循环绘制，会逐字 fillText 卡顿');
   assert.ok(intro.includes('function fits(px, py, w, h)') && intro.includes('function mark(px, py, w, h)'),
@@ -1086,7 +1097,7 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(intro.includes('bw * 0.37'), '缺同组第 2 条带的 37% 相位错位');
   assert.ok(intro.includes('Math.sin(tAbs * 0.001 * b.freq + b.ph)'),
     '缺纵向漂移（除横向外还要有竖向移动）');
-  assert.ok(/var target = base \* lineScale \* rand\(1\.7, 3\.9\)/.test(intro)
+  assert.ok(/var target = base \* st\.lineScale \* rand\(1\.7, 3\.9\)/.test(intro)
     && intro.includes('clamp(target / Math.max(1, tw0), 0.72, 1.58)'),
     '行内字号没按目标词宽浮动，会出现整屏一样大的字');
   assert.ok(intro.includes('function fontMetric(') && intro.includes('actualBoundingBoxAscent'),
@@ -1158,8 +1169,12 @@ check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景
   assert.ok(tour.includes('var PAL =') && tour.includes('usePalette()'), '功能页未接深浅色调色板');
   assert.ok(css.includes('.tourText.pos-tl') && css.includes('.tourText.pos-bl') && css.includes('.tourText.pos-tr'),
     '缺自由搭配的版式');
-  assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场按钮未让位');
-  assert.ok(app.includes("closeBtn.addEventListener('click', closeOnboard)"), '「开始专注自习」未接回关闭引导');
+  assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场文字未让位');
+  /* v2.1.0：欢迎页没有按钮，定格 3 秒自动进主界面 */
+  assert.ok(app.includes("document.addEventListener('study:welcome-done', closeOnboard)"),
+    '欢迎页定格后未自动关闭引导');
+  assert.ok(intro.includes('var HOLD_MS = 3000') && intro.includes("new CustomEvent('study:welcome-done')"),
+    '欢迎页缺少 3 秒自动进入');
   assert.ok(app.includes("document.addEventListener('study:intro-done', openTour)"), '开场动画结束未自动进入功能页');
   assert.ok(app.includes("document.addEventListener('study:tour-done', showWelcome)"), '功能页结束未回到欢迎页');
   assert.ok(intro.includes("dispatchEvent(new CustomEvent('study:intro-done'))"), '开场动画结束未派发事件');
@@ -1356,7 +1371,7 @@ check('v2.0.2：长按壁纸进裁剪编辑，参数化裁剪 + 原图始终保�
     '裁剪浮窗新样式缺失');
 });
 
-check('v2.3.0：跟随系统的深浅色（面板 / 引导 / 词云线稿）', () => {
+check('v2.1.0：跟随系统的深浅色（面板 / 引导 / 词云线稿）', () => {
   const html = read('index.html'), css = read('style.css');
   const intro = read('intro.js'), tour = read('tour.js');
   assert.ok(html.includes("setAttribute('data-theme'") && html.includes('prefers-color-scheme: light'),
@@ -1364,7 +1379,7 @@ check('v2.3.0：跟随系统的深浅色（面板 / 引导 / 词云线稿）', (
   assert.ok(html.indexOf("setAttribute('data-theme'") < html.indexOf('style.css?v='),
     'data-theme 必须写在 <link rel=stylesheet> 之前，否则会闪一帧');
   assert.ok(html.includes("new CustomEvent('study:theme')"), '系统切换主题时未派发事件');
-  assert.ok(css.includes('html[data-theme="light"] {') && css.includes('--panel-bg: rgba(252, 253, 255, .93)'),
+  assert.ok(css.includes('html[data-theme="light"] {') && css.includes('--panel-bg: rgba(255, 255, 255, .78)'),
     '浅色主题的面板变量未定义');
   ['#bgDetailBox', '.datePickerPopover', '#ambientPanel', '.todoPanel', '#modeBar', '.timerBtn']
     .forEach((sel) => {
@@ -1378,7 +1393,7 @@ check('v2.3.0：跟随系统的深浅色（面板 / 引导 / 词云线稿）', (
     '主题切换后画布没有重绘入口');
 });
 
-check('v2.3.0：壁纸切换不再跳图 / 失败保留原图', () => {
+check('v2.1.0：壁纸切换不再跳图 / 失败保留原图', () => {
   const app = read('app.js'), html = read('index.html'), css = read('style.css');
   assert.ok(html.includes('id="bgPrev"'), '缺少壁纸淡出过渡层');
   assert.ok(css.includes('#bgPrev {'), '过渡层样式缺失');
@@ -1391,7 +1406,7 @@ check('v2.3.0：壁纸切换不再跳图 / 失败保留原图', () => {
   assert.ok(app.includes('function bgCrossfade('), '壁纸切换不是淡入淡出');
 });
 
-check('v2.3.0：二级浮窗动画 + 触摸端 hover + 音量按钮亮度', () => {
+check('v2.1.0：二级浮窗动画 + 触摸端 hover + 音量按钮亮度', () => {
   const css = read('style.css'), app = read('app.js');
   assert.ok(css.includes('#fontDetail, #bgDetail, #cropModal {') && css.includes('visibility: hidden'),
     '二级浮窗仍是 display:none ↔ flex，无法过渡');
@@ -1405,7 +1420,7 @@ check('v2.3.0：二级浮窗动画 + 触摸端 hover + 音量按钮亮度', () =
   assert.ok(css.includes('#ambientBtn.playing {\n  opacity: .82;'), '播放态音量按钮仍然过亮');
 });
 
-check('v2.3.0：词云分批构建 + 阶段衔接不跳帧', () => {
+check('v2.1.0：词云分批构建 + 阶段衔接不跳帧', () => {
   const intro = read('intro.js');
   assert.ok(intro.includes('var cloudJob = null;') && intro.includes('function cloudStep('),
     '词云仍是一次性同步构建，进入动画会卡一下');
@@ -1416,4 +1431,134 @@ check('v2.3.0：词云分批构建 + 阶段衔接不跳帧', () => {
   assert.ok(intro.includes('function measure(text, size, weight, fam)') && intro.includes('var W100 = {}'),
     '量字未做 100px 参考缓存');
   assert.ok(intro.includes('function setFont(target, font)'), '缺少重复字体赋值拦截');
+});
+
+check('v2.1.0：新用户首帧不露时钟 + 词云分帧不卡帧', () => {
+  const html = read('index.html'), css = read('style.css'), app = read('app.js'), intro = read('intro.js');
+  // 首帧：样式层先把主界面藏起来，引导显示时再撤
+  assert.ok(html.includes("getItem('studySimOnboardSeen') !== '1'")
+    && html.includes("classList.add('booting')"), 'index.html 未在首帧标记 booting');
+  assert.ok(css.includes('html.booting body > *:not(#bg):not(#bgPrev):not(#vignette):not(#splash):not(#onboard)'),
+    'booting 状态下主界面仍会显示');
+  assert.ok(app.includes("document.documentElement.classList.remove('booting')"),
+    '引导显示 / 关闭时未撤销 booting');
+  assert.ok(!app.includes("setTimeout(showOnboard, 400)"), '仍在等 400ms 才显示引导（会先闪一下时钟）');
+  assert.ok(intro.includes('if (!cv) { pendingPlay = o; return; }'),
+    'intro 早于 init 被调用时不会补启动，引导会一直空着');
+  // 词云：排版按小步推进 + 建好的带子淡入
+  assert.ok(intro.includes('function bandBegin(') && intro.includes('function bandStep(')
+    && intro.includes('function bandFinish('), '单条带未拆成可续的三步（单帧仍会卡住）');
+  assert.ok(intro.includes('bandStep(j.build, 6)') && intro.includes('if (bandStep(j.build, 6))'),
+    '帧循环没有按小步推进带子排版');
+  assert.ok(intro.includes('var fade = clamp((now - b.born) / 320, 0, 1)'),
+    '新带子没有淡入，会出现半条带子突然冒出');
+  // 语言按词混排，不是一条带一种语言
+  assert.ok(intro.includes('var LANG_W =') && intro.includes('function pickLang()')
+    && intro.includes('var lg = pickLang();'), '词云仍按整条带定语言（整行英文 / 整行日文）');
+});
+
+check('v2.1.0：纯白壁纸（黑字）+ 浅色毛玻璃', () => {
+  const app = read('app.js'), css = read('style.css');
+  assert.ok(app.includes("id: 'white',             name: '默认·纯白'"), '壁纸列表里没有纯白');
+  assert.ok(app.includes('function isSolidBg(url)'), '纯色壁纸没有统一判定');
+  assert.ok(app.includes("url === 'white' ? '#ffffff' : '#0a0c10'"), '纯白底没有写进 applyBg');
+  assert.ok(app.includes("setAttribute('data-wall', url === 'white' ? 'white' : '')"),
+    '纯白壁纸没有给 <html> 打标记');
+  assert.ok(css.includes('html[data-wall="white"] #time { color: #14202c; }'), '纯白底上时钟数字仍是白色');
+  assert.ok(css.includes('html[data-wall="white"] #time.flip .tCell'), '纯白底上翻页框仍是深色');
+  assert.ok(/html\[data-wall="white"\][\s\S]{0,400}#mottoText/.test(css), '纯白底上名句仍是浅色');
+  // 浅色面板：半透 + backdrop-filter
+  assert.ok(css.includes('--panel-blur: blur(30px) saturate(190%)'), '浅色面板没有加强毛玻璃');
+  assert.ok(/html\[data-theme="light"\] #fontDetailBox[\s\S]{0,200}backdrop-filter/.test(css),
+    '二级浮窗没有毛玻璃');
+  assert.ok(css.includes('backdrop-filter: blur(30px) saturate(180%)')
+    || css.includes('backdrop-filter: blur(30px) saturate(190%)'), '浮窗缺少模糊参数');
+});
+
+check('v2.1.0：欢迎页 = 学习静物插画（四件 / 堆叠层级 / 淡化配色 / 双竖排 / TRG 上书 / 3 秒自动进入）', () => {
+  const html = read('index.html'), css = read('style.css'), intro = read('intro.js'), app = read('app.js');
+  // 四件，绘制顺序 = 层级（从下往上：秒表垫底 → 书 → 计算器 → 铅笔）
+  assert.ok(/var ART_ORDER = \['watch', 'standBook', 'calc', 'pencil'\]/.test(intro)
+    && intro.includes('ART_DRAW[ART_ORDER[i]](k, g)'),
+    '静物登记表不是四件或层级顺序不对');
+  // 秒表垫底且再放大一档（直径 1.16R，被书与计算器盖住）
+  assert.ok(intro.includes('watch: { w: 1.16, h: 1.16 }'), '秒表没有再放大 / 没有垫到最底层');
+  // 本子与钢笔已删除，不留死代码
+  assert.ok(!intro.includes('function drawNote(') && !intro.includes('function drawPen('),
+    '本子 / 钢笔的绘制函数还留着');
+  // 计算器向右倾（正角度）且比上一版更大
+  assert.ok(intro.includes('calc: { w: 0.80, h: 1.04, rot: 0.13 }'), '计算器没有放大 / 向右倾');
+  // 书放大到 1.55R
+  assert.ok(intro.includes('standBook: { w: 1.11, h: 1.55 }'), '书没有放大到 1.55R');
+  // 堆叠：色块必须是不透明实色，否则两件会穿透成一片交叉线
+  assert.ok(intro.includes('function tint(hex, a)') && intro.includes("return 'rgb('"),
+    'tint 仍返回半透明色（元素会互相穿透）');
+  assert.ok(intro.includes('function shadowOn()') && intro.includes('shadowOn();'),
+    '缺元素投影（没有「压在桌上」的层级感）');
+  // 秒表：没有表冠 / 提环，盘面上也不再写 TRG
+  assert.ok(!intro.includes('- r * 0.115, r * 0.105'), '秒表顶上还留着提环');
+  assert.ok(!intro.includes('cw = r * 0.20'), '秒表顶上还留着表冠');
+  assert.ok(!intro.includes('byp = y + r * 0.50'), '表盘上还画着 TRG');
+  // TRG 写在书封第二道短横线上：鸿蒙细体、字号对齐底部提示语
+  assert.ok(intro.includes("ctx.fillText(brand.charAt(bi), bxp, 67.1)"),
+    'TRG 没有写到书封第二道短横线上');
+  assert.ok(intro.includes('bs = 3.2')
+    && intro.includes('"Intro Serif CN","Noto Serif SC"')
+    && intro.includes("document.fonts.load('300 12px \"Intro Serif CN\"')"),
+    'TRG 不是 Noto Serif 细体 / 字号没收敛 / 细体没有预加载');
+  // 铅笔用圆角轮廓（肩部 / 笔尾不是直角）
+  assert.ok(intro.includes('function roundedPoly(') && intro.includes('roundedPoly(pts, rad)'),
+    '铅笔还是几段矩形拼的（边角太硬）');
+  // 两列竖排
+  assert.ok(intro.includes("var vtext = '自习世界'") && intro.includes("var htext = '欢迎来到'")
+    && intro.includes('g.hTop + i * g.hgap') && intro.includes('g.vTop + i * g.vgap'),
+    '「欢迎来到」/「自习世界」没有竖排');
+  // 提示语两行：一行在图形下、一行在其下方
+  assert.ok(intro.includes("spacedText('正在进入自习世界……'") && intro.includes("spacedText('稍后可在设置重新预览动画'")
+    && intro.includes('g.hintY = g.textY + g.textSize * 1.95'), '提示语两行未排在同一列');
+  assert.ok(!html.includes('class="obReplayHint"'), '角落里仍留着旧的提示小字');
+  assert.ok(app.includes("document.addEventListener('study:welcome-done', closeOnboard)"),
+    '欢迎页定格后未自动关闭引导');
+  assert.ok(intro.includes('var HOLD_MS = 3000'), '欢迎页缺少 3 秒自动进入');
+});
+
+check('v2.1.0：首帧时序（先引导后主界面）而不是「被引导盖住」+ 音量键恒深色', () => {
+  const css = read('style.css'), app = read('app.js');
+  // 引导期间主界面整层不可见：intro 与 booting 同一套规则
+  assert.ok(css.includes('html.intro body > *:not(#bg):not(#bgPrev):not(#vignette):not(#splash):not(#onboard)'),
+    '引导打开时主界面仍然渲染在引导下面（会闪一下时钟）');
+  assert.ok(css.includes('html.booting #onboard { opacity: 1;'), '首帧引导纸底不是一上来就不透明');
+  assert.ok(app.includes("de.classList.add('intro')") && app.includes("classList.remove('booting', 'intro')"),
+    '引导打开 / 关闭未切换 intro 层');
+  assert.ok(css.includes('#onboard.obInstant'), '重看动画没有「直接不透明」的过渡开关');
+  // 左下角音量键：字面量白色，不跟主题翻转
+  assert.ok(/\/\* v2\.1\.0：左下角音量键不跟深浅色翻转[\s\S]{0,600}color: rgba\(255, 255, 255, \.70\)/.test(css),
+    '音量键仍按主题翻转');
+  assert.ok(!/html\[data-theme="light"\] #ambientBtn[^{]*\{[^}]*rgba\(255, 255, 255/.test(css),
+    '浅色主题仍把音量键改成白底');
+  assert.ok(!/html\[data-wall="white"\] #ambientBtn/.test(css), '纯白壁纸仍把音量键改成白底');
+  assert.ok(!/#ambientBtn\.playing \{[\s\S]{0,160}var\(--white-85\)/.test(css), '播放态仍用会翻转的变量');
+});
+
+check('v2.1.0：终态静物用 flat-lay 场景参数（画面比例 92 / 桌面透视 100 / 接触阴影 90）', () => {
+  const intro = read('intro.js');
+  // 场景参数固定成定稿这一套，不再是实验页的滑块
+  assert.ok(intro.includes('var SCENE = {') && intro.includes('scale: 92')
+    && intro.includes('perspective: 100') && intro.includes('shadow: 90'),
+    'SCENE 参数不是 scale 92 / perspective 100 / shadow 90');
+  assert.ok(intro.includes('pencilAngle: 30'), '铅笔不是与竖直线夹 30°');
+  assert.ok(intro.includes('clamp(SCENE.pencilAngle, 5, 60)'),
+    '铅笔角仍按「与水平线夹角」在换算');
+  // 接地阴影：整组底下那层椭圆软影
+  assert.ok(intro.includes('function drawDeskShadow(g, k)') && intro.includes('drawDeskShadow(g, k);'),
+    '缺接地阴影（物件会像贴在纸上）');
+  // 投影方向跟光源走，不再写死向下
+  assert.ok(intro.includes("var rad = (SCENE.light + 180) * Math.PI / 180"),
+    '投影方向没有跟光源走');
+  // 每件都有 rot / sy 通道（透视压缩用）
+  ['b.rot || 0', 'w.rot || 0', 'c.rot || 0'].forEach((t) => {
+    assert.ok(intro.includes(t), '静物缺旋转通道 ' + t);
+  });
+  assert.ok(intro.includes('ctx.scale(1, b.sy || 1)') && intro.includes('ctx.scale(1, c.sy || 1)'),
+    '静物缺透视压缩通道');
 });

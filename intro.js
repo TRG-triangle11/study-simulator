@@ -44,20 +44,28 @@
   /* 墨色：单一蓝色系五档，靠明度分层。
      深色模式把五档整体翻过来（纸变墨、墨变纸），明度关系不变，
      这样同一套排版在深色底上仍然是「同中有异、异中有同」。 */
+  /* ac = 终态插画的「淡化色」：暖橙（立书封面）、土黄（笔杆/按键）、
+     钢蓝（计算器机身）、米色（书签/纸页）。tint() 会把它们与纸底混成
+     「不透明实色」再铺 —— 半透明一叠就是交叉线，实色才有遮挡关系；
+     深色主题整体压到 62%，同一支色只是变暗，不会突然鲜艳。 */
   var PAL = {
     light: {
       ink: ['#15334f', '#24557d', '#3a7fae', '#5d9dc7', '#84aecb'],
       line: '#24557d', lineSoft: '#3a7fae', strong: '#15334f',
       glow: ['#3a7fae', '#24557d', '#15334f'],
       dot: ['#8ab6d4', '#4889b5', '#235f8c'],
-      paper: '#f4f9fd'
+      paper: '#f4f9fd',
+      ac: { warm: '#c07d5e', gold: '#c9a15c', steel: '#7498b2', cream: '#e8dcbe' },
+      fk: 1, shadow: 'rgba(18, 38, 60, .17)'
     },
     dark: {
       ink: ['#e9f3fb', '#c8e0f1', '#a2c8e0', '#7aa8c8', '#537f9f'],
       line: '#b9d6e9', lineSoft: '#8fbcd8', strong: '#eaf5fd',
       glow: ['#7fb4d8', '#b9d6e9', '#eaf5fd'],
       dot: ['#a9cbe2', '#7fb0d0', '#d6e9f6'],
-      paper: '#0b131a'
+      paper: '#0b131a',
+      ac: { warm: '#b3836a', gold: '#b09358', steel: '#7d9cb5', cream: '#cbbd9d' },
+      fk: 0.62, shadow: 'rgba(0, 0, 0, .55)'
     }
   };
   var P = PAL.light;
@@ -76,6 +84,53 @@
   function mix(hex, a) {
     var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
     return 'rgba(' + r + ',' + g2 + ',' + b2 + ',' + a + ')';
+  }
+  function hex2rgb(h) {
+    return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  }
+  /* 静物的铺底色：深色主题再压掉一档透明度。
+     同一种「淡化色」铺在浅纸上像水彩，铺在深底上却会闷成一块脏色，
+     所以两套主题不能共用同一个透明度。
+     v2.1.0：返回的是「与纸底混合后的实色」，不是半透明色 ——
+     元素之间要能真的互相遮住（笔压住计算器、计算器压住本子），
+     两个半透明色叠在一起只会变成一片交叉的线，就是「穿透」。 */
+  function tint(hex, a) {
+    var k = a * (P.fk === undefined ? 1 : P.fk);
+    var c = hex2rgb(hex), b = hex2rgb(P.paper);
+    return 'rgb(' + Math.round(b[0] + (c[0] - b[0]) * k) + ',' +
+                    Math.round(b[1] + (c[1] - b[1]) * k) + ',' +
+                    Math.round(b[2] + (c[2] - b[2]) * k) + ')';
+  }
+  /* 终态静物的场景参数（原先是隔离实验页里的滑块，这里固定成定稿的这一套）：
+     scale 画面比例 / overlap 叠压程度 / pencilAngle 铅笔与竖直线的夹角 /
+     perspective 桌面纵向压缩（100 = 正投影）/ shadow 接触阴影强度 /
+     light 光源方向（0 右 / 90 下 / 180 左 / 270 上，225 = 左上）。 */
+  var SCENE = {
+    scale: 92,
+    overlap: 62,
+    pencilAngle: 30,
+    perspective: 100,
+    shadow: 90,
+    light: 225
+  };
+
+  /* 投影：元素之间要有「压在上面」的层级感。方向跟着 SCENE.light 走 ——
+     所有物件共用一套光源，阴影才不会东一块西一块。 */
+  function shadowOn() {
+    var s = clamp(SCENE.shadow / 100, 0, 1);
+    var rad = (SCENE.light + 180) * Math.PI / 180;
+    var dist = (1.4 + 3.4 * s) * scale;
+    var ink = P === PAL.dark ? '0,0,0' : '18,38,60';
+    ctx.shadowColor = 'rgba(' + ink + ',' + ((P === PAL.dark ? 0.46 : 0.15) * (0.30 + 0.70 * s)) + ')';
+    ctx.shadowBlur = (4 + 9 * s) * scale;
+    ctx.shadowOffsetX = Math.cos(rad) * dist;
+    ctx.shadowOffsetY = Math.sin(rad) * dist;
+  }
+  function shadowOff() {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
   }
 
   /* ===== 词库 =====
@@ -160,22 +215,34 @@
      避免「一片小字」和「小字直接跳到巨字」两种都难看的极端 */
   var SEQ = [0.06, 0.13, 0.24, 0.40, 0.26, 0.15, 0.09, 0.20, 0.34,
              0.60, 0.92, 0.62, 0.30, 0.17, 0.10, 0.22, 0.46, 0.74];
-  /* 语言节奏：中文为骨，英 / 日 / 韩点缀（日韩更少） */
+  /* 语言节奏：中文为骨，英 / 日 / 韩点缀（日韩更少）。
+     **按词挑语言，不按带挑** —— 早先一条带一种语言，一眼就能看出「这行全英文、
+     那行全日文」，像表格不像词云。现在同一条带里中 / 英 / 日 / 韩随机相邻。 */
   var LANG_SEQ = ['cn', 'cn', 'cn', 'en', 'cn', 'cn', 'jp', 'cn', 'en', 'cn', 'cn', 'cn',
                   'kr', 'cn', 'en', 'jp', 'cn', 'cn'];
+  var LANG_W = [['cn', 0.58], ['en', 0.21], ['jp', 0.12], ['kr', 0.09]];
+  function pickLang() {
+    var r = Math.random(), acc = 0;
+    for (var i = 0; i < LANG_W.length; i++) { acc += LANG_W[i][1]; if (r <= acc) return LANG_W[i][0]; }
+    return 'cn';
+  }
 
   var P_IN = 700;        // 词云淡入
   var P_FLOW = 3400;     // 成带滚动（画面固定）
   var P_SPHERE = 1600;   // 凝聚成光点球
   var P_COLLAPSE = 850;  // 球收成一粒光点
-  var P_FORGE = 1500;    // 展开成图形 + 欢迎语
+  var P_BRIDGE = 750;    // 光点浮起、熄灭 → 交接给功能介绍页
+                         // （原来这里是「展开成静物」—— 和结尾欢迎页同一幅画，重复了）
+  /* v2.1.0：欢迎页不再有「开始专注自习」按钮，定格后停留 3 秒自动进主界面。
+     （用户要求，界面上不写倒计时） */
+  var HOLD_MS = 3000;
 
   var cv = null, ctx = null, dpr = 1, W = 0, H = 0, cx = 0, cy = 0, scale = 1;
   var cloudDpr = 1, bands = [], dots = [];
   var probe = null;
-  var raf = null, timer = null, startedAt = 0, phase = -1, finished = false, playing = false;
+  var raf = null, timer = null, holdTimer = null, startedAt = 0, phase = -1, finished = false, playing = false;
   var root = null, fontsReady = false, warmStarted = false, groupSeed = 0;
-  var welcomeShown = false;   // 欢迎语与「开始专注自习」按钮只在 tour 结束后才出现
+  var welcomeShown = false;   // 欢迎语只在 tour 结束后才出现
   var lastBuildMs = 0;        // 词云排版耗时（自测与性能回归用）
 
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -302,14 +369,18 @@
     return list[0];
   }
 
-  /* ---------- 单条带：先竖排，再按行密排横排词 ---------- */
-  function makeBand(top, base, lang, bw, pad, bi) {
+  /* ---------- 单条带：先竖排，再按行密排横排词 ----------
+     排一条带本身要 30~50ms（每个词都要量宽、还要在网格里避让），一口气排完
+     就是一次肉眼可见的掉帧。所以拆成「开局 / 铺一小段 / 收尾」三步，
+     由 cloudStep 分帧驱动，单帧最多只铺几个词。 */
+  function bandBegin(top, base, lang, bw, pad, bi) {
     var CELL = 3, GH = 560, ORIGIN = 240;
     var gw = Math.ceil(bw / CELL) + 2;
     var grid = new Uint8Array(gw * GH);
-    var items = [];
-    var used = {};
-    var i;
+    var st = {
+      top: top, base: base, lang: lang, bw: bw, pad: pad, bi: bi,
+      gw: gw, items: [], used: {}, minY: 0, maxY: 0, li: 0, x: 0, guard: 0
+    };
 
     function gRow(py) { return Math.floor((py + ORIGIN) / CELL); }
 
@@ -336,18 +407,17 @@
       }
     }
 
-    /* 一条带的「调子」：主字体族 / 主字重 / 主墨色，带内多数词跟随，少数跳档 */
-    var serif = lang === 'cn' ? Math.random() < 0.66 : Math.random() < 0.6;
-    var fam = famFor(lang, serif);
-    var famAlt = serif ? famFor(lang, false) : famFor(lang, true);
-    var wts = weightsFor(lang);
-    var wMain = wts[Math.floor(Math.random() * wts.length)];
-    var wAlt = wts[Math.floor(Math.random() * wts.length)];
+    /* 一条带的「调子」：衬线 / 黑体的主次、主墨色跟着带子走；字体族与字重却按
+       **每个词自己的语言**挑，所以中日英韩混在同一行里也不会串字体。 */
+    var serif = Math.random() < 0.62;
     var inkMain = P.ink[1 + Math.floor(Math.random() * 3)];
     var inkAlt = Math.random() < 0.5 ? P.ink[0] : P.ink[4];
 
-    function weightOf() { return Math.random() < 0.72 ? wMain : wAlt; }
-    function famOf() { return Math.random() < 0.82 ? fam : famAlt; }
+    function weightOf(lg) {
+      var a2 = weightsFor(lg || 'cn');
+      return Math.random() < 0.72 ? a2[Math.floor(a2.length * 0.3)] : a2[Math.floor(Math.random() * a2.length)];
+    }
+    function famOf(lg) { return famFor(lg || 'cn', Math.random() < 0.82 ? serif : !serif); }
     function inkOf() { return Math.random() < 0.7 ? inkMain : inkAlt; }
 
     function push(text, size, weight, f, vertical, px, py) {
@@ -356,104 +426,127 @@
       var lh = (mv.asc + mv.desc) * 1.04;
       var tw = vertical ? lh * 1.02 : measure(text, size, weight, f);
       var th = vertical ? lh * text.length : mv.asc + mv.desc;
-      items.push({
+      st.items.push({
         text: text, size: size, weight: weight, font: f, color: inkOf(),
         vertical: vertical, x: px, y: py, w: tw, h: th,
         asc: mv.asc, desc: mv.desc, lh: lh
       });
-      return items[items.length - 1];
     }
 
-    /* 1) 竖排词：每三条带出一条；只取 2~3 字，尺寸跟着带子走，
-          四周留 3px 内边距，免得和旁边的横排词贴脸 */
+    /* 1) 竖排词：每五条带出一条；只取 2~3 字，尺寸跟着带子走 */
     var vq = (bi % 5 === 1) ? 1 : 0;
-    for (i = 0; i < vq; i++) {
-      var vw = takeWord(lang, used, true, 3);
+    for (var i = 0; i < vq; i++) {
+      var vw = takeWord(lang, st.used, true, 3);
       if (!vw || vw[0].length < 2) continue;
       var vsize = base * rand(0.78, 0.92);
-      var vm = fontMetric(vsize, wMain, fam);
+      var vwt = weightOf('cn'), vfm = famOf('cn');
+      var vm = fontMetric(vsize, vwt, vfm);
       var vlh = (vm.asc + vm.desc) * 1.04;
       var vw2 = vlh * 1.02 + 6, vh2 = vlh * vw[0].length + 6;
       for (var a = 0; a < 9; a++) {
-        var px = rand(pad * 0.6, bw - pad * 0.6);
-        if (!fits(px, 0, vw2, vh2)) continue;
-        mark(px, 0, vw2, vh2);
-        used[vw[0]] = 1;
-        push(vw[0], vsize, Math.random() < 0.6 ? wMain : wAlt, famOf(), true, px, rand(-1, 1));
+        var vpx = rand(pad * 0.6, bw - pad * 0.6);
+        if (!fits(vpx, 0, vw2, vh2)) continue;
+        mark(vpx, 0, vw2, vh2);
+        st.used[vw[0]] = 1;
+        push(vw[0], vsize, vwt, vfm, true, vpx, rand(-1, 1));
         break;
       }
     }
 
-    /* 2) 行数：竖排词撑到两行；另外每四条带强制来一条三行 ——
+    /* 2) 行数：竖排词撑到两行；另外每五条带强制来一条三行 ——
           「第一行第三行对齐、第二行整体偏出去一截」的错位要靠三行带才看得出 */
     var maxV = 0;
-    for (i = 0; i < items.length; i++) maxV = Math.max(maxV, items[i].h / 2);
+    for (i = 0; i < st.items.length; i++) maxV = Math.max(maxV, st.items[i].h / 2);
     var lineGap = base * 1.45;
     var rows = (maxV > lineGap * 0.55) ? 2 : 1;
     if (bi % 5 === 2) rows = 3;
 
-    var yLevels = [0];
-    if (rows === 2) yLevels = [-lineGap * 0.5, lineGap * 0.5];
-    if (rows === 3) yLevels = [-lineGap, 0, lineGap];
+    st.yLevels = [0];
+    if (rows === 2) st.yLevels = [-lineGap * 0.5, lineGap * 0.5];
+    if (rows === 3) st.yLevels = [-lineGap, 0, lineGap];
 
-    var minY = 0, maxY = 0;
-    for (i = 0; i < items.length; i++) {
-      minY = Math.min(minY, items[i].y - items[i].h / 2);
-      maxY = Math.max(maxY, items[i].y + items[i].h / 2);
+    for (i = 0; i < st.items.length; i++) {
+      st.minY = Math.min(st.minY, st.items[i].y - st.items[i].h / 2);
+      st.maxY = Math.max(st.maxY, st.items[i].y + st.items[i].h / 2);
     }
 
-    /* 3) 逐行铺满：先把行宽按「目标词宽」切段，再按实测宽度把字号缩放到贴合段宽，
-          所以不管中文两字还是英文长词，行末都会被填到 —— 不靠固定字号硬塞。
-          每行起点各自错位（第 1、3 行对齐、第 2 行整体偏出去一截）。 */
-    /* 三行带：第 1、3 行从同一个起点铺（滚动时完全同步），第 2 行整体偏出一截 */
-    var rowStart = rand(pad * 0.2, pad * 0.2 + base * 1.6);
-    var rowShift = base * rand(2.4, 5.2) * (Math.random() < 0.5 ? -1 : 1);
-    for (var li = 0; li < yLevels.length; li++) {
-      var ly = yLevels[li];
-      var lineScale = (Math.random() < 0.16) ? rand(1.16, 1.42) : 1;
-      var x = (li % 2 === 1) ? Math.max(pad * 0.2, rowStart + rowShift) : rowStart;
-      var end = bw - pad * 0.28;
-      var guard = 0;
-      while (x < end - base * 1.1 && guard++ < 300) {
-        var w3 = takeWord(lang, used, false, Math.random() < 0.14 ? 1 : 3);
-        if (!w3) break;
-        var text = w3[0];
-        var f3 = famOf(), wt3 = weightOf();
-        var baseSize = base * lineScale * (lang === 'en' ? rand(0.9, 1.24) : rand(0.88, 1.12));
-        var tw0 = measure(text, baseSize, wt3, f3);
-        /* 目标段宽：给了随机节奏，字数多的大词自然被排小、短词排大 */
-        var target = base * lineScale * rand(1.7, 3.9) * (lang === 'en' ? 1.75 : 1);
-        var size = baseSize * clamp(target / Math.max(1, tw0), 0.72, 1.58);
-        var avail = end - x;
-        var tw = measure(text, size, wt3, f3);
-        if (tw > avail) {
-          size *= avail / tw;
-          if (size < base * 0.68) break;
-          tw = measure(text, size, wt3, f3);
-        }
-        var mv3 = fontMetric(size, wt3, f3);
-        var th = mv3.asc + mv3.desc;
-        var jy = ly + rand(-1.2, 1.2);
-        if (!fits(x + tw / 2, jy, tw + 2, th)) { x += 6; continue; }
-        mark(x + tw / 2, jy, tw + 2, th);
-        used[text] = 1;
-        push(text, size, wt3, f3, false, x + tw / 2, jy);
-        minY = Math.min(minY, jy - th / 2);
-        maxY = Math.max(maxY, jy + th / 2);
-        x += tw + size * rand(0.14, 0.42);
+    /* 行首偏移收小：位图是循环拼接的，行尾留一截空白 + 下一份行首再缩进，
+       两处空白叠在接缝上，看上去就是每隔一屏出现一条竖的空隙 */
+    st.rowStart = rand(0, base * 0.42);
+    st.rowShift = base * rand(2.4, 5.2) * (Math.random() < 0.5 ? -1 : 1);
+    st.fits = fits; st.mark = mark; st.push = push;
+    st.famOf = famOf; st.weightOf = weightOf;
+
+    /* 行游标：第 1、3 行从同一个起点铺（滚动时完全同步），第 2 行整体偏出一截 */
+    st.beginRow = function () {
+      if (st.li >= st.yLevels.length) return false;
+      st.ly = st.yLevels[st.li];
+      st.lineScale = (Math.random() < 0.16) ? rand(1.16, 1.42) : 1;
+      st.x = (st.li % 2 === 1) ? Math.max(pad * 0.2, st.rowStart + st.rowShift) : st.rowStart;
+      st.guard = 0;
+      return true;
+    };
+    st.beginRow();
+    return st;
+  }
+
+  /* 铺一小段：最多 steps 步（每步一个词或一次避让重试），返回 true 表示整条带排完 */
+  function bandStep(st, steps) {
+    var base = st.base, end = st.bw - 2;
+    for (var n = 0; n < steps; n++) {
+      if (st.li >= st.yLevels.length) return true;
+      if (st.x >= end - base * 0.72 || st.guard++ > 400) {
+        st.li++;
+        st.beginRow();
+        continue;
       }
+      /* 每个词各自挑语言：一条带里中 / 英 / 日 / 韩相邻，才像真的词云 */
+      var lg = pickLang();
+      var w3 = takeWord(lg, st.used, false, Math.random() < 0.14 ? 1 : 3);
+      if (!w3 && lg !== 'cn') { lg = 'cn'; w3 = takeWord('cn', st.used, false, 3); }
+      if (!w3) { st.li = st.yLevels.length; return true; }
+      var text = w3[0];
+      var f3 = st.famOf(lg), wt3 = st.weightOf(lg);
+      var baseSize = base * st.lineScale * (lg === 'en' ? rand(0.9, 1.24) : rand(0.88, 1.12));
+      var tw0 = measure(text, baseSize, wt3, f3);
+      /* 目标段宽：给了随机节奏，字数多的大词自然被排小、短词排大 */
+      var target = base * st.lineScale * rand(1.7, 3.9) * (lg === 'en' ? 1.75 : 1);
+      var size = baseSize * clamp(target / Math.max(1, tw0), 0.72, 1.58);
+      var avail = end - st.x;
+      var tw = measure(text, size, wt3, f3);
+      if (tw > avail) {
+        /* 行末空间不够就一路缩到下限再试，缩到底也放不下才收尾 ——
+           原来直接放弃，于是每行都在同一个位置留一截空白，整屏到处是缝 */
+        size = Math.max(base * 0.56, size * avail / tw);
+        tw = measure(text, size, wt3, f3);
+        if (tw > avail) { st.guard += 4; st.x += 4; continue; }
+      }
+      var mv3 = fontMetric(size, wt3, f3);
+      var th = mv3.asc + mv3.desc;
+      var jy = st.ly + rand(-1.2, 1.2);
+      if (!st.fits(st.x + tw / 2, jy, tw + 2, th)) { st.x += 6; continue; }
+      st.mark(st.x + tw / 2, jy, tw + 2, th);
+      st.used[text] = 1;
+      st.push(text, size, wt3, f3, false, st.x + tw / 2, jy);
+      st.minY = Math.min(st.minY, jy - th / 2);
+      st.maxY = Math.max(st.maxY, jy + th / 2);
+      st.x += tw + size * rand(0.14, 0.42);
     }
+    return st.li >= st.yLevels.length;
+  }
 
-    if (!items.length) return null;
+  /* 收尾：算带高、建离屏位图、把词排成绘制队列（真正的 fillText 留给 paintBand） */
+  function bandFinish(st) {
+    var base = st.base, bw = st.bw;
+    if (!st.items.length) return null;
 
     /* 带内上下留白与纵向漂移都跟着字高走，手机上才不会挤成一条线 */
     var GAP = 1.2 + base * 0.055;
     var amp = 0.8 + base * 0.04 + Math.random() * 1.7;
-    var ch = maxY - minY;
+    var ch = st.maxY - st.minY;
     var h = ch + (GAP + amp) * 2;
-    var mid = GAP + amp - minY;   // 内容中线在带内的位置
+    var mid = GAP + amp - st.minY;   // 内容中线在带内的位置
 
-    /* 离屏位图 */
     var c = document.createElement('canvas');
     c.width = Math.round(bw * cloudDpr);
     c.height = Math.round(h * cloudDpr);
@@ -461,41 +554,47 @@
     g.setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
+
     /* 按「字重 + 字体 + 字号」排序后再画：文字都是不透明的，先后顺序不影响结果，
        但同一串字体可以连着一气画完，省掉几百次 ctx.font 赋值（每次近 1ms）。 */
-    var queue = items.slice().sort(function (p, q) {
-      var ka = p.weight + '|' + p.font + '|' + p.size;
-      var kb = q.weight + '|' + q.font + '|' + q.size;
+    var queue = st.items.slice().sort(function (p2, q2) {
+      var ka = p2.weight + '|' + p2.font + '|' + p2.size;
+      var kb = q2.weight + '|' + q2.font + '|' + q2.size;
       return ka < kb ? -1 : (ka > kb ? 1 : 0);
     });
-    for (i = 0; i < queue.length; i++) {
-      var it = queue[i];
-      setFont(g, it.weight + ' ' + it.size.toFixed(1) + 'px ' + it.font);
-      g.fillStyle = it.color;
-      var half = (it.asc - it.desc) / 2;
-      if (it.vertical) {
-        var lh = it.lh;
-        var y0 = mid + it.y - (it.text.length - 1) * lh / 2;
-        for (var j = 0; j < it.text.length; j++) {
-          g.fillText(it.text.charAt(j), it.x, y0 + j * lh + half);
-        }
-      } else {
-        g.fillText(it.text, it.x, mid + it.y + half);
-      }
-    }
 
     /* 组内节奏：三条一带，第 1、3 条同速同相，第 2 条相位错开 37% */
-    var grp = Math.floor(bi / 3);
+    var grp = Math.floor(st.bi / 3);
     var gSpeed = (grp % 2 === 0 ? 1 : -1) * (16 + ((grp * 37) % 30));
     var gPhase = ((grp * 211) % 360) / 360 * bw;
 
     return {
-      y: top, h: h, bw: bw, bh: h, mid: mid, cv: c,
-      speed: gSpeed * (bi % 3 === 1 ? 1.04 : 1),
-      phase: gPhase + (bi % 3 === 1 ? bw * 0.37 : 0),
+      y: st.top, h: h, bw: bw, bh: h, mid: mid, cv: c, ctx: g,
+      queue: queue, paintAt: 0, born: performance.now(),
+      speed: gSpeed * (st.bi % 3 === 1 ? 1.04 : 1),
+      phase: gPhase + (st.bi % 3 === 1 ? bw * 0.37 : 0),
       amp: amp, freq: 0.5 + Math.random() * 0.8, ph: rand(0, TAU),
-      items: items
+      items: st.items
     };
+  }
+
+  /* 一条带分帧画完：每调用一次画 n 个词，返回是否已经画完 */
+  function paintBand(b, n) {
+    var g = b.ctx, q = b.queue, stop = Math.min(b.paintAt + n, q.length);
+    for (var i = b.paintAt; i < stop; i++) {
+      var it = q[i];
+      setFont(g, it.weight + ' ' + it.size.toFixed(1) + 'px ' + it.font);
+      g.fillStyle = it.color;
+      var half = (it.asc - it.desc) / 2;
+      if (it.vertical) {
+        var y0 = b.mid + it.y - (it.text.length - 1) * it.lh / 2;
+        for (var j = 0; j < it.text.length; j++) g.fillText(it.text.charAt(j), it.x, y0 + j * it.lh + half);
+      } else {
+        g.fillText(it.text, it.x, b.mid + it.y + half);
+      }
+    }
+    b.paintAt = stop;
+    return stop >= q.length;
   }
 
   /* ---------- 词云：按帧分批构建 ----------
@@ -508,28 +607,39 @@
     bands = []; dots = []; usage = {};
     groupSeed++;
     var pad = clamp(W * 0.055, 26, 110);
-    cloudJob = { pad: pad, bw: Math.round(W + pad * 2), y: 9, bi: 0, t0: performance.now() };
+    cloudJob = { pad: pad, bw: Math.round(W + pad * 2), y: 9, bi: 0,
+      cur: null, build: null, pbase: 0, t0: performance.now() };
   }
 
-  /* 返回 true 表示已全部建完 */
+  /* 返回 true 表示已全部建完。每帧只花 budgetMs：先把手上那条带画完（每次两个词），
+     再排下一条带 —— 排版、栅格化都摊到几十帧里，帧率不会掉。 */
   function cloudStep(budgetMs) {
     var j = cloudJob;
     if (!j) return true;
     var t0 = performance.now();
-    while (j.y < H + 2 && j.bi < 90) {
+    while (performance.now() - t0 < budgetMs) {
+      if (j.cur) {
+        if (paintBand(j.cur, 2)) j.cur = null;
+        continue;
+      }
+      if (j.build) {
+        if (bandStep(j.build, 6)) {
+          var bb = bandFinish(j.build);
+          j.build = null;
+          if (bb) { bands.push(bb); j.cur = bb; j.y += bb.h; }
+          else j.y += j.pbase * 1.3;
+        }
+        continue;
+      }
+      if (j.y >= H + 2 || j.bi >= 90) { cloudFinish(j); cloudJob = null; return true; }
       var c = SEQ[j.bi % SEQ.length];
       var base = (15.5 + 13 * c) * scale;
       var lang = LANG_SEQ[j.bi % LANG_SEQ.length];
-      var band = makeBand(j.y, base, lang, j.bw, j.pad, j.bi);
-      if (!band) { j.y += base * 1.3; j.bi++; continue; }
-      bands.push(band);
-      j.y += band.h;
+      j.pbase = base;
+      j.build = bandBegin(j.y, base, lang, j.bw, j.pad, j.bi);
       j.bi++;
-      if (performance.now() - t0 >= budgetMs) return false;
     }
-    cloudFinish(j);
-    cloudJob = null;
-    return true;
+    return false;
   }
 
   function cloudFinish(j) {
@@ -618,22 +728,29 @@
   /* ---------- 绘制：整条带横向循环 + 纵向漂移 ----------
      位图比视口宽出左右各一个 pad，所以最多两份就盖满屏幕：
      第二份只在左份右缘没盖到屏幕右边时才画（省掉一半填充像素）。 */
-  function drawBand(b, tAbs) {
+  function drawBand(b, tAbs, now) {
+    /* 新带子 320ms 淡入：词是分帧画上去的，不淡入就会看到「半条带子突然冒出来」 */
+    var fade = clamp((now - b.born) / 320, 0, 1);
+    if (fade <= 0.01) return;
     var off = wrap(b.phase + b.speed * tAbs * 0.001, b.bw);
     var dy = Math.sin(tAbs * 0.001 * b.freq + b.ph) * b.amp;
     var x = -off, y = b.y + dy;
+    var prev = ctx.globalAlpha;
+    ctx.globalAlpha = prev * fade;
     ctx.drawImage(b.cv, x, y, b.bw, b.bh);
     if (x + b.bw < W) ctx.drawImage(b.cv, x + b.bw, y, b.bw, b.bh);
+    ctx.globalAlpha = prev;
   }
 
   function drawScene(tAbs, alpha, sc) {
     if (alpha <= 0.004) return;
+    var now = performance.now();
     ctx.save();
     ctx.globalAlpha = alpha;
     if (sc && Math.abs(sc - 1) > 0.0005) {
       ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
     }
-    for (var i = 0; i < bands.length; i++) drawBand(bands[i], tAbs);
+    for (var i = 0; i < bands.length; i++) drawBand(bands[i], tAbs, now);
     ctx.restore();
     ctx.globalAlpha = 1;
   }
@@ -746,386 +863,643 @@
     glow(cx, cy, 4.5 * scale, smoothstep(0.45, 1, k));
   }
 
-  /* ---------- 终态几何 ----------
-     宽屏：时钟居中偏上，书本与笔在它下方一左一右「摊在桌面上」，
-     文字分列左右（左「欢迎来到 + TRG」、右「自习世界」竖排）。
-     窄屏：图形在上、两组文字并排在下。
-     书本和笔的位置都写进 geo（bx/by、px/py），三个元素作为一个整体居中。 */
-  function finalGeo() {
-    var m = Math.min(W, H);
-    var wide = W / H >= 1.2;
-    var R, vSize, hSize, gy, vx, hx, hy, vgap, vTop, bx, by, px, py;
-
-    if (wide) {
-      R = clamp(m * 0.20, 52, 152);
-      vSize = clamp(m * 0.106, 34, 94);
-      hSize = clamp(m * 0.058, 20, 50);
-      gy = cy - H * 0.075;
-      bx = cx - R * 0.98;
-      by = gy + R * 1.30;
-      px = cx + R * 0.90;
-      py = gy + R * 1.44;
-      vgap = vSize * 1.18;
-      vTop = gy - vgap * 1.48;                      // 四字整体以 gy 为中心
-      vx = cx + R * 2.10;
-      hx = cx - R * 1.00 - Math.max(120, hSize * 3.4);
-      hy = gy + hSize * 0.12;
-    } else {
-      R = clamp(m * 0.20, 46, 122);
-      vSize = clamp(m * 0.100, 28, 76);
-      hSize = clamp(m * 0.056, 18, 44);
-      gy = H * 0.245;
-      bx = cx - R * 0.94;
-      by = gy + R * 1.34;
-      px = cx + R * 1.00;
-      py = gy + R * 1.30;
-      vgap = vSize * 1.18;
-      vTop = Math.min(H * 0.52, H * 0.72 - vgap * 3);   // 竖排底部必须留在按钮上方
-      vx = cx + W * 0.22;
-      hx = cx - W * 0.22;
-      hy = vTop + vgap;
+  /* ---------- 第 5 幕：光点熄灭，交接给功能介绍页 ----------
+     原来这一幕是「光点展开成静物」，但那幅画和结尾欢迎页完全相同，
+     用户看完四页功能介绍还要再看一遍 —— 改成一小段衔接：
+     光点继续收拢、轻轻上浮、亮一下，然后熄灭；功能页从纸底淡入。 */
+  function renderBridge(t) {
+    var k = clamp(t / P_BRIDGE, 0, 1);
+    var up = easeInOut(clamp(k / 0.45, 0, 1));      // 前半：收拢 + 浮起 + 变亮
+    var alive = 1 - smoothstep(0.45, 0.95, k);      // 后半：熄灭（drawDots 自管透明度，用半径归零表达）
+    if (alive <= 0.004) { ctx.clearRect(0, 0, W, H); return; }
+    var fy = cy - H * 0.014 * up;
+    for (var i = 0; i < dots.length; i++) {
+      var p = dots[i];
+      p.x = cx;
+      p.y = fy;
+      p.r = (1.35 + p.bd * 2.2) * scale * 0.55 * (1 - 0.4 * up) * alive;
+      p.d = p.bd * 0.45;
     }
-    /* 别让文字顶出左右边缘 */
-    hx = Math.max(hx, hSize * 1.28 * 1.5 + 12);
-    vx = Math.min(vx, W - vSize * 0.62 - 10);
-    bx = Math.max(bx, R * 0.66);
-    px = Math.min(px, W - R * 0.9);
+    drawDots();
+    glow(cx, fy, 4.5 * scale * (1 + 0.6 * up), (0.55 + 0.45 * up) * alive);
+  }
 
+  /* ---------- 终态几何 ----------
+     v2.1.0 定稿：终态是一张「书桌上的学习静物」，四件 flat-lay ——
+     立书（左上，封面第一道横线上写 TRG）、秒表（右上，干净的圆，无表冠 / 提环 / 表盘 TRG）、
+     计算器（右下，压住书角与秒表左下）、铅笔（压计算器右下，与竖直线夹 30°）。
+     色块是 tint() 算出的不透明实色（不是半透明），叠加才有真遮挡；
+     整组共用 225° 光源 + 接地阴影。左右两侧仍是竖排（左「欢迎来到」小一号、
+     右「自习世界」大一号），整组下方两行小字：
+     「正在进入自习世界……」+「稍后可在设置重新预览动画」。
+     所有元素的位置都用「R 的倍数」描述（R = 秒表半径），换屏幕只缩放不重排。 */
+
+  /* 元素名义尺寸（R 为单位）。四件：书 / 计算器 / 铅笔 / 秒表。
+     书高 1.55R（比上一版放大 16%），计算器向右倾 7.5°，
+     铅笔与竖直线夹 30°、只压计算器的右下角，秒表直径 1.16R 垫在最底层。 */
+  function artSizes() {
     return {
-      wide: wide,
-      R: R,
-      gy: gy,
-      vSize: vSize,
-      hSize: hSize,
-      vgap: vgap,
-      vTop: vTop,
-      vx: vx,
-      hx: hx,
-      hy: hy,
-      bx: bx,
-      by: by,
-      px: px,
-      py: py
+      standBook: { w: 1.11, h: 1.55 },
+      calc: { w: 0.80, h: 1.04, rot: 0.13 },
+      pencil: { w: 0.16, h: 0.88, len: 0.88, rot: Math.PI / 6 },
+      watch: { w: 1.16, h: 1.16 }
     };
   }
 
-  function drawDial(k, g) {
-    var ringK = smoothstep(0.02, 0.40, k);
-    if (ringK <= 0.002) return;
-    var R = g.R, dx = cx, dy = g.gy;
+  function finalGeo() {
+    var m = Math.min(W, H);
+    var wide = W / H >= 1.2;
+    var R, vSize, hSize, vgap, hgap, gcy;
+
+    if (wide) {
+      R = clamp(H * 0.20, 40, 210);
+      gcy = cy - H * 0.02;
+      vSize = R * 0.52;
+      hSize = R * 0.32;
+      vgap = vSize * 1.16;
+      hgap = hSize * 1.16;
+    } else {
+      /* 竖屏宽度只够「两列字 + 静物 + 两条缝」，R 再大一档右列字就会压到秒表上 */
+      R = clamp(m * 0.205, 32, 96);
+      gcy = H * 0.47;
+      vSize = R * 0.50;
+      hSize = R * 0.31;
+      vgap = vSize * 1.10;
+      hgap = hSize * 1.10;
+    }
+
+    var S = artSizes();
+    var gcx = cx;
+
+    /* 构图（v2.1.0 定稿）：
+       秒表垫在最底层（右上），左下压在书底下、下半被计算器盖住，只露出上半段弧；
+       一本放大的书占住左上；计算器向右倾、压住书的右下角一侧；
+       铅笔 30° 斜压在计算器的右下角 —— 笔尾从计算器中部偏右进入，
+       笔尖从右下角外探出一点，不横穿计算器中部。
+       四件互相咬合成一块近矩形，内部几乎没有空档。 */
+    /* 宽屏按「高度 26% / 宽度 24% 取小的那个」定基准；竖屏宽度是唯一约束，
+       用 W*0.255（两列竖排刚好留出 16px 边距）。 */
+    var scaleK = clamp(SCENE.scale / 100, 0.75, 1.3);
+    /* 整组（静物 + 左右竖排）比屏幕几何中心抬高 5% —— 视觉重心偏下了；
+       底部两行小字也跟着抬一半（lift*0.5），它们原来也偏下。 */
+    var lift = H * 0.05;
+    R = wide
+      ? clamp(Math.min(H * 0.26, W * 0.24), 42, 270) * scaleK
+      : clamp(W * 0.255, 42, 270) * scaleK;
+    gcy = wide ? cy + R * 0.02 - lift : H * 0.47 - lift;
+    gcx = cx;
+    var ov = clamp(SCENE.overlap / 100, 0.15, 0.95);
+    var sy = clamp(SCENE.perspective / 100, 0.80, 1);
+    var pencilRot = clamp(SCENE.pencilAngle, 5, 60) * Math.PI / 180;
+    function X(u) { return gcx + u * R; }
+    function Y(v) { return gcy + v * R; }
+
+    var g = {
+      R: R, wide: wide, gcx: gcx, gcy: gcy,
+      vSize: vSize, hSize: hSize, vgap: vgap, hgap: hgap,
+      /* 书：中心 (-0.46, 0.10)，封面 1.11 × 1.55R → 占 x -1.02..0.10、y -0.68..0.88 */
+      standBook: { x: X(-0.46), y: Y(0.10), u: S.standBook.h * R / 64, rot: -0.055, sy: sy },
+      /* 计算器：中心 (0.46, 0.50)。向右倾之后它的左边缘是一条斜线 ——
+         只有下半截咬进书里（约 0.14R），上半截正好贴着书右缘，
+         看上去才是「压住右下角」而不是「插进书里」。 */
+      calc: { x: X(0.46), y: Y(0.50), w: S.calc.w * R, h: S.calc.h * R, rot: S.calc.rot, sy: sy },
+      /* 铅笔：与竖直线 30°，只压计算器的右下角 ——
+         笔尾从计算器垂直中部偏下进入，笔尖从右下角外探出一点（最低点） */
+      pencil: { x: X(0.73), y: Y(0.74), len: S.pencil.len * R, rot: pencilRot },
+      /* 秒表：直径 1.16R，垫在最底层 —— 左下被书盖住、下半被计算器盖住，
+         只露出上半段弧；表心偏左下是为了让书和计算器都能咬住它 */
+      watch: { x: X(0.42), y: Y(-0.38), r: S.watch.h * R / 2, rot: -0.02, sy: Math.min(1, sy + 0.03) }
+    };
+
+    /* 两侧竖排都以整组中心为垂直中心 */
+    g.vTop = gcy - vgap * 1.5;
+    g.hTop = gcy - hgap * 1.5;
+
+    /* 半宽 = 书左缘 / 秒表右缘（两者基本对称，都是 1.02R） */
+    var halfW = 1.03;
+    var lg = clamp(R * 0.28, 12, 56);
+    g.hx = Math.max(X(-halfW) - lg - hSize * 0.5, hSize * 0.62 + 12);
+    g.vx = Math.min(X(halfW) + lg + vSize * 0.5, W - vSize * 0.56 - 16);
+
+    g.textSize = clamp(m * 0.024, 15.5, 24);
+    /* 第二行提示保持原来的小一号（第一行才是行动提示，单独放大一档） */
+    g.hintSize = clamp(m * 0.022, 14.5, 22);
+    /* 静物最低点是铅笔笔尖（≈1.13R），提示语从这里再往下让一档；
+       小字跟着整组抬一半（lift*0.5）—— 一起往上，但幅度小一点 */
+    g.textY = Y(1.13) + clamp(R * 0.30, 18, 46) + lift * 0.5;
+    g.hintY = g.textY + g.textSize * 1.95;
+    return g;
+  }
+
+  /* 圆角矩形路径（canvas 的 roundRect 还没全普及） */
+  function rrect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+
+  /* 圆角多边形：按顶点顺序连线，每个顶点按各自的半径倒圆。
+     铅笔这类「一条轮廓 + 分片上色」的物件只能这么画 —— 逐段画矩形，
+     肩部和笔尾永远是一刀切的直角。 */
+  function roundedPoly(pts, radii) {
+    var n = pts.length, i;
+    ctx.beginPath();
+    for (i = 0; i < n; i++) {
+      var p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+      var r = radii[i] || 0;
+      if (r <= 0.01) {
+        if (i === 0) ctx.moveTo(p1[0], p1[1]); else ctx.lineTo(p1[0], p1[1]);
+        continue;
+      }
+      var d0 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+      var d2 = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+      var t0 = Math.min(r, d0 / 2) / d0, t2 = Math.min(r, d2 / 2) / d2;
+      var ax = p1[0] + (p0[0] - p1[0]) * t0, ay = p1[1] + (p0[1] - p1[1]) * t0;
+      var bx = p1[0] + (p2[0] - p1[0]) * t2, by = p1[1] + (p2[1] - p1[1]) * t2;
+      if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+      ctx.quadraticCurveTo(p1[0], p1[1], bx, by);
+    }
+    ctx.closePath();
+  }
+
+  /* 立着的书（参考线稿）：封面圆角矩形 + 左侧书脊竖线 +
+     右上角垂下来一枚燕尾书签 + 下半部两行字。 */
+  /* Noto Serif 细体只有 TRG 一处用到（页面不会自然下载它）：
+     提前触发一次加载，加载完成后定格重画时 canvas 自然换上细体。 */
+  try { if (document.fonts && document.fonts.load) document.fonts.load('300 12px "Intro Serif CN"'); } catch (e) {}
+  function drawStandBook(k, g) {
+    var b = g.standBook, u = b.u;
+    var a = smoothstep(0.30, 0.72, k);
+    if (a <= 0.002) return;
+    var lw = Math.max(1.3, 1.8 * scale) / u;
 
     ctx.save();
-    ctx.lineCap = 'round';
+    ctx.translate(b.x, b.y + (1 - a) * 16);
+    ctx.rotate(b.rot || 0);
+    ctx.scale(1, b.sy || 1);
+    ctx.scale(u, u);
+    ctx.translate(-49, -50);
+    ctx.globalAlpha = a;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = lw;
 
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = P.line;
-    ctx.lineWidth = 2.2 * scale;
+    /* 封面 */
     ctx.beginPath();
-    ctx.arc(dx, dy, R, -Math.PI / 2, -Math.PI / 2 + TAU * ringK);
+    rrect(26, 18, 46, 64, 5);
+    /* 封面暖色、书签米色：右边是钢蓝机身的计算器，
+       两件不能同色，否则叠在一起糊成一块 */
+    shadowOn();
+    ctx.fillStyle = tint(P.ac.warm, 0.44);
+    ctx.fill();
+    shadowOff();
+    ctx.strokeStyle = P.line;
     ctx.stroke();
 
-    var tickK = smoothstep(0.20, 0.62, k);
-    if (tickK > 0.002) {
+    /* 书脊：靠近左边缘的一条竖线 */
+    ctx.strokeStyle = mix(P.line, 0.7);
+    ctx.beginPath();
+    ctx.moveTo(34, 18);
+    ctx.lineTo(34, 82);
+    ctx.stroke();
+
+    /* 书签：从封面顶部垂下来，末端是燕尾 */
+    ctx.beginPath();
+    ctx.moveTo(52, 18);
+    ctx.lineTo(52, 42);
+    ctx.lineTo(59, 36);
+    ctx.lineTo(66, 42);
+    ctx.lineTo(66, 18);
+    ctx.closePath();
+    ctx.fillStyle = tint(P.ac.cream, 0.62);
+    ctx.fill();
+    ctx.strokeStyle = P.line;
+    ctx.stroke();
+
+    /* 下半部两行字 */
+    ctx.strokeStyle = mix(P.line, 0.34);
+    ctx.beginPath();
+    ctx.moveTo(42, 60);
+    ctx.lineTo(64, 60);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(42, 68);
+    ctx.lineTo(56, 68);
+    ctx.stroke();
+
+    /* TRG：写在第二道短横线上，像随手写在封面上的小字。
+       Noto Serif **细体**（自托管的 intro-serif-cn-300 子集，含 T/R/G 字形，
+       装了系统 Noto Serif SC 则用原版），字号对齐并略小于底部提示语。 */
+    var brand = 'TRG', bs = 3.2, track = bs * 0.12, bxp = 45.1, bi;
+    setFont(ctx, '300 ' + bs.toFixed(1) + 'px "Intro Serif CN","Noto Serif SC","Noto Serif",Georgia,"Times New Roman",serif');
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = P.line;
+    ctx.globalAlpha = a * 0.62;
+    for (bi = 0; bi < brand.length; bi++) {
+      ctx.fillText(brand.charAt(bi), bxp, 67.1);
+      bxp += ctx.measureText(brand.charAt(bi)).width + track;
+    }
+    ctx.globalAlpha = a;
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /* 秒表：淡暖色表圈 + 米色表盘 + 十二格刻度 + 三根针。
+     v2.1.0：顶上的表冠 / 提环去掉（一个干净的圆），盘面上的 TRG 也撤了 ——
+     品牌字挪到书本封面的横线上当「手写书名」。 */
+  function drawWatch(k, g) {
+    var w = g.watch, r = w.r, x = w.x, y = w.y;
+    var a = smoothstep(0.02, 0.44, k);
+    if (a <= 0.002) return;
+    var fontBackup = ctx.__f;
+    var lw = Math.max(1.2, 1.7 * scale);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(w.rot || 0);
+    ctx.scale(1, w.sy || 1);
+    ctx.translate(-x, -y);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = a;
+
+    /* 表盘底（带投影；秒表垫在最底层，下半被计算器盖住、左下被书盖住） */
+    shadowOn();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.955, 0, TAU);
+    ctx.fillStyle = tint(P.ac.cream, 0.46);
+    ctx.fill();
+    shadowOff();
+
+    /* 外壳：先一圈粗的淡暖色表圈，再一圈细线收边 */
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.955, -Math.PI / 2, -Math.PI / 2 + TAU * a);
+    ctx.strokeStyle = tint(P.ac.warm, 0.8);
+    ctx.lineWidth = r * 0.085;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.885, -Math.PI / 2, -Math.PI / 2 + TAU * a);
+    ctx.strokeStyle = P.line;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+
+    /* 刻度 */
+    var tickK = smoothstep(0.18, 0.60, k);
+    if (tickK > 0.004) {
       ctx.strokeStyle = P.lineSoft;
-      ctx.lineWidth = 1.7 * scale;
+      ctx.lineWidth = Math.max(1, 1.4 * scale);
       for (var i = 0; i < 12; i++) {
         var grow = clamp((tickK - i / 12 * 0.55) / 0.45, 0, 1);
         if (grow <= 0) continue;
-        var a = -Math.PI / 2 + i / 12 * TAU;
-        var outer = R * 0.93, inner = R * (0.93 - (i % 3 === 0 ? 0.15 : 0.085) * grow);
-        ctx.globalAlpha = 0.8 * grow;
+        var ang = -Math.PI / 2 + i / 12 * TAU;
+        var outer = r * 0.72, inner = outer - r * (i % 3 === 0 ? 0.17 : 0.095) * grow;
+        ctx.globalAlpha = a * 0.85 * grow;
         ctx.beginPath();
-        ctx.moveTo(dx + Math.cos(a) * outer, dy + Math.sin(a) * outer);
-        ctx.lineTo(dx + Math.cos(a) * inner, dy + Math.sin(a) * inner);
+        ctx.moveTo(x + Math.cos(ang) * outer, y + Math.sin(ang) * outer);
+        ctx.lineTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
         ctx.stroke();
       }
+      ctx.globalAlpha = a;
     }
 
-    var handK = smoothstep(0.38, 0.78, k);
+    /* 指针 */
+    var handK = smoothstep(0.34, 0.74, k);
     if (handK > 0.002) {
       var now = new Date();
       var ha = ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * TAU - Math.PI / 2;
       var ma = (now.getMinutes() + now.getSeconds() / 60) / 60 * TAU - Math.PI / 2;
       var sa = now.getSeconds() / 60 * TAU - Math.PI / 2;
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = 0.92 * handK;
+      ctx.globalAlpha = a * 0.92 * handK;
       ctx.strokeStyle = P.strong;
-      ctx.lineWidth = 3.4 * scale;
+      ctx.lineWidth = Math.max(2, 3.2 * scale);
       ctx.beginPath();
-      ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + Math.cos(ha) * R * 0.46 * handK, dy + Math.sin(ha) * R * 0.46 * handK);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ha) * r * 0.40 * handK, y + Math.sin(ha) * r * 0.40 * handK);
       ctx.stroke();
 
-      ctx.lineWidth = 2.4 * scale;
+      ctx.lineWidth = Math.max(1.6, 2.3 * scale);
       ctx.beginPath();
-      ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + Math.cos(ma) * R * 0.68 * handK, dy + Math.sin(ma) * R * 0.68 * handK);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ma) * r * 0.58 * handK, y + Math.sin(ma) * r * 0.58 * handK);
       ctx.stroke();
 
-      ctx.globalAlpha = 0.85 * handK;
+      ctx.globalAlpha = a * 0.8 * handK;
       ctx.strokeStyle = P.lineSoft;
-      ctx.lineWidth = 1.4 * scale;
+      ctx.lineWidth = Math.max(1, 1.3 * scale);
       ctx.beginPath();
-      ctx.moveTo(dx, dy);
-      ctx.lineTo(dx + Math.cos(sa) * R * 0.82 * handK, dy + Math.sin(sa) * R * 0.82 * handK);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(sa) * r * 0.70 * handK, y + Math.sin(sa) * r * 0.70 * handK);
       ctx.stroke();
 
-      ctx.globalAlpha = handK;
-      ctx.fillStyle = P.strong;
-      ctx.beginPath(); ctx.arc(dx, dy, 3 * scale, 0, TAU); ctx.fill();
+      ctx.globalAlpha = a * handK;
+      ctx.fillStyle = tint(P.ac.warm, 0.95);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(2, r * 0.055), 0, TAU); ctx.fill();
     }
+
     ctx.restore();
+    ctx.__f = fontBackup;
     ctx.globalAlpha = 1;
   }
 
-  /* 书本：摊开的书，两页向中缝微微上扬；底部两层错位轮廓给出页堆厚度，
-     行宽逐行回收、行末留白，中缝一道书脊线 + 一片垂下来的书签。 */
-  function drawBook(k, g) {
-    var bk = smoothstep(0.42, 0.82, k);
-    if (bk <= 0.002) return;
-    var R = g.R;
-    var bw = R * (g.wide ? 0.62 : 0.54);     // 单页宽度（总宽 2×bw）
-    var bh = R * (g.wide ? 0.58 : 0.50);
-    var bx = g.bx, by = g.by + (1 - bk) * 12;
+  /* 计算器：钢蓝机身 + 米色显示屏 + 土黄按键（4 列 × 4 行满格，右列下两格合并成加高等号键） */
+  function drawCalc(k, g) {
+    var c = g.calc;
+    var a = smoothstep(0.46, 0.86, k);
+    if (a <= 0.002) return;
+    var w = c.w, h = c.h;
 
     ctx.save();
-    ctx.translate(bx, by);
+    ctx.translate(c.x, c.y + (1 - a) * 18);
+    ctx.rotate(c.rot || 0);
+    ctx.scale(1, c.sy || 1);
+    ctx.globalAlpha = a;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    function pagePath() {
-      ctx.beginPath();
-      ctx.moveTo(-bw, -bh * 0.26);
-      ctx.bezierCurveTo(-bw * 0.64, -bh * 0.46, -bw * 0.24, -bh * 0.44, 0, -bh * 0.24);
-      ctx.bezierCurveTo(bw * 0.24, -bh * 0.44, bw * 0.64, -bh * 0.46, bw, -bh * 0.26);
-      ctx.lineTo(bw, bh * 0.28);
-      ctx.bezierCurveTo(bw * 0.60, bh * 0.14, bw * 0.24, bh * 0.16, 0, bh * 0.34);
-      ctx.bezierCurveTo(-bw * 0.24, bh * 0.16, -bw * 0.60, bh * 0.14, -bw, bh * 0.28);
-      ctx.closePath();
-    }
-
-    /* 1) 页堆：下方两层错位轮廓 */
+    var body = Math.max(1.4, 1.9 * scale);
+    shadowOn();
+    ctx.fillStyle = tint(P.ac.steel, 0.50);
+    rrect(-w / 2, -h / 2, w, h, w * 0.10);
+    ctx.fill();
+    shadowOff();
     ctx.strokeStyle = P.line;
-    for (var s2 = 2; s2 >= 1; s2--) {
-      ctx.save();
-      ctx.translate(0, bh * 0.055 * s2);
-      ctx.globalAlpha = (0.26 - 0.05 * s2) * bk;
-      ctx.lineWidth = 1.3 * scale;
-      pagePath();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    /* 2) 封面轮廓 */
-    ctx.globalAlpha = 0.92 * bk;
-    ctx.strokeStyle = P.line;
-    ctx.lineWidth = 1.9 * scale;
-    pagePath();
+    ctx.lineWidth = body;
     ctx.stroke();
 
-    /* 3) 书脊：中线 + 两侧极淡的影 */
-    ctx.globalAlpha = 0.58 * bk;
-    ctx.lineWidth = 1.5 * scale;
-    ctx.beginPath();
-    ctx.moveTo(0, -bh * 0.24);
-    ctx.lineTo(0, bh * 0.34);
-    ctx.stroke();
-    ctx.globalAlpha = 0.22 * bk;
-    ctx.lineWidth = 1.1 * scale;
-    for (var d = -1; d <= 1; d += 2) {
-      ctx.beginPath();
-      ctx.moveTo(d * bw * 0.045, -bh * 0.20);
-      ctx.quadraticCurveTo(d * bw * 0.075, bh * 0.05, d * bw * 0.05, bh * 0.30);
-      ctx.stroke();
-    }
+    /* 显示屏 */
+    ctx.fillStyle = tint(P.ac.cream, 0.62);
+    ctx.lineWidth = Math.max(1.1, 1.5 * scale);
+    rrect(-w * 0.36, -h * 0.40, w * 0.72, h * 0.20, w * 0.05);
+    ctx.fill(); ctx.stroke();
 
-    /* 4) 两页各四行字：行宽逐行回收，行末不到页边 */
-    ctx.globalAlpha = 0.32 * bk;
-    ctx.lineWidth = 1.2 * scale;
-    for (var i = 0; i < 4; i++) {
-      var yy = -bh * 0.11 + i * bh * 0.125;
-      var lw = bw * (0.58 - i * 0.05);
-      for (var side = -1; side <= 1; side += 2) {
-        ctx.beginPath();
-        ctx.moveTo(side * bw * 0.14, yy);
-        ctx.lineTo(side * (bw * 0.14 + lw), yy);
-        ctx.stroke();
+    /* 按键：3 列 × 4 行 + 右侧加高一格。
+       尺寸必须由「可用内区」反算，不能拍脑袋给 —— 早先 4 列 × 0.265w 排下来
+       右边缘到了 0.625w（机身才 0.5w），竖向也顶到 0.605h，整排按键穿出机身。
+       内区：横向 0.72w（4 列 + 3 缝）、纵向 0.60h（4 行 + 3 缝）。 */
+    var kx0 = -w * 0.36, kw = w * 0.147, gapX = w * 0.044;
+    var ky0 = -h * 0.16, kh = h * 0.123, gapY = h * 0.036;
+    ctx.fillStyle = tint(P.ac.gold, 0.52);
+    ctx.lineWidth = Math.max(0.9, 1.2 * scale);
+    ctx.strokeStyle = mix(P.line, 0.7);
+    var rr, cc;
+    for (rr = 0; rr < 4; rr++) {
+      for (cc = 0; cc < 3; cc++) {
+        rrect(kx0 + cc * (kw + gapX), ky0 + rr * (kh + gapY), kw, kh, kw * 0.22);
+        ctx.fill(); ctx.stroke();
       }
     }
-
-    /* 5) 书签：从中缝垂下来一小截，打破左右对称 */
-    ctx.globalAlpha = 0.5 * bk;
-    ctx.lineWidth = 1.3 * scale;
-    ctx.strokeStyle = P.lineSoft;
-    ctx.beginPath();
-    ctx.moveTo(bw * 0.015, -bh * 0.16);
-    ctx.lineTo(bw * 0.10, -bh * 0.16);
-    ctx.lineTo(bw * 0.10, bh * 0.46);
-    ctx.lineTo(bw * 0.058, bh * 0.38);
-    ctx.lineTo(bw * 0.015, bh * 0.46);
-    ctx.closePath();
-    ctx.stroke();
+    /* 第 4 列：第 1、2 行各一颗普通键，第 3-4 行合并成加高的等号键 */
+    rrect(kx0 + 3 * (kw + gapX), ky0, kw, kh, kw * 0.22);
+    ctx.fill(); ctx.stroke();
+    rrect(kx0 + 3 * (kw + gapX), ky0 + (kh + gapY), kw, kh, kw * 0.22);
+    ctx.fill(); ctx.stroke();
+    rrect(kx0 + 3 * (kw + gapX), ky0 + 2 * (kh + gapY), kw, kh * 2 + gapY, kw * 0.22);
+    ctx.fill(); ctx.stroke();
 
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
-  /* 钢笔：笔尖（带缝、气孔、铱头）+ 握位 + 笔身 + 笔夹。
-     笔身用竖向渐变填充而不是一根粗线 —— 粗线放大后会被读成箭头。 */
-  function drawPen(k, g) {
-    var pk = smoothstep(0.52, 0.92, k);
-    if (pk <= 0.002) return;
-    var R = g.R;
-    var px = g.px, py = g.py + (1 - pk) * 12;
-    var L = R * 1.46;
-    var w = L * 0.078;
+  /* 铅笔：土黄笔杆 + 削尖的木色笔头 + 深灰笔芯 + 金属箍与橡皮。
+     整支笔用「一条圆角轮廓 + 裁剪分片上色」画 —— 笔尾、肩部都有圆角，
+     不再是几段矩形拼出来的直角。 */
+  function drawPencil(k, g) {
+    var p = g.pencil;
+    var a = smoothstep(0.52, 0.90, k);
+    if (a <= 0.002) return;
+    var L = p.len, w = L * 0.135, half = w / 2;
 
     ctx.save();
-    ctx.translate(px, py);
-    ctx.rotate(-0.155);
-    ctx.globalAlpha = pk;
+    ctx.translate(p.x, p.y + (1 - a) * 14);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = a;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    var grad = ctx.createLinearGradient(0, -w * 0.62, 0, w * 0.62);
-    grad.addColorStop(0, mix(P.line, 0.34));
-    grad.addColorStop(0.42, mix(P.line, 0.82));
-    grad.addColorStop(1, mix(P.line, 0.48));
+    var lw = Math.max(1.1, 1.5 * scale);
+    /* 笔尖朝下（参考图就是这个方向） */
+    ctx.scale(1, -1);
+    var tipY = -L / 2;                    // 笔尖
+    var headY = tipY + L * 0.19;          // 削尖的肩部
+    var topY = L / 2 - L * 0.012;         // 笔尾
+    var rEnd = w * 0.42;                  // 笔尾圆角
+    var rSh = w * 0.30;                   // 肩部圆角
+    var rTip = w * 0.18;                  // 笔尖也磨圆一点
 
-    /* 笔身：握位到笔尾，尾端收圆 */
-    ctx.fillStyle = grad;
+    /* 轮廓：笔尖 → 右肩 → 笔尾 → 左肩 */
+    var pts = [[0, tipY], [half, headY], [half, topY], [-half, topY], [-half, headY]];
+    var rad = [rTip, rSh, rEnd, rEnd, rSh];
+
+    /* 底色 = 削尖的木色，一次铺满整支笔（带投影） */
+    shadowOn();
+    roundedPoly(pts, rad);
+    ctx.fillStyle = tint(P.ac.cream, 0.55);
+    ctx.fill();
+    shadowOff();
+
+    /* 分片上色：裁到轮廓里，再用几条横向色带切出杆 / 箍 / 橡皮 / 笔芯 */
+    var ferruleH = L * 0.05, eraserH = L * 0.062;
+    var ferRuleY = topY - eraserH - ferruleH;
+
+    ctx.save();
+    roundedPoly(pts, rad);
+    ctx.clip();
+
+    ctx.fillStyle = tint(P.ac.gold, 0.66);                    // 笔杆
+    ctx.fillRect(-half, headY, w, ferRuleY - headY);
+    ctx.fillStyle = tint(P.ac.steel, 0.55);                   // 金属箍
+    ctx.fillRect(-half, ferRuleY, w, ferruleH);
+    ctx.fillStyle = tint(P.ac.warm, 0.5);                     // 橡皮
+    ctx.fillRect(-half, ferRuleY + ferruleH, w, eraserH + rEnd * 2);
+
+    ctx.fillStyle = P.strong;                                 // 笔芯
     ctx.beginPath();
-    ctx.moveTo(-L * 0.12, -w * 0.34);
-    ctx.lineTo(L * 0.40, -w * 0.50);
-    ctx.quadraticCurveTo(L * 0.50, -w * 0.46, L * 0.50, 0);
-    ctx.quadraticCurveTo(L * 0.50, w * 0.46, L * 0.40, w * 0.50);
-    ctx.lineTo(-L * 0.12, w * 0.34);
+    ctx.moveTo(-w * 0.17, tipY + L * 0.068);
+    ctx.lineTo(0, tipY + L * 0.008);
+    ctx.lineTo(w * 0.17, tipY + L * 0.068);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
 
-    /* 握位：比笔身略细，末端两道环 */
-    ctx.beginPath();
-    ctx.moveTo(-L * 0.30, -w * 0.30);
-    ctx.lineTo(-L * 0.12, -w * 0.34);
-    ctx.lineTo(-L * 0.12, w * 0.34);
-    ctx.lineTo(-L * 0.30, w * 0.30);
-    ctx.closePath();
-    ctx.fill();
-
+    /* 轮廓一次描边，圆角才连贯 */
+    roundedPoly(pts, rad);
     ctx.strokeStyle = P.line;
-    ctx.globalAlpha = pk * 0.7;
-    ctx.lineWidth = 1.1 * scale;
-    for (var ri = 0; ri < 2; ri++) {
-      var rx = -L * (0.255 - ri * 0.035);
-      ctx.beginPath();
-      ctx.moveTo(rx, -w * 0.33);
-      ctx.lineTo(rx, w * 0.33);
-      ctx.stroke();
-    }
-
-    /* 笔尖：两侧内凹的锥形 + 中缝 + 气孔 + 铱头 */
-    ctx.globalAlpha = pk;
-    ctx.fillStyle = mix(P.strong, 0.92);
-    ctx.beginPath();
-    ctx.moveTo(-L * 0.50, 0);
-    ctx.quadraticCurveTo(-L * 0.44, -w * 0.14, -L * 0.30, -w * 0.40);
-    ctx.lineTo(-L * 0.30, w * 0.40);
-    ctx.quadraticCurveTo(-L * 0.44, w * 0.14, -L * 0.50, 0);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = P.paper;
-    ctx.lineWidth = Math.max(0.9, 1.1 * scale);
-    ctx.beginPath();
-    ctx.moveTo(-L * 0.485, 0);
-    ctx.lineTo(-L * 0.345, 0);
+    ctx.lineWidth = lw;
     ctx.stroke();
-    ctx.fillStyle = P.paper;
-    ctx.beginPath();
-    ctx.arc(-L * 0.325, 0, w * 0.115, 0, TAU);
-    ctx.fill();
 
-    /* 笔夹：细长条 + 圆头，压在笔身上方 */
-    ctx.globalAlpha = pk * 0.85;
-    ctx.strokeStyle = P.strong;
-    ctx.lineWidth = Math.max(1.1, 1.5 * scale);
+    /* 杆 / 箍 / 橡皮 两道分界线 */
+    ctx.strokeStyle = mix(P.line, 0.7);
+    ctx.lineWidth = Math.max(1, 1.1 * scale);
     ctx.beginPath();
-    ctx.moveTo(L * 0.06, -w * 0.46);
-    ctx.quadraticCurveTo(L * 0.30, -w * 0.66, L * 0.42, -w * 0.56);
-    ctx.stroke();
-    ctx.fillStyle = P.strong;
-    ctx.beginPath();
-    ctx.arc(L * 0.42, -w * 0.56, Math.max(1.4, 1.7 * scale), 0, TAU);
-    ctx.fill();
-
-    /* 笔身一道高光，避免整体显得又平又黑 */
-    ctx.globalAlpha = pk * 0.35;
-    ctx.strokeStyle = P.paper;
-    ctx.lineWidth = Math.max(1.2, 1.9 * scale);
-    ctx.beginPath();
-    ctx.moveTo(-L * 0.08, -w * 0.20);
-    ctx.lineTo(L * 0.36, -w * 0.28);
+    ctx.moveTo(-half, ferRuleY);
+    ctx.lineTo(half, ferRuleY);
+    ctx.moveTo(-half, ferRuleY + ferruleH);
+    ctx.lineTo(half, ferRuleY + ferruleH);
     ctx.stroke();
 
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
+  /* 欢迎语：两组竖排分列时钟左右 —— 右「自习世界」是主句（大、最深的墨），
+     左「欢迎来到」小一号（浅一档的墨），一远一近，不并成一片同样大的字。
+     TRG 现在写在立书封面的第一道横线上，不单独占一行。 */
   function drawWelcomeText(k, g) {
     if (k <= 0.3) return;
     var vtext = '自习世界';
     var htext = '欢迎来到';
-    var vgap = g.vgap;
-    var vtop = g.vTop;
     var i;
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.font = '400 ' + g.vSize.toFixed(1) + 'px ' + FAM.serifCN;
+    /* 右列：自习世界（竖排，自上而下） */
+    setFont(ctx, '400 ' + g.vSize.toFixed(1) + 'px ' + FAM.serifCN);
     ctx.fillStyle = P.strong;
     for (i = 0; i < vtext.length; i++) {
       var a = smoothstep(0.40 + i * 0.07, 0.64 + i * 0.07, k);
       if (a <= 0.004) continue;
       ctx.globalAlpha = a;
-      ctx.fillText(vtext.charAt(i), g.vx, vtop + i * vgap);
+      ctx.fillText(vtext.charAt(i), g.vx, g.vTop + i * g.vgap);
     }
 
-    ctx.font = '400 ' + g.hSize.toFixed(1) + 'px ' + FAM.serifCN;
+    /* 左列：欢迎来到（竖排，小一号、浅一档） */
+    setFont(ctx, '400 ' + g.hSize.toFixed(1) + 'px ' + FAM.serifCN);
     ctx.fillStyle = P.line;
-    var hgap = g.hSize * 1.28;
-    var hx0 = g.hx - hgap * (htext.length - 1) / 2;
     for (i = 0; i < htext.length; i++) {
-      var b = smoothstep(0.48 + i * 0.06, 0.72 + i * 0.06, k);
+      var b = smoothstep(0.46 + i * 0.06, 0.70 + i * 0.06, k);
       if (b <= 0.004) continue;
       ctx.globalAlpha = b * 0.94;
-      ctx.fillText(htext.charAt(i), hx0 + i * hgap, g.hy);
-    }
-
-    var c = smoothstep(0.64, 0.92, k);
-    if (c > 0.004) {
-      ctx.globalAlpha = c * 0.85;
-      ctx.font = '500 ' + (g.hSize * 0.62).toFixed(1) + 'px ' + FAM.serifEN;
-      ctx.fillStyle = P.lineSoft;
-      var tgap = g.hSize * 0.82;
-      for (i = 0; i < 3; i++) {
-        ctx.fillText('TRG'.charAt(i), g.hx - tgap + i * tgap, g.hy + g.hSize * 1.55);
-      }
+      ctx.fillText(htext.charAt(i), g.hx, g.hTop + i * g.hgap);
     }
     ctx.globalAlpha = 1;
   }
 
-  /* withText 为假时只落图形 —— 开场动画收在「时钟 + 书本 + 笔」，
-     欢迎语留到最后（功能介绍四页看完）才出现 */
+  /* 图形下方那行小字：「正在进入自习世界……」。
+     没有按钮了，这行字就是这个界面唯一的行动提示；
+     逐字排是为了做出字距（canvas letter-spacing 支持还不齐）。 */
+  /* 一行拉开字距的居中文字（canvas 的 letter-spacing 支持还不齐，只能逐字画） */
+  function spacedText(txt, cxp, y, size, fam, tint, alpha, track) {
+    if (alpha <= 0.004) return;
+    setFont(ctx, '400 ' + size.toFixed(1) + 'px ' + fam);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = tint;
+    ctx.globalAlpha = alpha;
+    var total = 0, i;
+    for (i = 0; i < txt.length; i++) total += ctx.measureText(txt.charAt(i)).width + track;
+    total -= track;
+    var x = cxp - total / 2;
+    for (i = 0; i < txt.length; i++) {
+      var ch = txt.charAt(i);
+      ctx.fillText(ch, x, y);
+      x += ctx.measureText(ch).width + track;
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* 图形下方两行小字：第一行是「正在进入自习世界……」（没有按钮了，
+     这行就是这屏唯一的行动提示），第二行跟着提示重看入口。 */
+  function drawProgress(k, g) {
+    var a = smoothstep(0.74, 0.96, k);
+    if (a > 0.004) {
+      spacedText('正在进入自习世界……', cx, g.textY, g.textSize, FAM.sansCN, P.lineSoft, a * 0.82, g.textSize * 0.20);
+    }
+    var b = smoothstep(0.86, 1.06, k);
+    if (b > 0.004) {
+      spacedText('稍后可在设置重新预览动画', cx, g.hintY, g.hintSize * 0.80, FAM.sansCN,
+        P.lineSoft, b * 0.52, g.hintSize * 0.15);
+    }
+  }
+
+  /* withText 为假时只落四件静物，欢迎语留到功能介绍四页看完才出现。
+     绘制顺序 = 层级，从下往上：秒表（垫底）→ 书（盖住秒表左下）→
+     计算器（盖住秒表下半、压住书右下角）→ 铅笔（压在计算器右下角）。 */
+  var ART_ORDER = ['watch', 'standBook', 'calc', 'pencil'];
+  var ART_DRAW = {
+    standBook: drawStandBook, watch: drawWatch,
+    calc: drawCalc, pencil: drawPencil
+  };
+
+  /* 接地阴影：整组静物下方一片很淡的椭圆软影。没有它，物件像是贴在纸上；
+     有了它才像「摆在桌面上」—— 这是 flat-lay 摄影最关键的一层。 */
+  function drawDeskShadow(g, k) {
+    var a = smoothstep(0.04, 0.46, k);
+    if (a <= 0.004) return;
+    var s = clamp(SCENE.shadow / 100, 0, 1);
+    var rad = (SCENE.light + 180) * Math.PI / 180;
+    ctx.save();
+    ctx.translate(g.gcx + Math.cos(rad) * g.R * 0.05, g.gcy + g.R * 0.64 + Math.sin(rad) * g.R * 0.05);
+    ctx.scale(g.R * 1.03, g.R * 0.52);
+    var grd = ctx.createRadialGradient(0, 0, 0.05, 0, 0, 1);
+    var ink = P === PAL.dark ? '0,0,0' : '18,38,60';
+    grd.addColorStop(0, 'rgba(' + ink + ',' + ((0.05 + 0.15 * s) * a) + ')');
+    grd.addColorStop(0.50, 'rgba(' + ink + ',' + ((0.025 + 0.075 * s) * a) + ')');
+    grd.addColorStop(1, 'rgba(' + ink + ',0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(0, 0, 1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function renderForge(k, withText) {
     var g = finalGeo();
     var ga = 1 - smoothstep(0.0, 0.22, k);
     if (ga > 0.004) glow(cx, cy, 4.5 * scale, ga);
-    drawDial(k, g);
-    drawBook(k, g);
-    drawPen(k, g);
-    if (withText) drawWelcomeText(k, g);
+    drawDeskShadow(g, k);
+    for (var i = 0; i < ART_ORDER.length; i++) ART_DRAW[ART_ORDER[i]](k, g);
+    if (withText) {
+      drawWelcomeText(k, g);
+      drawProgress(k, g);
+    }
+  }
+
+  /* 自测用（window.__AUDIT__ = true 才生效）：把每一件静物单独画一遍，
+     按像素算出它真正的包围盒 —— 靠看截图判断「有没有压在一起」不可靠。
+     返回 { book:{x0,y0,x1,y1}, ..., canvas:{w,h} }，单位是 CSS px。 */
+  function artAudit() {
+    if (!window.__AUDIT__ || !cv) return null;
+    sizeOf();
+    var g = finalGeo(), out = {}, i;
+    for (i = 0; i < ART_ORDER.length; i++) {
+      var name = ART_ORDER[i];
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+      ART_DRAW[name](1, g);
+      var img = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, idx = 3;
+      for (var y = 0; y < cv.height; y++) {
+        for (var x = 0; x < cv.width; x++, idx += 4) {
+          if (img[idx] > 6) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+        }
+      }
+      out[name] = x1 < 0 ? null : {
+        x0: Math.round(x0 / dpr), y0: Math.round(y0 / dpr),
+        x1: Math.round((x1 + 1) / dpr), y1: Math.round((y1 + 1) / dpr)
+      };
+    }
+    out.canvas = { w: W, h: H };
+    drawStatic();
+    return out;
   }
 
   function drawStatic() {
@@ -1154,8 +1528,9 @@
       if (phase !== 3) { phase = 3; enterCollapse(); }
       renderCollapse(t - t3);
     } else {
-      var k = clamp((t - t4) / P_FORGE, 0, 1);
-      renderForge(k);
+      var k = clamp((t - t4) / P_BRIDGE, 0, 1);
+      phase = 4;
+      renderBridge(t - t4);
       if (k >= 1) { finish(); return; }
     }
     raf = requestAnimationFrame(frame);
@@ -1168,18 +1543,28 @@
     finished = true; playing = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     welcomeShown = false;
-    drawStatic();
+    /* 开场结尾不再定格静物（和欢迎页同一幅画，重复）：
+       衔接幕已把光点熄灭、画面放空，功能介绍页自己从纸底淡入 */
+    if (ctx && W) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+    }
     if (timer) { clearInterval(timer); timer = null; }
     /* 这里不收尾：先去过四页功能介绍，欢迎页放到最后（见 showWelcome） */
     document.dispatchEvent(new CustomEvent('study:intro-done'));
   }
 
-  /* 功能介绍四页看完后回来：把欢迎语 + 「开始专注自习」按钮补上 */
+  /* 功能介绍四页看完后回来：补上欢迎语，定格 3 秒自动进主界面。
+     v2.1.0：这一屏不再有「开始专注自习」按钮 —— 停留 3 秒自己走，
+     界面上不写倒计时，只在角落留一句「稍后可在设置重新预览动画」。 */
   function showWelcome() {
     if (!cv) return;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     playing = false; finished = true; welcomeShown = true;
-    if (root) root.classList.remove('touring');
+    /* 先挂 obFinal 再摘 touring：两条规则都把「跳过动画」提示压成 0，
+       无缝衔接不留空窗 —— 否则提示会闪一下再淡出；
+       欢迎语 / 署名的淡入也跟着过渡提前开始，更顺。 */
+    if (root) { root.classList.add('obFinal'); root.classList.remove('touring'); }
     sizeOf();
     var t0 = performance.now(), DUR = 780;
     function step(now) {
@@ -1193,6 +1578,11 @@
       if (root) root.classList.add('obFinal');
       if (timer) clearInterval(timer);
       timer = setInterval(drawStatic, 1000);
+      if (holdTimer) clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        holdTimer = null;
+        document.dispatchEvent(new CustomEvent('study:welcome-done'));
+      }, HOLD_MS);
     }
     raf = requestAnimationFrame(step);
   }
@@ -1201,6 +1591,7 @@
     playing = false; finished = false; phase = -1; welcomeShown = false;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (timer) { clearInterval(timer); timer = null; }
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     if (root) root.classList.remove('obFinal');
     if (ctx && W) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1232,9 +1623,12 @@
     raf = requestAnimationFrame(frame);
   }
 
+  var pendingPlay = null;
   function play(opts) {
     var o = opts || {};
-    if (!cv) return;
+    /* 引导可能比 intro.js 的 init 更早被调用（app.js 在解析阶段就 init 了），
+       这时画布还没取到，先把请求记下来，init 完成后立刻补上。 */
+    if (!cv) { pendingPlay = o; return; }
     stop();
     if (root) root.classList.remove('obFinal');
     if (o.reduced) { sizeOf(); buildCloud(); finish(); return; }
@@ -1282,10 +1676,14 @@
     setTimeout(function () {
       if (root && root.classList.contains('show') && !finished) warmFonts();
     }, 420);
+    if (pendingPlay) { var o = pendingPlay; pendingPlay = null; play(o); }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.StudyIntro = { play: play, finish: finish, stop: stop, showWelcome: showWelcome };
+  window.StudyIntro = {
+    play: play, finish: finish, stop: stop, showWelcome: showWelcome,
+    artAudit: artAudit
+  };
 })();
