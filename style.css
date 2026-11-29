@@ -36,6 +36,30 @@
 @font-face { font-family: 'Jost'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('assets/fonts/jost-variable.woff2?v=fonts1') format('woff2'); }
 @font-face { font-family: 'Nunito Sans'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('assets/fonts/nunito-sans-variable.woff2?v=fonts1') format('woff2'); }
 
+/* ===== 引导页词云字体（v2.1 起）=====
+   中文衬线 / 中文黑体 / 日文衬线黑体 / 韩文衬线黑体各一套。
+   文件是按 intro.js 词库实际用到的 370 余字生成的**字形子集**（每个几十 KB）——
+   Noto Serif SC 全量 25MB，整份塞进网页会拖死首屏。
+   改过 intro.js 的词库后重新生成：python tests/tools/subset-intro-fonts.py
+   授权：Noto 系列 SIL OFL 1.1（assets/fonts/OFL-noto-cjk.txt）；
+        阿里妈妈方圆体为官方免费商用字体。
+   商业字体（华文中宋 / 方正大标宋 / 汉仪玄宋 / 也字工厂港风宋 / 经典粗宋 /
+   康熙字典体 / TT Commons / Times New Roman）不在此分发，
+   只在 intro.js 的字体栈里引用系统名：本机装了用原版，没装自动回退到这里的子集。 */
+@font-face { font-family: 'Intro Serif CN'; font-style: normal; font-weight: 300; font-display: swap; src: url('assets/fonts/intro-serif-cn-300.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif CN'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-serif-cn-400.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif CN'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/intro-serif-cn-500.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif CN'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/intro-serif-cn-700.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif CN'; font-style: normal; font-weight: 900; font-display: swap; src: url('assets/fonts/intro-serif-cn-900.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Sans CN'; font-style: normal; font-weight: 300; font-display: swap; src: url('assets/fonts/intro-sans-cn-300.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Sans CN'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/intro-sans-cn-500.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Sans CN'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/intro-sans-cn-700.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif JP'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-serif-jp-400.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif JP'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/intro-serif-jp-700.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Sans JP'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-sans-jp-400.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Serif KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-serif-kr-400.woff2?v=fonts2') format('woff2'); }
+@font-face { font-family: 'Intro Sans KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-sans-kr-400.woff2?v=fonts2') format('woff2'); }
+
 /* ===== CSS 变量 ===== */
 :root {
   /* 默认字体：全面嵌入 HarmonyOS Sans SC */

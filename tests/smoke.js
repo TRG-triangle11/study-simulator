@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.0.1', () => assert.strictEqual(U.VERSION, '2.0.1'));
+check('版本号为 2.1.0', () => assert.strictEqual(U.VERSION, '2.1.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -705,7 +705,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.0.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -806,7 +806,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.0.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.1.0', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']
@@ -1062,9 +1062,11 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(css.includes('#onboard.obFinal .obWelcome') && css.includes('#obCanvas {'), '定格态 / 画布样式缺失');
   assert.ok(css.includes('font-size: 16px; font-weight: 700;'), '竖滑块标注字重未调细');
   assert.ok(app.includes('window.StudyIntro.play({ reduced: REDUCED })'), '引导动画未接入减少动效偏好');
-  // 词库要够密集（原来只有 19 个词）
+  // 词库要多语言 + 够密集
   const words = (intro.match(/\['[^']+',\s*[0-4]/g) || []).length;
-  assert.ok(words >= 150, '词云条目不足，实际 ' + words);
+  assert.ok(words >= 260, '词云条目不足，实际 ' + words);
+  assert.ok(intro.includes('var CN =') && intro.includes('var EN =') && intro.includes('var JP =')
+    && intro.includes('var KR ='), '缺中 / 英 / 日 / 韩词库');
   // 五幕：平面词云 → 流动 → 聚球 → 收成光点 → 展开成图形
   ['function buildCloud(', 'function renderFlow(', 'function renderSphere(',
     'function renderCollapse(', 'function renderForge('].forEach((fn) => {
@@ -1074,19 +1076,29 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   ['function drawDial(', 'function drawBook(', 'function drawPen('].forEach((fn) => {
     assert.ok(intro.includes(fn), '终态缺学习元素 ' + fn);
   });
-  // 性能：词云分三档预渲染成离屏位图 + 每帧仅 drawImage；球用批量 path
-  assert.ok(intro.includes('layerCv.push(c)') && intro.includes('drawImage(layerCv[idx]'),
-    '词云未改为分层离屏预渲染，流动会卡顿');
-  assert.ok(intro.includes('function layerOffset(') && intro.includes('function drawLayer('),
-    '缺分层流动（画面固定、文字流动）实现');
+  // 成带滚动：每条带一张离屏位图，整条横向循环 + 纵向漂移；带内网格避让，字不压字
+  assert.ok(intro.includes('function makeBand(') && intro.includes('function drawBand(')
+    && intro.includes('function drawScene('), '缺成带滚动（画面固定、文字流动）实现');
+  assert.ok(intro.includes('ctx.drawImage(b.cv') && intro.includes('wrap(b.phase + b.speed'),
+    '带未按离屏位图循环绘制，会逐字 fillText 卡顿');
+  assert.ok(intro.includes('function fits(px, py, w, h)') && intro.includes('function mark(px, py, w, h)'),
+    '缺带内碰撞检测（文字会互相覆盖）');
+  assert.ok(intro.includes('bw * 0.37'), '缺同组第 2 条带的 37% 相位错位');
+  assert.ok(intro.includes('Math.sin(tAbs * 0.001 * b.freq + b.ph)'),
+    '缺纵向漂移（除横向外还要有竖向移动）');
+  assert.ok(/var target = base \* lineScale \* rand\(1\.7, 3\.9\)/.test(intro)
+    && intro.includes('clamp(target / Math.max(1, tw0), 0.72, 1.58)'),
+    '行内字号没按目标词宽浮动，会出现整屏一样大的字');
+  assert.ok(intro.includes('function fontMetric(') && intro.includes('actualBoundingBoxAscent'),
+    '缺真实字形度量（中文 em 框 ≠ 字形框，会顶出画布）');
   assert.ok(intro.includes('function drawDots(') && intro.includes('ctx.beginPath();\n      for (var q = 0'),
     '粒子未批量绘制');
-  assert.ok(intro.includes('function fillRows') || intro.includes('逐行扫描密排'),
-    '小词未用行扫描填满');
-  // 浅色底 + 单一蓝色系，字体三种混排
+  // 字体族多套：中文衬线 / 黑体、日韩衬线黑体、英文衬线无衬线
+  ['serifCN', 'sansCN', 'serifJP', 'sansJP', 'serifKR', 'sansKR', 'serifEN', 'sansEN'].forEach((k) => {
+    assert.ok(intro.includes(k + ':'), '字体栈缺 ' + k);
+  });
+  // 浅色底 + 单一蓝色系
   assert.ok(css.includes('background: radial-gradient(ellipse at 50% 38%, #fbfdff'), '引导页仍是深色底');
-  assert.ok(intro.includes("var SERIF =") && intro.includes("var SANS =") && intro.includes("var GEO ="),
-    '字体未做多族混排');
   assert.ok(intro.includes("'#15334f'") && intro.includes("'#24557d'") && intro.includes("'#3a7fae'"),
     '蓝色系墨色分档缺失');
   assert.ok(intro.includes("'v'"), '词云缺竖排词');
@@ -1094,6 +1106,36 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
   assert.ok(intro.includes('var vtext =') && intro.includes('var htext ='), '欢迎语未做横竖混排');
   assert.ok(intro.includes('GOLDEN') && intro.includes('performance.now()'), '缺少黄金角球面或动画时钟');
   assert.ok(read('sw.js').includes("'./intro.js?v="), 'intro.js 未加入 SW 离线外壳');
+});
+
+check('引导词云字体：字形子集体积 / 授权 / 离线外壳一致', () => {
+  const css = read('style.css'), sw = read('sw.js'), intro = read('intro.js');
+  const files = [
+    'intro-serif-cn-300', 'intro-serif-cn-400', 'intro-serif-cn-500',
+    'intro-serif-cn-700', 'intro-serif-cn-900',
+    'intro-sans-cn-300', 'intro-sans-cn-500', 'intro-sans-cn-700',
+    'intro-serif-jp-400', 'intro-serif-jp-700', 'intro-sans-jp-400',
+    'intro-serif-kr-400', 'intro-sans-kr-400'
+  ];
+  files.forEach((n) => {
+    const p = path.join(ROOT, 'assets/fonts', n + '.woff2');
+    assert.ok(fs.existsSync(p), '缺字体子集 ' + n);
+    const size = fs.statSync(p).size;
+    assert.ok(size > 4000 && size < 160000, n + ' 体积异常：' + size);
+    assert.ok(css.includes(n + '.woff2?v=fonts2'), 'style.css 未声明 ' + n);
+    assert.ok(sw.includes("'./assets/fonts/" + n + ".woff2?v=fonts2'"), 'sw.js SHELL 缺 ' + n);
+  });
+  assert.ok(css.includes("font-family: 'Intro Serif CN'") && css.includes("font-family: 'Intro Serif KR'"),
+    '缺词云字体族声明');
+  // 商业字体不得随包分发，只能在字体栈里引用系统名
+  assert.ok(!fs.existsSync(path.join(ROOT, 'assets/fonts/STZHONGS.TTF')), '商业字体不应入库');
+  ['"STZhongsong"', '"FZDaBiaoSong-B06S"', '"HYXuanSong 55S"', '"YEFONTGangFengSong"',
+    '"TpldKangXiDictTrial"', '"ToronoGlitchSerif H1 Heavy"', '"TT Commons"',
+    '"Times New Roman"', '"Batang"', '"Alimama FangYuanTi VF"'].forEach((n) => {
+    assert.ok(intro.includes(n), '字体栈缺系统 / 商用字体 ' + n);
+  });
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/fonts/OFL-noto-cjk.txt')), '缺 Noto OFL 授权文本');
+  assert.ok(fs.existsSync(path.join(ROOT, 'tests/tools/subset-intro-fonts.py')), '缺子集生成脚本');
 });
 
 check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景深 · 翻页）', () => {

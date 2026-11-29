@@ -1,5 +1,5 @@
 /**
- * sw.js — 自习模拟器 Service Worker (v2.0.1)
+ * sw.js — 自习模拟器 Service Worker (v2.1.0)
  *
  * 目标：装到手机主屏后离线也能打开、断网不白屏。
  * 策略：
@@ -15,7 +15,7 @@
  */
 'use strict';
 
-const VERSION = '2.0.1';
+const VERSION = '2.1.0';
 const CACHE = 'study-sim-' + VERSION;
 /* v1.7.3：壁纸等图片放独立媒体缓存，跨版本持久——
    版本更新只重建外壳缓存，不再把几十 MB 的壁纸一起清掉重新下载 */
@@ -28,16 +28,16 @@ const FONT_CACHE = 'study-sim-fonts';
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=2.0.1',
-  './util.js?v=2.0.1',
-  './db.js?v=2.0.1',
-  './sound.js?v=2.0.1',
-  './ambient.js?v=2.0.1',
-  './particles.js?v=2.0.1',
-  './window-rain.js?v=2.0.1',
-  './intro.js?v=2.0.1',
-  './tour.js?v=2.0.1',
-  './app.js?v=2.0.1',
+  './style.css?v=2.1.0',
+  './util.js?v=2.1.0',
+  './db.js?v=2.1.0',
+  './sound.js?v=2.1.0',
+  './ambient.js?v=2.1.0',
+  './particles.js?v=2.1.0',
+  './window-rain.js?v=2.1.0',
+  './intro.js?v=2.1.0',
+  './tour.js?v=2.1.0',
+  './app.js?v=2.1.0',
   './manifest.webmanifest',
   './assets/icons/app-icon-192.png',
   './assets/icons/app-icon-512.png',
@@ -66,7 +66,21 @@ const SHELL = [
   './assets/fonts/barlow-800.woff2?v=fonts1',
   './assets/fonts/barlow-900.woff2?v=fonts1',
   './assets/fonts/jost-variable.woff2?v=fonts1',
-  './assets/fonts/nunito-sans-variable.woff2?v=fonts1'
+  './assets/fonts/nunito-sans-variable.woff2?v=fonts1',
+  /* v2.1：引导页词云字体（按词库生成的字形子集，共约 600KB，见 tests/tools/subset-intro-fonts.py） */
+  './assets/fonts/intro-serif-cn-300.woff2?v=fonts2',
+  './assets/fonts/intro-serif-cn-400.woff2?v=fonts2',
+  './assets/fonts/intro-serif-cn-500.woff2?v=fonts2',
+  './assets/fonts/intro-serif-cn-700.woff2?v=fonts2',
+  './assets/fonts/intro-serif-cn-900.woff2?v=fonts2',
+  './assets/fonts/intro-sans-cn-300.woff2?v=fonts2',
+  './assets/fonts/intro-sans-cn-500.woff2?v=fonts2',
+  './assets/fonts/intro-sans-cn-700.woff2?v=fonts2',
+  './assets/fonts/intro-serif-jp-400.woff2?v=fonts2',
+  './assets/fonts/intro-serif-jp-700.woff2?v=fonts2',
+  './assets/fonts/intro-sans-jp-400.woff2?v=fonts2',
+  './assets/fonts/intro-serif-kr-400.woff2?v=fonts2',
+  './assets/fonts/intro-sans-kr-400.woff2?v=fonts2'
 ];
 
 self.addEventListener('install', (event) => {
