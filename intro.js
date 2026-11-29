@@ -41,8 +41,42 @@
     sansEN: '"TT Commons","Intro Sans CN","Jost","Helvetica Neue","Segoe UI",sans-serif'
   };
 
-  /* 墨色：单一蓝色系五档，靠明度分层 */
-  var INKS = ['#15334f', '#24557d', '#3a7fae', '#5d9dc7', '#84aecb'];
+  /* 墨色：单一蓝色系五档，靠明度分层。
+     深色模式把五档整体翻过来（纸变墨、墨变纸），明度关系不变，
+     这样同一套排版在深色底上仍然是「同中有异、异中有同」。 */
+  var PAL = {
+    light: {
+      ink: ['#15334f', '#24557d', '#3a7fae', '#5d9dc7', '#84aecb'],
+      line: '#24557d', lineSoft: '#3a7fae', strong: '#15334f',
+      glow: ['#3a7fae', '#24557d', '#15334f'],
+      dot: ['#8ab6d4', '#4889b5', '#235f8c'],
+      paper: '#f4f9fd'
+    },
+    dark: {
+      ink: ['#e9f3fb', '#c8e0f1', '#a2c8e0', '#7aa8c8', '#537f9f'],
+      line: '#b9d6e9', lineSoft: '#8fbcd8', strong: '#eaf5fd',
+      glow: ['#7fb4d8', '#b9d6e9', '#eaf5fd'],
+      dot: ['#a9cbe2', '#7fb0d0', '#d6e9f6'],
+      paper: '#0b131a'
+    }
+  };
+  var P = PAL.light;
+
+  /* 跟随系统深浅色：优先读 <html data-theme>（index.html 头部就写好了，不会闪），
+     读不到再问 matchMedia。 */
+  function prefDark() {
+    var de = document.documentElement;
+    var t = de && de.getAttribute ? de.getAttribute('data-theme') : null;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function usePalette() { P = prefDark() ? PAL.dark : PAL.light; }
+  function mix(hex, a) {
+    var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ',' + g2 + ',' + b2 + ',' + a + ')';
+  }
 
   /* ===== 词库 =====
      数字 = 权重（0 最大、3 最小），'v' = 竖排。
@@ -142,6 +176,7 @@
   var raf = null, timer = null, startedAt = 0, phase = -1, finished = false, playing = false;
   var root = null, fontsReady = false, warmStarted = false, groupSeed = 0;
   var welcomeShown = false;   // 欢迎语与「开始专注自习」按钮只在 tour 结束后才出现
+  var lastBuildMs = 0;        // 词云排版耗时（自测与性能回归用）
 
   function rand(a, b) { return a + Math.random() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -152,10 +187,29 @@
   }
   function wrap(v, m) { v = v % m; return v < 0 ? v + m : v; }
 
+  /* 量字宽：按 100px 量一次再按比例折算。
+     直接按目标字号量看起来更准，但每个字的字号都不一样，浏览器每次都要
+     重新解析那一长串字体栈（十几款家族 + 各自的 unicode-range 子集），
+     实测一次要 0.7ms —— 排一屏词云就卡掉半秒。100px 的 font 字符串只有几十个，
+     命中缓存后一次几十微秒。字宽随字号线性变化，折算误差 < 0.1px。 */
+  var W100 = {}, _probeFont = '';
+  /* 给探针/位图设置字体前先比一次：给 canvas 的 font 赋值要把整串字体栈
+     重新解析 + 匹配一遍（十几款家族），一次将近 1ms，重复赋值纯属浪费。 */
+  function setFont(target, font) {
+    if (target.__f === font) return;
+    target.__f = font;
+    target.font = font;
+  }
   function measure(text, size, weight, fam) {
-    if (!probe) probe = document.createElement('canvas').getContext('2d');
-    probe.font = weight + ' ' + size.toFixed(1) + 'px ' + fam;
-    return probe.measureText(text).width;
+    var key = weight + '|' + text + '|' + fam;
+    var w = W100[key];
+    if (w === undefined) {
+      if (!probe) probe = document.createElement('canvas').getContext('2d');
+      setFont(probe, weight + ' 100px ' + fam);
+      w = probe.measureText(text).width;
+      W100[key] = w;
+    }
+    return w * size / 100;
   }
 
   /* 真实字形上下沿：中文字体的 em 框远大于字形框，用 size*1.16 估算会让大字顶出
@@ -188,18 +242,19 @@
 
   /* ---------- 画布与尺寸 ---------- */
   function sizeOf() {
+    usePalette();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(320, window.innerWidth || 1280);
     H = Math.max(400, window.innerHeight || 800);
     cx = W / 2; cy = H / 2;
-    scale = clamp(Math.min(W, H) / 640, 0.66, 1.42);
+    scale = clamp(Math.min(W, H) / 620, 0.70, 1.5);
 
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
     cv.style.width = W + 'px';
     cv.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cloudDpr = Math.min(1.75, dpr);
+    cloudDpr = Math.min(1.5, dpr);
   }
 
   function famFor(lang, serif) {
@@ -288,14 +343,15 @@
     var wts = weightsFor(lang);
     var wMain = wts[Math.floor(Math.random() * wts.length)];
     var wAlt = wts[Math.floor(Math.random() * wts.length)];
-    var inkMain = INKS[1 + Math.floor(Math.random() * 3)];
-    var inkAlt = Math.random() < 0.5 ? INKS[0] : INKS[4];
+    var inkMain = P.ink[1 + Math.floor(Math.random() * 3)];
+    var inkAlt = Math.random() < 0.5 ? P.ink[0] : P.ink[4];
 
     function weightOf() { return Math.random() < 0.72 ? wMain : wAlt; }
     function famOf() { return Math.random() < 0.82 ? fam : famAlt; }
     function inkOf() { return Math.random() < 0.7 ? inkMain : inkAlt; }
 
     function push(text, size, weight, f, vertical, px, py) {
+      size = Math.round(size * 2) / 2;      // 0.5px 量化：绘制时 font 字符串可以复用
       var mv = fontMetric(size, weight, f);
       var lh = (mv.asc + mv.desc) * 1.04;
       var tw = vertical ? lh * 1.02 : measure(text, size, weight, f);
@@ -334,7 +390,7 @@
     for (i = 0; i < items.length; i++) maxV = Math.max(maxV, items[i].h / 2);
     var lineGap = base * 1.45;
     var rows = (maxV > lineGap * 0.55) ? 2 : 1;
-    if (bi % 4 === 2) rows = 3;
+    if (bi % 5 === 2) rows = 3;
 
     var yLevels = [0];
     if (rows === 2) yLevels = [-lineGap * 0.5, lineGap * 0.5];
@@ -405,9 +461,16 @@
     g.setTransform(cloudDpr, 0, 0, cloudDpr, 0, 0);
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
-    for (i = 0; i < items.length; i++) {
-      var it = items[i];
-      g.font = it.weight + ' ' + it.size.toFixed(1) + 'px ' + it.font;
+    /* 按「字重 + 字体 + 字号」排序后再画：文字都是不透明的，先后顺序不影响结果，
+       但同一串字体可以连着一气画完，省掉几百次 ctx.font 赋值（每次近 1ms）。 */
+    var queue = items.slice().sort(function (p, q) {
+      var ka = p.weight + '|' + p.font + '|' + p.size;
+      var kb = q.weight + '|' + q.font + '|' + q.size;
+      return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    });
+    for (i = 0; i < queue.length; i++) {
+      var it = queue[i];
+      setFont(g, it.weight + ' ' + it.size.toFixed(1) + 'px ' + it.font);
       g.fillStyle = it.color;
       var half = (it.asc - it.desc) / 2;
       if (it.vertical) {
@@ -435,30 +498,47 @@
     };
   }
 
-  function buildCloud() {
+  /* ---------- 词云：按帧分批构建 ----------
+     一屏词云的排版 + 绘制要 500~700ms（每个字都要过一遍字体栈再栅格化），
+     一口气做完会明显卡住一次。改成每帧只做 ~7ms、边淡入边往外铺：
+     淡入本身有 0.7 秒，等不透明度上来时云已经铺满了，中间不会卡。 */
+  var cloudJob = null;
+
+  function cloudBegin() {
     bands = []; dots = []; usage = {};
     groupSeed++;
     var pad = clamp(W * 0.055, 26, 110);
-    var bw = Math.round(W + pad * 2);
-    var y = 9;
-    var bi = 0;
+    cloudJob = { pad: pad, bw: Math.round(W + pad * 2), y: 9, bi: 0, t0: performance.now() };
+  }
 
-    while (y < H + 2 && bi < 90) {
-      var c = SEQ[bi % SEQ.length];
-      var base = (14 + 12 * c) * scale;
-      var lang = LANG_SEQ[bi % LANG_SEQ.length];
-      var band = makeBand(y, base, lang, bw, pad, bi);
-      if (!band) { y += base * 1.3; bi++; continue; }
+  /* 返回 true 表示已全部建完 */
+  function cloudStep(budgetMs) {
+    var j = cloudJob;
+    if (!j) return true;
+    var t0 = performance.now();
+    while (j.y < H + 2 && j.bi < 90) {
+      var c = SEQ[j.bi % SEQ.length];
+      var base = (15.5 + 13 * c) * scale;
+      var lang = LANG_SEQ[j.bi % LANG_SEQ.length];
+      var band = makeBand(j.y, base, lang, j.bw, j.pad, j.bi);
+      if (!band) { j.y += base * 1.3; j.bi++; continue; }
       bands.push(band);
-      y += band.h;
-      bi++;
+      j.y += band.h;
+      j.bi++;
+      if (performance.now() - t0 >= budgetMs) return false;
     }
+    cloudFinish(j);
+    cloudJob = null;
+    return true;
+  }
 
+  function cloudFinish(j) {
+    var bw = j.bw;
     /* 粒子源：每个词给 1~3 颗，从笔画里散出来的光 */
     for (var i = 0; i < bands.length; i++) {
       var b = bands[i];
-      for (var j = 0; j < b.items.length; j++) {
-        var it = b.items[j];
+      for (var jj = 0; jj < b.items.length; jj++) {
+        var it = b.items[jj];
         var cnt = it.h > scale * 34 ? 2 : 1;
         for (var k = 0; k < cnt; k++) {
           dots.push({
@@ -485,6 +565,7 @@
       if (d.x > W) d.x -= bb.bw;      // 屏幕外的点收进来
       d.y = clamp(d.y, 0, H);
     }
+    lastBuildMs = Math.round(performance.now() - j.t0);
     if (window.__AUDIT__) {
       window.__introAudit = function () {
         var bad = 0, worst = 0, pairs = [], k, a, b2;
@@ -509,9 +590,9 @@
           for (a = 0; a < qq.items.length; a++) qt = Math.min(qt, qq.y + qq.mid + qq.items[a].y - qq.items[a].h / 2);
           if (qt - pb < 2) cross++;
         }
-        var n = 0, minTop = 1e9, maxBot = -1e9, minBandTop = 1e9;
+        var n2 = 0, minTop = 1e9, maxBot = -1e9, minBandTop = 1e9;
         for (k = 0; k < bands.length; k++) {
-          n += bands[k].items.length;
+          n2 += bands[k].items.length;
           if (bands[k].y < minBandTop) minBandTop = bands[k].y;
           for (a = 0; a < bands[k].items.length; a++) {
             var it0 = bands[k].items[a];
@@ -519,12 +600,19 @@
             maxBot = Math.max(maxBot, bands[k].y + bands[k].mid + it0.y + it0.h / 2);
           }
         }
-        return { bands: bands.length, items: n, overlap: bad, worstArea: Math.round(worst),
-          pairs: pairs, bandsTooClose: cross, firstBandY: Math.round(minBandTop * 10) / 10,
+        return { bands: bands.length, items: n2, overlap: bad, worstArea: Math.round(worst),
+          buildMs: lastBuildMs, pairs: pairs, bandsTooClose: cross,
+          firstBandY: Math.round(minBandTop * 10) / 10,
           minScreenTop: Math.round(minTop * 10) / 10, maxScreenBot: Math.round(maxBot),
-          screenH: H };
+          pending: !!cloudJob, screenH: H };
       };
     }
+  }
+
+  /* 同步版：resize / 跳过动画时需要立刻拿到完整词云 */
+  function buildCloud() {
+    cloudBegin();
+    cloudStep(1e9);
   }
 
   /* ---------- 绘制：整条带横向循环 + 纵向漂移 ----------
@@ -551,14 +639,16 @@
   }
 
   /* ---------- 第 1 幕：整屏词云淡入 ---------- */
-  function renderCloudIn(t) {
+  function renderCloudIn(t, tAbs) {
     var k = clamp(t / P_IN, 0, 1);
-    drawScene(t * 0.35, smoothstep(0, 0.6, k), 1.05 - 0.05 * easeInOut(k));
+    drawScene(tAbs, smoothstep(0, 0.6, k), 1.05 - 0.05 * easeInOut(k));
   }
 
-  /* ---------- 第 2 幕：画面固定，文字成带滚动 ---------- */
-  function renderFlow(t) {
-    drawScene(t, 1, 1);
+  /* ---------- 第 2 幕：画面固定，文字成带滚动 ----------
+     tAbs 必须是**从动画开始累计的绝对时间**：早先这里传的是「本幕内的时间」，
+     进入流动瞬间带偏移会跳回 0（约 0.7 秒的位移），看上去就是卡顿一下。 */
+  function renderFlow(t, tAbs) {
+    drawScene(tAbs, 1, 1);
   }
 
   /* ---------- 球面目标 ---------- */
@@ -574,7 +664,6 @@
     return { x: cx + px * R * persp * sh, y: cy + y * R * persp * sh, d: (pz + 1) / 2 };
   }
 
-  var DOT_COLORS = ['#8ab6d4', '#4889b5', '#235f8c'];
   var DOT_ALPHA = [0.6, 0.78, 0.94];
 
   function drawDots() {
@@ -594,7 +683,7 @@
         ctx.arc(arr[q], arr[q + 1], arr[q + 2], 0, TAU);
       }
       ctx.globalAlpha = DOT_ALPHA[b];
-      ctx.fillStyle = DOT_COLORS[b];
+      ctx.fillStyle = P.dot[b];
       ctx.fill();
     }
     ctx.globalAlpha = 1;
@@ -603,13 +692,13 @@
   function glow(x, y, r, a) {
     if (a <= 0.004) return;
     ctx.globalAlpha = a * 0.22;
-    ctx.fillStyle = '#3a7fae';
+    ctx.fillStyle = P.glow[0];
     ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, TAU); ctx.fill();
     ctx.globalAlpha = a * 0.55;
-    ctx.fillStyle = '#24557d';
+    ctx.fillStyle = P.glow[1];
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#15334f';
+    ctx.fillStyle = P.glow[2];
     ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1;
   }
@@ -658,40 +747,49 @@
   }
 
   /* ---------- 终态几何 ----------
-     宽屏（W/H ≥ 1.2）：图形组居中，文字「欢迎来到」在左、「自习世界」竖排在右，
-     三栏横向铺满屏幕，不再把内容堆在上半屏、下半屏空一大片。
-     窄屏 / 竖屏：图形在上、两组文字并排在下（横排偏左、竖排偏右）。 */
+     宽屏：时钟居中偏上，书本与笔在它下方一左一右「摊在桌面上」，
+     文字分列左右（左「欢迎来到 + TRG」、右「自习世界」竖排）。
+     窄屏：图形在上、两组文字并排在下。
+     书本和笔的位置都写进 geo（bx/by、px/py），三个元素作为一个整体居中。 */
   function finalGeo() {
     var m = Math.min(W, H);
     var wide = W / H >= 1.2;
-    var R, vSize, hSize, gy, vx, hx, hy, vgap, vTop;
+    var R, vSize, hSize, gy, vx, hx, hy, vgap, vTop, bx, by, px, py;
 
     if (wide) {
-      R = clamp(m * 0.21, 54, 158);
-      vSize = clamp(m * 0.108, 34, 96);
-      hSize = clamp(m * 0.060, 20, 52);
-      gy = cy - H * 0.03;
+      R = clamp(m * 0.20, 52, 152);
+      vSize = clamp(m * 0.106, 34, 94);
+      hSize = clamp(m * 0.058, 20, 50);
+      gy = cy - H * 0.075;
+      bx = cx - R * 0.98;
+      by = gy + R * 1.30;
+      px = cx + R * 0.90;
+      py = gy + R * 1.44;
       vgap = vSize * 1.18;
-      vTop = gy - vgap * 1.5;              // 四字整体以 gy 为中心
-      vx = Math.min(cx + W * 0.28, W - vSize * 0.7);
-      /* 「欢迎来到」贴着图形组左侧摆，既不压书本也不留缝 */
-      hx = cx - R * 2.30 - (hSize * 1.28 * 3) / 2 - 22;
-      hy = gy + hSize * 0.18;
+      vTop = gy - vgap * 1.48;                      // 四字整体以 gy 为中心
+      vx = cx + R * 2.10;
+      hx = cx - R * 1.00 - Math.max(120, hSize * 3.4);
+      hy = gy + hSize * 0.12;
     } else {
-      R = clamp(m * 0.21, 46, 124);
-      vSize = clamp(m * 0.105, 30, 80);
-      hSize = clamp(m * 0.058, 18, 46);
-      gy = H * 0.35;
+      R = clamp(m * 0.20, 46, 122);
+      vSize = clamp(m * 0.100, 28, 76);
+      hSize = clamp(m * 0.056, 18, 44);
+      gy = H * 0.245;
+      bx = cx - R * 0.94;
+      by = gy + R * 1.34;
+      px = cx + R * 1.00;
+      py = gy + R * 1.30;
       vgap = vSize * 1.18;
-      /* 竖排要落在按钮上方，同时让开右下角那支笔 */
-      vTop = Math.min(H * 0.50, H * 0.70 - vgap * 3);
-      vx = Math.max(cx + W * 0.19, cx + R * 1.45 + R * 0.62);
-      hx = cx - W * 0.20;
+      vTop = Math.min(H * 0.52, H * 0.72 - vgap * 3);   // 竖排底部必须留在按钮上方
+      vx = cx + W * 0.22;
+      hx = cx - W * 0.22;
       hy = vTop + vgap;
     }
     /* 别让文字顶出左右边缘 */
-    hx = Math.max(hx, hSize * 1.28 * 2 + 10);
-    vx = Math.min(vx, W - vSize * 0.62 - 8);
+    hx = Math.max(hx, hSize * 1.28 * 1.5 + 12);
+    vx = Math.min(vx, W - vSize * 0.62 - 10);
+    bx = Math.max(bx, R * 0.66);
+    px = Math.min(px, W - R * 0.9);
 
     return {
       wide: wide,
@@ -703,7 +801,11 @@
       vTop: vTop,
       vx: vx,
       hx: hx,
-      hy: hy
+      hy: hy,
+      bx: bx,
+      by: by,
+      px: px,
+      py: py
     };
   }
 
@@ -717,7 +819,7 @@
     ctx.lineJoin = 'round';
 
     ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = '#24557d';
+    ctx.strokeStyle = P.line;
     ctx.lineWidth = 2.2 * scale;
     ctx.beginPath();
     ctx.arc(dx, dy, R, -Math.PI / 2, -Math.PI / 2 + TAU * ringK);
@@ -725,7 +827,7 @@
 
     var tickK = smoothstep(0.20, 0.62, k);
     if (tickK > 0.002) {
-      ctx.strokeStyle = '#3a7fae';
+      ctx.strokeStyle = P.lineSoft;
       ctx.lineWidth = 1.7 * scale;
       for (var i = 0; i < 12; i++) {
         var grow = clamp((tickK - i / 12 * 0.55) / 0.45, 0, 1);
@@ -748,7 +850,7 @@
       var sa = now.getSeconds() / 60 * TAU - Math.PI / 2;
       ctx.lineCap = 'round';
       ctx.globalAlpha = 0.92 * handK;
-      ctx.strokeStyle = '#15334f';
+      ctx.strokeStyle = P.strong;
       ctx.lineWidth = 3.4 * scale;
       ctx.beginPath();
       ctx.moveTo(dx, dy);
@@ -762,7 +864,7 @@
       ctx.stroke();
 
       ctx.globalAlpha = 0.85 * handK;
-      ctx.strokeStyle = '#3a7fae';
+      ctx.strokeStyle = P.lineSoft;
       ctx.lineWidth = 1.4 * scale;
       ctx.beginPath();
       ctx.moveTo(dx, dy);
@@ -770,106 +872,200 @@
       ctx.stroke();
 
       ctx.globalAlpha = handK;
-      ctx.fillStyle = '#15334f';
+      ctx.fillStyle = P.strong;
       ctx.beginPath(); ctx.arc(dx, dy, 3 * scale, 0, TAU); ctx.fill();
     }
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
+  /* 书本：摊开的书，两页向中缝微微上扬；底部两层错位轮廓给出页堆厚度，
+     行宽逐行回收、行末留白，中缝一道书脊线 + 一片垂下来的书签。 */
   function drawBook(k, g) {
-    var bk = smoothstep(0.44, 0.82, k);
+    var bk = smoothstep(0.42, 0.82, k);
     if (bk <= 0.002) return;
     var R = g.R;
-    var by = g.gy + R * 0.62 + (1 - bk) * 10;
-    /* 书本是「以中心向左右各 bw」画的，总宽 2×bw —— 按总宽留出与时钟的间隙 */
-    var bw = R * (g.wide ? 0.52 : 0.42), bh = R * (g.wide ? 0.46 : 0.40);
-    var bx = Math.max(cx - R * (g.wide ? 1.78 : 1.66), bw + 18);
+    var bw = R * (g.wide ? 0.62 : 0.54);     // 单页宽度（总宽 2×bw）
+    var bh = R * (g.wide ? 0.58 : 0.50);
+    var bx = g.bx, by = g.by + (1 - bk) * 12;
 
     ctx.save();
     ctx.translate(bx, by);
-    ctx.globalAlpha = 0.86 * bk;
-    ctx.strokeStyle = '#24557d';
-    ctx.lineWidth = 1.9 * scale;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    ctx.beginPath();
-    ctx.moveTo(0, -bh * 0.34);
-    ctx.quadraticCurveTo(-bw * 0.5, -bh * 0.62, -bw, -bh * 0.36);
-    ctx.lineTo(-bw, bh * 0.34);
-    ctx.quadraticCurveTo(-bw * 0.5, bh * 0.10, 0, bh * 0.44);
-    ctx.quadraticCurveTo(bw * 0.5, bh * 0.10, bw, bh * 0.34);
-    ctx.lineTo(bw, -bh * 0.36);
-    ctx.quadraticCurveTo(bw * 0.5, -bh * 0.62, 0, -bh * 0.34);
+    function pagePath() {
+      ctx.beginPath();
+      ctx.moveTo(-bw, -bh * 0.26);
+      ctx.bezierCurveTo(-bw * 0.64, -bh * 0.46, -bw * 0.24, -bh * 0.44, 0, -bh * 0.24);
+      ctx.bezierCurveTo(bw * 0.24, -bh * 0.44, bw * 0.64, -bh * 0.46, bw, -bh * 0.26);
+      ctx.lineTo(bw, bh * 0.28);
+      ctx.bezierCurveTo(bw * 0.60, bh * 0.14, bw * 0.24, bh * 0.16, 0, bh * 0.34);
+      ctx.bezierCurveTo(-bw * 0.24, bh * 0.16, -bw * 0.60, bh * 0.14, -bw, bh * 0.28);
+      ctx.closePath();
+    }
+
+    /* 1) 页堆：下方两层错位轮廓 */
+    ctx.strokeStyle = P.line;
+    for (var s2 = 2; s2 >= 1; s2--) {
+      ctx.save();
+      ctx.translate(0, bh * 0.055 * s2);
+      ctx.globalAlpha = (0.26 - 0.05 * s2) * bk;
+      ctx.lineWidth = 1.3 * scale;
+      pagePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* 2) 封面轮廓 */
+    ctx.globalAlpha = 0.92 * bk;
+    ctx.strokeStyle = P.line;
+    ctx.lineWidth = 1.9 * scale;
+    pagePath();
     ctx.stroke();
 
-    ctx.globalAlpha = 0.7 * bk;
-    ctx.lineWidth = 1.3 * scale;
+    /* 3) 书脊：中线 + 两侧极淡的影 */
+    ctx.globalAlpha = 0.58 * bk;
+    ctx.lineWidth = 1.5 * scale;
     ctx.beginPath();
-    ctx.moveTo(0, -bh * 0.34);
-    ctx.lineTo(0, bh * 0.44);
+    ctx.moveTo(0, -bh * 0.24);
+    ctx.lineTo(0, bh * 0.34);
     ctx.stroke();
-
-    ctx.globalAlpha = 0.42 * bk;
+    ctx.globalAlpha = 0.22 * bk;
     ctx.lineWidth = 1.1 * scale;
-    for (var side = -1; side <= 1; side += 2) {
-      for (var i = 0; i < 3; i++) {
-        var w = bw * (0.62 - i * 0.09);
-        var yy = -bh * 0.12 + i * bh * 0.17;
+    for (var d = -1; d <= 1; d += 2) {
+      ctx.beginPath();
+      ctx.moveTo(d * bw * 0.045, -bh * 0.20);
+      ctx.quadraticCurveTo(d * bw * 0.075, bh * 0.05, d * bw * 0.05, bh * 0.30);
+      ctx.stroke();
+    }
+
+    /* 4) 两页各四行字：行宽逐行回收，行末不到页边 */
+    ctx.globalAlpha = 0.32 * bk;
+    ctx.lineWidth = 1.2 * scale;
+    for (var i = 0; i < 4; i++) {
+      var yy = -bh * 0.11 + i * bh * 0.125;
+      var lw = bw * (0.58 - i * 0.05);
+      for (var side = -1; side <= 1; side += 2) {
         ctx.beginPath();
-        ctx.moveTo(side * bw * 0.16, yy);
-        ctx.lineTo(side * (bw * 0.16 + w), yy);
+        ctx.moveTo(side * bw * 0.14, yy);
+        ctx.lineTo(side * (bw * 0.14 + lw), yy);
         ctx.stroke();
       }
     }
+
+    /* 5) 书签：从中缝垂下来一小截，打破左右对称 */
+    ctx.globalAlpha = 0.5 * bk;
+    ctx.lineWidth = 1.3 * scale;
+    ctx.strokeStyle = P.lineSoft;
+    ctx.beginPath();
+    ctx.moveTo(bw * 0.015, -bh * 0.16);
+    ctx.lineTo(bw * 0.10, -bh * 0.16);
+    ctx.lineTo(bw * 0.10, bh * 0.46);
+    ctx.lineTo(bw * 0.058, bh * 0.38);
+    ctx.lineTo(bw * 0.015, bh * 0.46);
+    ctx.closePath();
+    ctx.stroke();
+
     ctx.restore();
     ctx.globalAlpha = 1;
   }
 
+  /* 钢笔：笔尖（带缝、气孔、铱头）+ 握位 + 笔身 + 笔夹。
+     笔身用竖向渐变填充而不是一根粗线 —— 粗线放大后会被读成箭头。 */
   function drawPen(k, g) {
-    var pk = smoothstep(0.54, 0.9, k);
+    var pk = smoothstep(0.52, 0.92, k);
     if (pk <= 0.002) return;
     var R = g.R;
-    var px = cx + R * 1.45, py = g.gy + R * 0.55 + (1 - pk) * 10;
-    var len = R * 1.10;
+    var px = g.px, py = g.py + (1 - pk) * 12;
+    var L = R * 1.46;
+    var w = L * 0.078;
 
     ctx.save();
     ctx.translate(px, py);
-    ctx.rotate(-Math.PI * 0.31);
-    ctx.globalAlpha = 0.88 * pk;
-    ctx.strokeStyle = '#24557d';
-    ctx.lineCap = 'round';
+    ctx.rotate(-0.155);
+    ctx.globalAlpha = pk;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    ctx.lineWidth = 1.2 * scale;
-    ctx.fillStyle = '#24557d';
+    var grad = ctx.createLinearGradient(0, -w * 0.62, 0, w * 0.62);
+    grad.addColorStop(0, mix(P.line, 0.34));
+    grad.addColorStop(0.42, mix(P.line, 0.82));
+    grad.addColorStop(1, mix(P.line, 0.48));
+
+    /* 笔身：握位到笔尾，尾端收圆 */
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(-len * 0.52, 0);
-    ctx.lineTo(-len * 0.36, -len * 0.052);
-    ctx.lineTo(-len * 0.36, len * 0.052);
+    ctx.moveTo(-L * 0.12, -w * 0.34);
+    ctx.lineTo(L * 0.40, -w * 0.50);
+    ctx.quadraticCurveTo(L * 0.50, -w * 0.46, L * 0.50, 0);
+    ctx.quadraticCurveTo(L * 0.50, w * 0.46, L * 0.40, w * 0.50);
+    ctx.lineTo(-L * 0.12, w * 0.34);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
 
-    ctx.lineWidth = 5 * scale;
+    /* 握位：比笔身略细，末端两道环 */
     ctx.beginPath();
-    ctx.moveTo(-len * 0.36, 0);
-    ctx.lineTo(len * 0.46, 0);
-    ctx.stroke();
+    ctx.moveTo(-L * 0.30, -w * 0.30);
+    ctx.lineTo(-L * 0.12, -w * 0.34);
+    ctx.lineTo(-L * 0.12, w * 0.34);
+    ctx.lineTo(-L * 0.30, w * 0.30);
+    ctx.closePath();
+    ctx.fill();
 
-    ctx.lineWidth = 1.8 * scale;
-    ctx.globalAlpha = 0.72 * pk;
-    ctx.beginPath();
-    ctx.moveTo(len * 0.08, -len * 0.072);
-    ctx.lineTo(len * 0.40, -len * 0.072);
-    ctx.lineTo(len * 0.40, -len * 0.012);
-    ctx.stroke();
+    ctx.strokeStyle = P.line;
+    ctx.globalAlpha = pk * 0.7;
+    ctx.lineWidth = 1.1 * scale;
+    for (var ri = 0; ri < 2; ri++) {
+      var rx = -L * (0.255 - ri * 0.035);
+      ctx.beginPath();
+      ctx.moveTo(rx, -w * 0.33);
+      ctx.lineTo(rx, w * 0.33);
+      ctx.stroke();
+    }
 
-    ctx.globalAlpha = 0.8 * pk;
+    /* 笔尖：两侧内凹的锥形 + 中缝 + 气孔 + 铱头 */
+    ctx.globalAlpha = pk;
+    ctx.fillStyle = mix(P.strong, 0.92);
     ctx.beginPath();
-    ctx.moveTo(len * 0.46, -len * 0.055);
-    ctx.lineTo(len * 0.46, len * 0.055);
+    ctx.moveTo(-L * 0.50, 0);
+    ctx.quadraticCurveTo(-L * 0.44, -w * 0.14, -L * 0.30, -w * 0.40);
+    ctx.lineTo(-L * 0.30, w * 0.40);
+    ctx.quadraticCurveTo(-L * 0.44, w * 0.14, -L * 0.50, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = P.paper;
+    ctx.lineWidth = Math.max(0.9, 1.1 * scale);
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.485, 0);
+    ctx.lineTo(-L * 0.345, 0);
+    ctx.stroke();
+    ctx.fillStyle = P.paper;
+    ctx.beginPath();
+    ctx.arc(-L * 0.325, 0, w * 0.115, 0, TAU);
+    ctx.fill();
+
+    /* 笔夹：细长条 + 圆头，压在笔身上方 */
+    ctx.globalAlpha = pk * 0.85;
+    ctx.strokeStyle = P.strong;
+    ctx.lineWidth = Math.max(1.1, 1.5 * scale);
+    ctx.beginPath();
+    ctx.moveTo(L * 0.06, -w * 0.46);
+    ctx.quadraticCurveTo(L * 0.30, -w * 0.66, L * 0.42, -w * 0.56);
+    ctx.stroke();
+    ctx.fillStyle = P.strong;
+    ctx.beginPath();
+    ctx.arc(L * 0.42, -w * 0.56, Math.max(1.4, 1.7 * scale), 0, TAU);
+    ctx.fill();
+
+    /* 笔身一道高光，避免整体显得又平又黑 */
+    ctx.globalAlpha = pk * 0.35;
+    ctx.strokeStyle = P.paper;
+    ctx.lineWidth = Math.max(1.2, 1.9 * scale);
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.08, -w * 0.20);
+    ctx.lineTo(L * 0.36, -w * 0.28);
     ctx.stroke();
 
     ctx.restore();
@@ -888,7 +1084,7 @@
     ctx.textBaseline = 'middle';
 
     ctx.font = '400 ' + g.vSize.toFixed(1) + 'px ' + FAM.serifCN;
-    ctx.fillStyle = '#15334f';
+    ctx.fillStyle = P.strong;
     for (i = 0; i < vtext.length; i++) {
       var a = smoothstep(0.40 + i * 0.07, 0.64 + i * 0.07, k);
       if (a <= 0.004) continue;
@@ -897,7 +1093,7 @@
     }
 
     ctx.font = '400 ' + g.hSize.toFixed(1) + 'px ' + FAM.serifCN;
-    ctx.fillStyle = '#24557d';
+    ctx.fillStyle = P.line;
     var hgap = g.hSize * 1.28;
     var hx0 = g.hx - hgap * (htext.length - 1) / 2;
     for (i = 0; i < htext.length; i++) {
@@ -911,7 +1107,7 @@
     if (c > 0.004) {
       ctx.globalAlpha = c * 0.85;
       ctx.font = '500 ' + (g.hSize * 0.62).toFixed(1) + 'px ' + FAM.serifEN;
-      ctx.fillStyle = '#3a7fae';
+      ctx.fillStyle = P.lineSoft;
       var tgap = g.hSize * 0.82;
       for (i = 0; i < 3; i++) {
         ctx.fillText('TRG'.charAt(i), g.hx - tgap + i * tgap, g.hy + g.hSize * 1.55);
@@ -941,6 +1137,7 @@
 
   function frame(now) {
     if (!playing) return;
+    if (cloudJob) cloudStep(7);      // 每帧最多 7ms，剩下的下一帧继续
     var t = now - startedAt;
     var t1 = P_IN, t2 = t1 + P_FLOW, t3 = t2 + P_SPHERE, t4 = t3 + P_COLLAPSE;
 
@@ -948,9 +1145,9 @@
     ctx.clearRect(0, 0, W, H);
 
     if (t < t1) {
-      renderCloudIn(t);
+      renderCloudIn(t, t);
     } else if (t < t2) {
-      renderFlow(t - t1);
+      renderFlow(t - t1, t);
     } else if (t < t3) {
       renderSphere(t - t2, t);
     } else if (t < t4) {
@@ -1029,7 +1226,7 @@
 
   function start() {
     sizeOf();
-    buildCloud();
+    cloudBegin();          // 只建空壳，词的排版交给 frame 一帧补一点
     playing = true; finished = false; phase = 0;
     startedAt = performance.now();
     raf = requestAnimationFrame(frame);
@@ -1063,6 +1260,14 @@
     if (finished) { sizeOf(); buildCloud(); drawStatic(); }
     else finish();
   }
+  /* 系统在深浅色之间切换：线稿与墨色要跟着翻。
+     动画进行中不重建（只有几秒，重建反而会闪），定格后直接重画。 */
+  function onTheme() {
+    usePalette();
+    if (!root || !root.classList.contains('show')) return;
+    if (root.classList.contains('touring')) return;
+    if (finished) { sizeOf(); drawStatic(); }
+  }
 
   function init() {
     cv = document.getElementById('obCanvas');
@@ -1072,6 +1277,7 @@
     cv.addEventListener('click', finish);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    document.addEventListener('study:theme', onTheme);
     /* 首次访问才预热字体，老用户不白下这 300KB */
     setTimeout(function () {
       if (root && root.classList.contains('show') && !finished) warmFonts();

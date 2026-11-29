@@ -371,6 +371,10 @@
 
   /* ===== 背景：异步加载，绝不阻塞主渲染 ===== */
   let _appliedBg = null;
+  /* 壁纸切换的「世代号」：每次换图自增。慢的加载回调回来时如果世代号已经变了，
+     就直接丢弃 —— 这是 iPad 上「切完又自己跳回上一张」的根因。 */
+  let _bgGen = 0;
+  let _splashTimer = null;
   let lazyObserver = null;
   let bgArrowResize = null;
 
@@ -497,7 +501,65 @@
     applyCropStyle(t, url, bgCropOf(state.settings.bg));
   }
 
+  /* 把当前这一层壁纸复制到过渡层，再淡出 —— 新图在下面同时出现，
+     看上去是「淡入淡出」而不是「咔」一下换掉。 */
+  function bgCrossfade() {
+    const prev = $('#bgPrev');
+    if (!prev || !elBg.style.backgroundImage || elBg.style.backgroundImage === 'none') return;
+    const cs = getComputedStyle(elBg);
+    prev.style.backgroundImage = elBg.style.backgroundImage;
+    prev.style.backgroundSize = cs.backgroundSize;
+    prev.style.backgroundPosition = cs.backgroundPosition;
+    prev.style.filter = elBg.style.filter;
+    prev.style.transform = elBg.style.transform;
+    prev.style.transition = 'none';
+    prev.style.opacity = '1';
+    void prev.offsetWidth;                     // 强制回流，让过渡重新开始
+    prev.style.transition = 'opacity .44s ease';
+    prev.style.opacity = '0';
+  }
+
+  function commitBg(url, src) {
+    if (src === _appliedBg) return;
+    bgCrossfade();
+    elBg.style.backgroundImage = `url("${src}")`;
+    _appliedBg = url;
+    dismissSplash();
+  }
+
+  /* 预加载成功才算数：onerror 先重试两次，仍失败就**保留当前壁纸**，
+     不清空、不回退纯黑（网络抖动时突然变黑比慢一点更难受）。 */
+  function loadBgImage(url, gen, attempt) {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (gen !== _bgGen) return;
+      commitBg(url, url);
+      /* 顺手存一份本地副本，下次打开秒显 */
+      if (window.StudyDB && window.StudyDB.kvPut && !/^(blob:|data:)/.test(url)) {
+        fetch(url).then((r) => (r.ok ? r.blob() : null))
+          .then((b) => { if (b) return window.StudyDB.kvPut('bg:' + url, b); })
+          .catch(() => {});
+      }
+    };
+    img.onerror = () => {
+      if (gen !== _bgGen) return;
+      if ((attempt || 0) < 2) {
+        setTimeout(() => { if (gen === _bgGen) loadBgImage(url, gen, (attempt || 0) + 1); }, 600);
+        return;
+      }
+      console.warn('壁纸加载失败，保留当前壁纸:', url);
+      dismissSplash();
+    };
+    img.src = url;
+  }
+
   function applyBg() {
+    /* 慢网络下别让启动页一直挂着：最多等 2.4 秒就先把界面露出来 */
+    if (!_splashGone) {
+      clearTimeout(_splashTimer);
+      _splashTimer = setTimeout(dismissSplash, 2400);
+    }
     const url = resolveBg(state.settings.bg);
     applyBgBlur();
     elVignette.style.opacity = U.clamp(state.settings.dim, 0, 1, 0.62);
@@ -507,6 +569,8 @@
     applyCropStyle(elBg, url, bgCropOf(state.settings.bg));
     if (url === _appliedBg) return;
 
+    const gen = ++_bgGen;
+
     if (url === 'black') {
       elBg.style.backgroundImage = 'none';
       elBg.style.backgroundColor = '#0a0c10';
@@ -515,40 +579,14 @@
       return;
     }
     elBg.style.backgroundColor = '';
-    /* v1.7.3：先用 IndexedDB 里的本地副本秒显壁纸，不等网络——
-       版本更新后网络慢时不再黑屏干等 */
+    /* 先用 IndexedDB 里的本地副本秒显，不等网络 —— 版本更新后网络慢时不再黑屏干等 */
     if (window.StudyDB && window.StudyDB.kvGet) {
       window.StudyDB.kvGet('bg:' + url).then((blob) => {
-        if (blob && resolveBg(state.settings.bg) === url) {
-          elBg.style.backgroundImage = `url("${URL.createObjectURL(blob)}")`;
-          _appliedBg = url;
-          dismissSplash();
-        }
+        if (!blob || gen !== _bgGen) return;
+        commitBg(url, URL.createObjectURL(blob));
       }).catch(() => {});
     }
-    const img = new Image();
-    img.onload = () => {
-      elBg.style.backgroundImage = `url("${url}")`;
-      _appliedBg = url;
-      dismissSplash();
-      /* 顺手把壁纸存一份到本地（经 SW 媒体缓存命中，开销极小），供下次秒显 */
-      if (window.StudyDB && window.StudyDB.kvPut && !/^(blob:|data:)/.test(url)) {
-        fetch(url).then((r) => (r.ok ? r.blob() : null))
-          .then((b) => { if (b) return window.StudyDB.kvPut('bg:' + url, b); })
-          .catch(() => {});
-      }
-    };
-    img.onerror = () => {
-      // v1.3：加载失败回退默认壁纸，不再留下永久空白
-      console.warn('壁纸加载失败，回退默认壁纸:', url);
-      _appliedBg = null;
-      if (state.settings.bg !== 'black') {
-        state.settings.bg = 'black';
-        saveSettings();
-      }
-      applyBg();
-    };
-    img.src = url;
+    loadBgImage(url, gen, 0);
   }
 
   function updateDbHint() {
@@ -872,6 +910,8 @@
   function closeCropper() {
     const e = cropEls();
     e.modal.classList.remove('show');
+    const bgEl = $('#bgDetail');
+    if (bgEl) bgEl.classList.remove('secondary');
     /* 只有上传态临时创建的 blob: URL 归我们回收；编辑态的预设路径 /
        自定义壁纸长期持有的 objectUrl 绝不能 revoke */
     if (cropState && cropState.ownUrl && cropState.srcUrl) URL.revokeObjectURL(cropState.srcUrl);
@@ -900,6 +940,8 @@
       }
       /* 先显示浮窗再量尺寸，否则 display:none 下 stage 宽高都是 0 */
       e.modal.classList.add('show');
+      const bgEl2 = $('#bgDetail');
+      if (bgEl2 && bgEl2.classList.contains('show')) bgEl2.classList.add('secondary');
       cropLayoutStage(natW, natH);
       cropState = {
         srcUrl: srcUrl, ownUrl: !!o.ownUrl, file: o.file || null,
@@ -1233,16 +1275,32 @@
       fdGrid.appendChild(c);
     });
   }
-  function openFontDetail() { buildFdGrid(); if (fontDetail) fontDetail.classList.add('show'); }
-  function closeFontDetail() { if (fontDetail) fontDetail.classList.remove('show'); }
+  /* 打开二级浮窗时把一级设置退到后面（缩小 + 变淡 + 模糊），
+     关闭时还原 —— 层级关系一眼能看出来，也不会有两层同样清晰的面板互压。 */
+  function setSecondary(on) {
+    if (settingsEl) settingsEl.classList.toggle('secondary', !!on);
+  }
+  function openFontDetail() {
+    buildFdGrid();
+    if (fontDetail) fontDetail.classList.add('show');
+    setSecondary(true);
+  }
+  function closeFontDetail() {
+    if (fontDetail) fontDetail.classList.remove('show');
+    const bgEl = $('#bgDetail');
+    if (!bgEl || !bgEl.classList.contains('show')) setSecondary(false);
+  }
   function openBgDetail() {
     buildBgGrid();
     const el = $('#bgDetail');
     if (el) el.classList.add('show');
+    setSecondary(true);
   }
   function closeBgDetail() {
     const el = $('#bgDetail');
     if (el) el.classList.remove('show');
+    closeCropper();
+    setSecondary(false);
   }
   /* v1.11.2：番茄钟与正计时始终显示翻页时钟框（用户要求这两个模式不关闭）；
      时钟模式仍按设置里的开关。 */
@@ -2187,6 +2245,7 @@
   }
   function closeSettings() {
     settingsEl.classList.remove('show');
+    closeFontDetail();
     closeBgDetail();
     resetSettingsSearch();
     const dpPopover = $('#datePickerPopover');
@@ -2520,7 +2579,12 @@
           closeCropper();
           return;
         }
-        closeSettings(); closeFontDetail(); closeBgDetail();
+        /* 一层一层退：先关最上面的二级浮窗，再关设置本身 */
+        const fdEl = $('#fontDetail');
+        if (fdEl && fdEl.classList.contains('show')) { closeFontDetail(); return; }
+        const bgEl = $('#bgDetail');
+        if (bgEl && bgEl.classList.contains('show')) { closeBgDetail(); return; }
+        closeFontDetail(); closeSettings();
         const pop = $('#datePickerPopover');
         if (pop) pop.classList.remove('show');
         return;

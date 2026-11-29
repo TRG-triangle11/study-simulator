@@ -12,6 +12,46 @@
   var SERIF = '"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun","宋体",serif';
   var GEO = '"Outfit","Jost","Avenir Next","Segoe UI",sans-serif';
 
+  /* 与开场动画同一套思路：浅色底用深蓝线稿，深色底整体系翻成浅蓝。
+     ghost 是「远景」那一档，必须比主线稿更淡，景深才拉得开。 */
+  var PAL = {
+    light: {
+      line: '#24557d', lineSoft: '#3a7fae', strong: '#15334f',
+      ghost: '#a9c9de', ghost2: '#84aecb', paper: '#f4f9fd'
+    },
+    dark: {
+      line: '#b9d6e9', lineSoft: '#8fbcd8', strong: '#eaf5fd',
+      ghost: '#2b4658', ghost2: '#3c627c', paper: '#0b131a'
+    }
+  };
+  var P = PAL.light;
+  function prefDark() {
+    var de = document.documentElement;
+    var t = de && de.getAttribute ? de.getAttribute('data-theme') : null;
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function usePalette() { P = prefDark() ? PAL.dark : PAL.light; }
+  function mix(hex, a) {
+    var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
+    return 'rgba(' + r + ',' + g2 + ',' + b2 + ',' + a + ')';
+  }
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
   var SLIDES = [
     { title: '番茄钟', sub: '即刻专注。', art: 'tomato', pos: 'tl' },
     { title: '正计时', sub: '忘了时间更好。', art: 'dial', pos: 'bl' },
@@ -30,6 +70,7 @@
 
   /* ---------- 尺寸 ---------- */
   function sizeOf() {
+    usePalette();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(320, window.innerWidth || 1280);
     H = Math.max(400, window.innerHeight || 800);
@@ -56,66 +97,102 @@
     return p;
   }
 
-  /* ---------- 元素：番茄 + 计时环 ---------- */
+  /* ---------- 元素：番茄 + 计时环 ----------
+     本体不是正圆：略扁、顶部有个小凹口，两侧有影、左上有一道高光；
+     蒂是五片有厚度的叶 + 一段弯梗。环上的「25:00」直接把「番茄钟」说出来。 */
   function artTomato(x, y, R, a, far) {
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = far ? '#a9c9de' : '#24557d';
-    ctx.lineWidth = (far ? 1.1 : 2.6) * scale;
+    ctx.strokeStyle = far ? P.ghost : P.line;
+    ctx.lineWidth = (far ? 1.1 : 2.4) * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    /* 番茄本体：略扁的圆，比正圆更像番茄 */
-    ctx.beginPath();
-    ctx.ellipse(x, y, R * 1.03, R * 0.96, 0, 0, TAU);
-    ctx.stroke();
+    var rx = R * 1.02, ry = R * 0.94;
+    var cy0 = y - ry * 0.86;          // 蒂的位置
 
-    var ly = y - R * 0.94;
-
-    /* 蒂与叶：五片叶从中心向外翻，闭合的叶片形状 */
+    /* 本体 */
     ctx.beginPath();
-    for (var i = 0; i < 5; i++) {
-      var ang = -Math.PI / 2 + (i - 2) * 0.64;
-      var ex = x + Math.cos(ang) * R * 0.44;
-      var ey = ly + Math.sin(ang) * R * 0.22;
-      ctx.moveTo(x, ly + R * 0.05);
-      ctx.quadraticCurveTo((x + ex) / 2, ey - R * 0.15, ex, ey);
-      ctx.quadraticCurveTo((x + ex) / 2, ey + R * 0.07, x, ly + R * 0.05);
-    }
-    ctx.stroke();
-
-    /* 小梗 */
-    ctx.beginPath();
-    ctx.moveTo(x, ly + R * 0.03);
-    ctx.quadraticCurveTo(x - R * 0.05, ly - R * 0.14, x + R * 0.07, ly - R * 0.26);
+    ctx.moveTo(x - rx, y - ry * 0.10);
+    ctx.bezierCurveTo(x - rx * 0.97, y - ry * 0.66, x - rx * 0.54, y - ry * 0.97, x - rx * 0.18, y - ry * 0.89);
+    ctx.quadraticCurveTo(x, y - ry * 0.80, x + rx * 0.18, y - ry * 0.89);
+    ctx.bezierCurveTo(x + rx * 0.54, y - ry * 0.97, x + rx * 0.97, y - ry * 0.66, x + rx, y - ry * 0.10);
+    ctx.bezierCurveTo(x + rx * 1.02, y + ry * 0.56, x + rx * 0.55, y + ry * 0.98, x, y + ry * 0.98);
+    ctx.bezierCurveTo(x - rx * 0.55, y + ry * 0.98, x - rx * 1.02, y + ry * 0.56, x - rx, y - ry * 0.10);
+    ctx.closePath();
     ctx.stroke();
 
     if (far) { ctx.restore(); return; }
 
-    /* 分瓣：两三条从蒂向下的弧，番茄才有立体感，不至于像苹果 */
-    ctx.globalAlpha = a * 0.4;
+    /* 不再画分瓣线：试过从顶到底的长弧（像括号）和贴两肋的短弧（像引号），
+       放大看都不像番茄。蒂 + 略扁的轮廓 + 25:00 已经够读出来了。 */
+    /* 左上原本有一小段高光弧，放大看像一道划痕，去掉后更干净 */
+
+    /* 蒂：五片叶，中间那片最长；叶片是闭合的，带一点填充 */
+    ctx.globalAlpha = a;
     ctx.lineWidth = 1.9 * scale;
-    for (var s = -1; s <= 1; s += 2) {
+    for (var i = 0; i < 5; i++) {
+      var ang = -Math.PI / 2 + (i - 2) * 0.44;
+      var len = R * (i === 2 ? 0.40 : (Math.abs(i - 2) === 1 ? 0.46 : 0.36));
+      var tipx = x + Math.cos(ang) * len;
+      var tipy = cy0 + Math.sin(ang) * len * 0.52;
       ctx.beginPath();
-      ctx.moveTo(x + s * R * 0.08, y - R * 0.82);
-      ctx.quadraticCurveTo(x + s * R * 0.56, y - R * 0.08, x + s * R * 0.30, y + R * 0.74);
+      ctx.moveTo(x, cy0);
+      ctx.quadraticCurveTo(x + Math.cos(ang - 0.40) * len * 0.60, cy0 + Math.sin(ang - 0.40) * len * 0.34, tipx, tipy);
+      ctx.quadraticCurveTo(x + Math.cos(ang + 0.40) * len * 0.60, cy0 + Math.sin(ang + 0.40) * len * 0.34, x, cy0);
+      ctx.fillStyle = mix(P.line, 0.14);
+      ctx.fill();
       ctx.stroke();
     }
 
-    /* 计时环：外圈一段进行中的弧 + 端点 */
-    ctx.globalAlpha = a * 0.85;
-    ctx.strokeStyle = '#3a7fae';
-    ctx.lineWidth = 2.8 * scale;
+    /* 梗：从叶心向右上弯出去，末端留一个小结 */
+    ctx.lineWidth = 3.2 * scale;
+    ctx.strokeStyle = P.strong;
     ctx.beginPath();
-    ctx.arc(x, y, R * 1.20, -Math.PI / 2, -Math.PI / 2 + TAU * 0.62);
+    ctx.moveTo(x, cy0 + R * 0.03);
+    ctx.quadraticCurveTo(x - R * 0.06, cy0 - R * 0.14, x + R * 0.09, cy0 - R * 0.24);
+    ctx.stroke();
+    ctx.fillStyle = P.strong;
+    ctx.beginPath();
+    ctx.arc(x + R * 0.10, cy0 - R * 0.25, R * 0.035, 0, TAU);
+    ctx.fill();
+
+    /* 计时环：一圈淡轨道 + 一段进行中的弧 + 两个端点 */
+    ctx.strokeStyle = P.ghost2;
+    ctx.globalAlpha = a * 0.26;
+    ctx.lineWidth = 2.0 * scale;
+    ctx.beginPath();
+    ctx.arc(x, y, R * 1.20, 0, TAU);
+    ctx.stroke();
+
+    var S = 0.62;
+    ctx.strokeStyle = P.lineSoft;
+    ctx.globalAlpha = a * 0.9;
+    ctx.lineWidth = 3.2 * scale;
+    ctx.beginPath();
+    ctx.arc(x, y, R * 1.20, -Math.PI / 2, -Math.PI / 2 + TAU * S);
     ctx.stroke();
 
     ctx.globalAlpha = a;
-    ctx.fillStyle = '#3a7fae';
+    ctx.fillStyle = P.lineSoft;
     ctx.beginPath();
-    ctx.arc(x + Math.cos(-Math.PI / 2 + TAU * 0.62) * R * 1.20,
-      y + Math.sin(-Math.PI / 2 + TAU * 0.62) * R * 1.20, 4 * scale, 0, TAU);
+    ctx.arc(x, y - R * 1.20, 3.4 * scale, 0, TAU);
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(-Math.PI / 2 + TAU * S) * R * 1.20,
+      y + Math.sin(-Math.PI / 2 + TAU * S) * R * 1.20, 3.8 * scale, 0, TAU);
+    ctx.fill();
+
+    /* 环里写上剩余时间 */
+    ctx.globalAlpha = a * 0.82;
+    ctx.fillStyle = P.strong;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 ' + (R * 0.30).toFixed(1) + 'px ' + GEO;
+    ctx.fillText('25:00', x, y + ry * 0.28);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+
     ctx.restore();
   }
 
@@ -123,7 +200,7 @@
   function artDial(x, y, R, a, far) {
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = far ? '#a9c9de' : '#24557d';
+    ctx.strokeStyle = far ? P.ghost : P.line;
     ctx.lineWidth = (far ? 1.1 : 2.6) * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -136,7 +213,7 @@
 
     /* 12 个刻度，从圆环向内 */
     ctx.globalAlpha = a * 0.8;
-    ctx.strokeStyle = '#3a7fae';
+    ctx.strokeStyle = P.lineSoft;
     ctx.lineWidth = 2 * scale;
     for (var i = 0; i < 12; i++) {
       var ang = -Math.PI / 2 + i / 12 * TAU;
@@ -154,7 +231,7 @@
     var ma = (d.getMinutes() + d.getSeconds() / 60) / 60 * TAU - Math.PI / 2;
     var sa = d.getSeconds() / 60 * TAU - Math.PI / 2;
     ctx.globalAlpha = a;
-    ctx.strokeStyle = '#15334f';
+    ctx.strokeStyle = P.strong;
     ctx.lineWidth = 4 * scale;
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -165,18 +242,18 @@
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(ma) * R * 0.68, y + Math.sin(ma) * R * 0.68);
     ctx.stroke();
-    ctx.strokeStyle = '#3a7fae';
+    ctx.strokeStyle = P.lineSoft;
     ctx.lineWidth = 1.6 * scale;
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(sa) * R * 0.82, y + Math.sin(sa) * R * 0.82);
     ctx.stroke();
-    ctx.fillStyle = '#15334f';
+    ctx.fillStyle = P.strong;
     ctx.beginPath(); ctx.arc(x, y, 4 * scale, 0, TAU); ctx.fill();
 
     /* 外圈日期点 */
     ctx.globalAlpha = a * 0.55;
-    ctx.fillStyle = '#84aecb';
+    ctx.fillStyle = P.ghost2;
     for (var j = 0; j < 3; j++) {
       ctx.beginPath();
       ctx.arc(x + Math.cos(-0.9 + j * 1.5) * R * 1.22, y + Math.sin(-0.9 + j * 1.5) * R * 1.22, 2.6 * scale, 0, TAU);
@@ -189,7 +266,7 @@
   function artWindow(x, y, R, a, far) {
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = far ? '#a9c9de' : '#24557d';
+    ctx.strokeStyle = far ? P.ghost : P.line;
     ctx.lineWidth = (far ? 1.1 : 2.4) * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -211,7 +288,7 @@
     /* 玻璃上的雨丝：按格子铺满整扇窗，再用确定性偏移抖一下，
        既不会留空档，动画逐帧重绘也不会跳 */
     ctx.globalAlpha = a * 0.48;
-    ctx.strokeStyle = '#5d9dc7';
+    ctx.strokeStyle = P.lineSoft;
     ctx.lineWidth = 1.5 * scale;
     for (var rc = 0; rc < 4; rc++) {
       for (var rr = 0; rr < 5; rr++) {
@@ -230,7 +307,7 @@
 
     /* 窗台 */
     ctx.globalAlpha = a * 0.95;
-    ctx.strokeStyle = '#24557d';
+    ctx.strokeStyle = P.line;
     ctx.lineWidth = 2.2 * scale;
     var sy = y0 + h + h * 0.045;
     ctx.beginPath();
@@ -241,7 +318,7 @@
     /* 窗台上的小盆栽：整株都在窗台线以下，不会压到窗框 */
     var px2 = x + w * 0.30, py2 = sy + h * 0.035;
     ctx.globalAlpha = a * 0.9;
-    ctx.strokeStyle = '#3a7fae';
+    ctx.strokeStyle = P.lineSoft;
     ctx.lineWidth = 1.9 * scale;
     ctx.beginPath();
     ctx.moveTo(px2 - w * 0.085, py2);
@@ -273,111 +350,194 @@
     return px > x0 + w * 0.1 && px < x0 + w * 0.86 && py > y0 + h * 0.08 && py < y0 + h * 0.86;
   }
 
-  /* ---------- 元素：待办清单与笔 ---------- */
+  /* ---------- 元素：待办清单 + 铅笔 ----------
+     一叠纸（两层错位轮廓做出厚度）+ 顶部标题 + 四行任务：
+     前两行打勾并划掉、第三行进行中、第四行待办；右下角压一支铅笔。 */
   function artList(x, y, R, a, far) {
+    var w = R * 1.92, h = R * 2.30;
+    var x0 = x - w / 2, y0 = y - h / 2;
+    var rad = R * 0.13;
+
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.strokeStyle = far ? '#a9c9de' : '#24557d';
-    ctx.lineWidth = (far ? 1.1 : 2.2) * scale;
+    ctx.strokeStyle = far ? P.ghost : P.line;
+    ctx.lineWidth = (far ? 1.0 : 2.0) * scale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    var rows = 3;
-    var gap = R * 0.46;
-    var top = y - gap;
-    var left = x - R * 0.92;
-
-    for (var i = 0; i < rows; i++) {
-      var yy = top + i * gap;
-      /* 勾选圆圈 */
-      ctx.beginPath();
-      ctx.arc(left, yy, R * 0.11, 0, TAU);
+    /* 底下那两张纸：错位轮廓就是「一叠」 */
+    for (var s2 = 2; s2 >= 1; s2--) {
+      ctx.save();
+      ctx.translate(w * 0.035 * s2, h * 0.030 * s2);
+      ctx.globalAlpha = (far ? a : a * (0.24 - 0.06 * s2));
+      rr(x0, y0, w, h, rad);
       ctx.stroke();
-      /* 已勾选的两行横线变淡（像被划掉），未勾的保持实线 */
-      ctx.globalAlpha = far ? a : a * (i < 2 ? 0.3 : 1);
-      ctx.beginPath();
-      ctx.moveTo(left + R * 0.26, yy);
-      ctx.lineTo(left + R * 1.5, yy);
-      ctx.stroke();
-      ctx.globalAlpha = a;
+      ctx.restore();
     }
+
+    ctx.globalAlpha = a;
+    rr(x0, y0, w, h, rad);
+    ctx.stroke();
 
     if (far) { ctx.restore(); return; }
 
-    /* 前两项打勾、并划掉 */
-    ctx.strokeStyle = '#3a7fae';
-    ctx.lineWidth = 2.4 * scale;
-    for (var k = 0; k < 2; k++) {
-      var cy2 = top + k * gap;
-      ctx.beginPath();
-      ctx.moveTo(left - R * 0.055, cy2);
-      ctx.lineTo(left + R * 0.005, cy2 + R * 0.065);
-      ctx.lineTo(left + R * 0.075, cy2 - R * 0.075);
-      ctx.stroke();
-    }
-    /* 右下角一支笔 */
-    ctx.globalAlpha = a * 0.85;
-    ctx.strokeStyle = '#24557d';
-    ctx.save();
-    ctx.translate(x + R * 0.62, y + R * 0.62);
-    ctx.rotate(-Math.PI * 0.3);
-    var len = R * 1.1;
-    ctx.fillStyle = '#24557d';
-    ctx.lineWidth = 1.1 * scale;
+    /* 顶部标题 + 分隔线 */
+    ctx.lineWidth = 3.4 * scale;
+    ctx.globalAlpha = a * 0.55;
     ctx.beginPath();
-    ctx.moveTo(-len * 0.5, 0);
-    ctx.lineTo(-len * 0.35, -len * 0.05);
-    ctx.lineTo(-len * 0.35, len * 0.05);
+    ctx.moveTo(x0 + w * 0.10, y0 + h * 0.13);
+    ctx.lineTo(x0 + w * 0.46, y0 + h * 0.13);
+    ctx.stroke();
+    ctx.globalAlpha = a * 0.28;
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x0 + w * 0.10, y0 + h * 0.19);
+    ctx.lineTo(x0 + w * 0.90, y0 + h * 0.19);
+    ctx.stroke();
+
+    /* 四行任务 */
+    var rows = 4, top = y0 + h * 0.30, gap = h * 0.155;
+    var boxR = R * 0.088;
+    for (var i = 0; i < rows; i++) {
+      var ry2 = top + i * gap;
+      var done = i < 2;
+      /* 方形勾选框 */
+      ctx.globalAlpha = a * (done ? 0.95 : 0.55);
+      ctx.lineWidth = 1.8 * scale;
+      rr(x0 + w * 0.10 - boxR, ry2 - boxR, boxR * 2, boxR * 2, boxR * 0.36);
+      ctx.stroke();
+      if (done) {
+        ctx.strokeStyle = P.lineSoft;
+        ctx.lineWidth = 2.4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x0 + w * 0.10 - boxR * 0.52, ry2 + boxR * 0.02);
+        ctx.lineTo(x0 + w * 0.10 - boxR * 0.12, ry2 + boxR * 0.44);
+        ctx.lineTo(x0 + w * 0.10 + boxR * 0.66, ry2 - boxR * 0.46);
+        ctx.stroke();
+        ctx.strokeStyle = P.line;
+      }
+      /* 任务线：宽度不同，已完成的更淡并划一道 */
+      var lw = w * (done ? 0.50 - i * 0.06 : 0.58 - i * 0.05);
+      ctx.globalAlpha = a * (done ? 0.32 : 0.78);
+      ctx.lineWidth = (done ? 3.0 : 3.4) * scale;
+      ctx.beginPath();
+      ctx.moveTo(x0 + w * 0.22, ry2);
+      ctx.lineTo(x0 + w * 0.22 + lw, ry2);
+      ctx.stroke();
+      if (done) {
+        ctx.globalAlpha = a * 0.34;
+        ctx.lineWidth = 1.4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(x0 + w * 0.215, ry2 + 1);
+        ctx.lineTo(x0 + w * 0.215 + lw * 1.04, ry2 + 1);
+        ctx.stroke();
+      }
+    }
+
+    /* 第四行右下角留一句「＋」提示 */
+    ctx.globalAlpha = a * 0.4;
+    ctx.lineWidth = 2.0 * scale;
+    var px2 = x0 + w * 0.22, py2 = top + rows * gap + h * 0.03;
+    ctx.beginPath();
+    ctx.moveTo(px2 - R * 0.07, py2); ctx.lineTo(px2 + R * 0.07, py2);
+    ctx.moveTo(px2, py2 - R * 0.07); ctx.lineTo(px2, py2 + R * 0.07);
+    ctx.stroke();
+
+    /* 铅笔：压在纸的右下角外侧 */
+    drawPencil(x + w * 0.30, y + h * 0.50, R * 1.12, -0.62, a * 0.95);
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    /* 铅笔里改过 globalAlpha，外层恢复一次 */
+    ctx.globalAlpha = a;
+  }
+
+  /* 一支铅笔：六棱笔杆 + 削尖段 + 石墨尖 + 金属箍 + 圆头橡皮 */
+  function drawPencil(px, py, L, rot, alpha) {
+    var w = L * 0.072;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = P.line;
+    ctx.lineWidth = 2.0 * scale;
+
+    /* 笔杆上下两条边 + 一道棱线 */
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.28, -w);
+    ctx.lineTo(L * 0.24, -w);
+    ctx.moveTo(-L * 0.28, w);
+    ctx.lineTo(L * 0.24, w);
+    ctx.stroke();
+    ctx.globalAlpha = alpha * 0.3;
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.28, 0);
+    ctx.lineTo(L * 0.24, 0);
+    ctx.stroke();
+
+    /* 削尖段：两条边收到笔尖 */
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2.0 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.28, -w);
+    ctx.lineTo(-L * 0.50, 0);
+    ctx.lineTo(-L * 0.28, w);
+    ctx.stroke();
+
+    /* 石墨尖 */
+    ctx.fillStyle = P.strong;
+    ctx.beginPath();
+    ctx.moveTo(-L * 0.50, 0);
+    ctx.lineTo(-L * 0.42, -w * 0.36);
+    ctx.lineTo(-L * 0.42, w * 0.36);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-    ctx.lineWidth = 4.6 * scale;
-    ctx.beginPath();
-    ctx.moveTo(-len * 0.35, 0);
-    ctx.lineTo(len * 0.45, 0);
-    ctx.stroke();
-    /* 笔夹 + 笔冠：少了这两笔，放大后会被读成箭头 */
+
+    /* 金属箍 */
     ctx.lineWidth = 1.6 * scale;
-    ctx.globalAlpha = a * 0.6;
     ctx.beginPath();
-    ctx.moveTo(len * 0.08, -len * 0.062);
-    ctx.lineTo(len * 0.38, -len * 0.062);
-    ctx.lineTo(len * 0.38, -len * 0.010);
+    ctx.moveTo(L * 0.24, -w); ctx.lineTo(L * 0.24, w);
+    ctx.moveTo(L * 0.30, -w); ctx.lineTo(L * 0.30, w);
     ctx.stroke();
-    ctx.globalAlpha = a * 0.8;
+
+    /* 橡皮：圆头 */
     ctx.beginPath();
-    ctx.moveTo(len * 0.45, -len * 0.05);
-    ctx.lineTo(len * 0.45, len * 0.05);
+    ctx.moveTo(L * 0.30, -w);
+    ctx.lineTo(L * 0.40, -w);
+    ctx.quadraticCurveTo(L * 0.47, 0, L * 0.40, w);
+    ctx.lineTo(L * 0.30, w);
     ctx.stroke();
-    ctx.restore();
 
     ctx.restore();
   }
 
   var ART = { tomato: artTomato, dial: artDial, window: artWindow, list: artList };
 
-  /* ---------- 画一页 ---------- */
-  function paintArt(progress) {
-    var s = SLIDES[slide];
+  /* ---------- 画一页 ----------
+     翻页时新旧两页同时存在：旧页淡出、新页淡入并轻微上浮，
+     这样切换是连续的，不会「咔」一下直接换成另一张。 */
+  var transIdx = -1;      // 正在淡出的上一页，-1 表示没有过渡
+  var entryFlag = true;   // 首次进入（从开场动画切过来）从 45% 不透明度起步，避免闪白
+
+  function paintSlide(idx, mul, progress) {
+    if (mul <= 0.004) return;
+    var s = SLIDES[idx];
     var R = Math.min(W, H) * 0.235;
     /* 窄屏（手机竖屏）把元素收小，免得压到另一角的文字 */
     if (W < 620) R = Math.min(R, W * 0.175);
     var p = artPos(s.pos, R);
     var fn = ART[s.art] || artDial;
-    /* 从开场动画切过来时画布刚被清空，首帧给 45% 不透明度，
-       否则会闪一下空白再浮上来 */
-    var e = 0.45 + 0.55 * easeOut(progress);
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    var grow = 0.96 + 0.04 * progress;
 
     /* 远景：向右上偏移 + 放大 + 极淡 —— 这一层才有真正的「景深」 */
     ctx.save();
     ctx.translate(p.x + R * 0.26, p.y - R * 0.24);
-    var fs = 1.14 + 0.05 * (1 - e);
-    ctx.scale(fs, fs);
+    ctx.scale(1.14, 1.14);
     ctx.translate(-p.x, -p.y);
-    fn(p.x, p.y, R, 0.12 * e, true);
+    fn(p.x, p.y, R, 0.12 * mul, true);
     ctx.restore();
 
     /* 中景：再淡一层、几乎不偏，拉开前后关系 */
@@ -385,29 +545,42 @@
     ctx.translate(p.x + R * 0.11, p.y - R * 0.10);
     ctx.scale(1.05, 1.05);
     ctx.translate(-p.x, -p.y);
-    fn(p.x, p.y, R, 0.07 * e, true);
+    fn(p.x, p.y, R, 0.07 * mul, true);
     ctx.restore();
 
     /* 近景：主体，带一点「浮上来」的位移 */
     ctx.save();
-    ctx.translate(p.x, p.y + (1 - e) * 16 * scale);
-    ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+    ctx.translate(p.x, p.y + (1 - progress) * 16 * scale);
+    ctx.scale(grow, grow);
     ctx.translate(-p.x, -p.y);
-    fn(p.x, p.y, R, e, false);
+    fn(p.x, p.y, R, mul, false);
     ctx.restore();
+  }
+
+  function paintArt(progress) {
+    var e = easeOut(progress);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (transIdx >= 0) paintSlide(transIdx, 1 - e, 1);
+    paintSlide(slide, entryFlag ? (0.45 + 0.55 * e) : (0.10 + 0.90 * e), progress);
     ctx.globalAlpha = 1;
   }
 
   function runArt() {
     if (raf) cancelAnimationFrame(raf);
     animStart = performance.now();
-    var dur = 820;
+    var dur = entryFlag ? 820 : 560;
     var step = function (now) {
       if (!active) return;
       var t = clamp((now - animStart) / dur, 0, 1);
       paintArt(t);
-      if (t < 1) raf = requestAnimationFrame(step);
-      else raf = null;
+      if (t < 1) {
+        raf = requestAnimationFrame(step);
+      } else {
+        raf = null;
+        transIdx = -1;
+        entryFlag = false;
+      }
     };
     raf = requestAnimationFrame(step);
   }
@@ -440,8 +613,9 @@
     busy = true;
     var dir = next > slide ? 1 : -1;
     textEl.style.opacity = '0';
-    textEl.style.transform = 'translateY(' + (-14 * dir) + 'px)';
+    textEl.style.transform = 'translateY(' + (-16 * dir) + 'px)';
     setTimeout(function () {
+      transIdx = slide;          // 旧页继续画着，靠 runArt 淡出
       slide = next;
       paintText();
       runArt();
@@ -450,7 +624,7 @@
       textEl.style.opacity = '1';
       textEl.style.transform = 'none';
       busy = false;
-    }, 210);
+    }, 190);
   }
 
   function done() {
@@ -497,6 +671,8 @@
     if (!tourEl || active) return;
     active = true;
     slide = 0;
+    transIdx = -1;
+    entryFlag = true;
     sizeOf();
     buildDots();
     paintText();
@@ -506,7 +682,7 @@
   }
 
   function stop() {
-    active = false; busy = false;
+    active = false; busy = false; transIdx = -1; entryFlag = true;
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (tourEl) {
       tourEl.classList.remove('show');
@@ -522,6 +698,15 @@
   function onResize() {
     if (!active) return;
     sizeOf();
+    transIdx = -1;
+    paintArt(1);
+  }
+
+  /* 系统切换深浅色：线稿色跟着翻，重画当前页 */
+  function onTheme() {
+    usePalette();
+    if (!active) return;
+    transIdx = -1;
     paintArt(1);
   }
 
@@ -542,6 +727,7 @@
     skipBtn.addEventListener('click', done);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    document.addEventListener('study:theme', onTheme);
     tourEl.addEventListener('touchstart', onTouchStart, { passive: true });
     tourEl.addEventListener('touchend', onTouchEnd, { passive: true });
   }

@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.2.0', () => assert.strictEqual(U.VERSION, '2.2.0'));
+check('版本号为 2.3.0', () => assert.strictEqual(U.VERSION, '2.3.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -705,7 +705,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 21px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.2.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.3.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -806,7 +806,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.2.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.3.0', '版本号未同步');
 });
 check('1.2 历史版本快照完整', () => {
   ['README.md', 'app.js', 'db.js', 'index.html', 'style.css', 'ambient.js', 'particles.js', 'sound.js']
@@ -1150,7 +1150,12 @@ check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景
   ['artTomato', 'artDial', 'artWindow', 'artList'].forEach((fn) => {
     assert.ok(tour.includes('function ' + fn), '缺元素绘制 ' + fn);
   });
-  assert.ok(tour.includes('远景') && tour.includes('0.12 * e') && tour.includes('0.07 * e'), '缺景深远景 / 中景层');
+  assert.ok(tour.includes('远景') && tour.includes('0.12 * mul') && tour.includes('0.07 * mul'),
+    '缺景深远景 / 中景层');
+  /* 翻页是「旧页淡出 + 新页淡入」的交叉过渡，而不是直接换一张 */
+  assert.ok(tour.includes('transIdx') && tour.includes('function paintSlide('),
+    '功能页翻页未做交叉淡入淡出');
+  assert.ok(tour.includes('var PAL =') && tour.includes('usePalette()'), '功能页未接深浅色调色板');
   assert.ok(css.includes('.tourText.pos-tl') && css.includes('.tourText.pos-bl') && css.includes('.tourText.pos-tr'),
     '缺自由搭配的版式');
   assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场按钮未让位');
@@ -1349,4 +1354,66 @@ check('v2.0.2：长按壁纸进裁剪编辑，参数化裁剪 + 原图始终保�
   assert.ok(html.includes('id="cropRestore"') && html.includes('id="cropNote"'), '恢复原图按钮 / 提示缺失');
   assert.ok(css.includes('.cropNote.show') && css.includes('#cropRestore { margin-right: auto }'),
     '裁剪浮窗新样式缺失');
+});
+
+check('v2.3.0：跟随系统的深浅色（面板 / 引导 / 词云线稿）', () => {
+  const html = read('index.html'), css = read('style.css');
+  const intro = read('intro.js'), tour = read('tour.js');
+  assert.ok(html.includes("setAttribute('data-theme'") && html.includes('prefers-color-scheme: light'),
+    'index.html 未在样式之前写入 data-theme');
+  assert.ok(html.indexOf("setAttribute('data-theme'") < html.indexOf('style.css?v='),
+    'data-theme 必须写在 <link rel=stylesheet> 之前，否则会闪一帧');
+  assert.ok(html.includes("new CustomEvent('study:theme')"), '系统切换主题时未派发事件');
+  assert.ok(css.includes('html[data-theme="light"] {') && css.includes('--panel-bg: rgba(252, 253, 255, .93)'),
+    '浅色主题的面板变量未定义');
+  ['#bgDetailBox', '.datePickerPopover', '#ambientPanel', '.todoPanel', '#modeBar', '.timerBtn']
+    .forEach((sel) => {
+      assert.ok(css.includes('html[data-theme="light"] ' + sel), '浅色主题未覆盖 ' + sel);
+    });
+  assert.ok(css.includes('html[data-theme="dark"] #onboard'), '引导页未做深色底');
+  assert.ok(intro.includes('var PAL =') && intro.includes('function prefDark()'),
+    '词云未接深浅色调色板');
+  assert.ok(tour.includes('function usePalette()'), '功能页未接深浅色调色板');
+  assert.ok(intro.includes("addEventListener('study:theme'") && tour.includes("addEventListener('study:theme'"),
+    '主题切换后画布没有重绘入口');
+});
+
+check('v2.3.0：壁纸切换不再跳图 / 失败保留原图', () => {
+  const app = read('app.js'), html = read('index.html'), css = read('style.css');
+  assert.ok(html.includes('id="bgPrev"'), '缺少壁纸淡出过渡层');
+  assert.ok(css.includes('#bgPrev {'), '过渡层样式缺失');
+  assert.ok(app.includes('let _bgGen = 0;') && app.includes('if (gen !== _bgGen) return;'),
+    '壁纸加载缺少世代号校验，慢回调会覆盖新壁纸');
+  assert.ok(app.includes('function loadBgImage(') && app.includes('(attempt || 0) < 2'),
+    '壁纸加载失败没有重试');
+  assert.ok(app.includes('壁纸加载失败，保留当前壁纸') && !app.includes("state.settings.bg = 'black';\n        saveSettings();\n      }\n      applyBg();"),
+    '加载失败仍会回退成纯黑');
+  assert.ok(app.includes('function bgCrossfade('), '壁纸切换不是淡入淡出');
+});
+
+check('v2.3.0：二级浮窗动画 + 触摸端 hover + 音量按钮亮度', () => {
+  const css = read('style.css'), app = read('app.js');
+  assert.ok(css.includes('#fontDetail, #bgDetail, #cropModal {') && css.includes('visibility: hidden'),
+    '二级浮窗仍是 display:none ↔ flex，无法过渡');
+  assert.ok(css.includes('#settings.secondary #settingsBox'), '打开二级界面时一级没有退后');
+  assert.ok(app.includes('function setSecondary('), '缺少一级退后的开关');
+  assert.ok(css.includes('.sTabPane.active { animation: paneIn'), '分类切换没有淡入');
+  assert.ok(css.includes('@media (hover: none)') && css.includes('#mottoWrap:hover #mottoText { background: none'),
+    '触摸端仍会留下名句的 hover 框');
+  assert.ok(/@media \(hover: none\)[\s\S]*#ambientBtn:hover \{ transform: none/.test(css),
+    '触摸端音量按钮仍会保持悬停态');
+  assert.ok(css.includes('#ambientBtn.playing {\n  opacity: .82;'), '播放态音量按钮仍然过亮');
+});
+
+check('v2.3.0：词云分批构建 + 阶段衔接不跳帧', () => {
+  const intro = read('intro.js');
+  assert.ok(intro.includes('var cloudJob = null;') && intro.includes('function cloudStep('),
+    '词云仍是一次性同步构建，进入动画会卡一下');
+  assert.ok(intro.includes('if (cloudJob) cloudStep(7);'), '帧循环里没有补建词云');
+  assert.ok(intro.includes('cloudBegin();          // 只建空壳'), 'start 仍在同步构建整屏词云');
+  assert.ok(intro.includes('function renderFlow(t, tAbs)') && intro.includes('renderFlow(t - t1, t)'),
+    '流动阶段仍用本幕内时间，进入流动会整体回跳一帧');
+  assert.ok(intro.includes('function measure(text, size, weight, fam)') && intro.includes('var W100 = {}'),
+    '量字未做 100px 参考缓存');
+  assert.ok(intro.includes('function setFont(target, font)'), '缺少重复字体赋值拦截');
 });
