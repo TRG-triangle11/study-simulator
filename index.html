@@ -41,7 +41,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="自习模拟器">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>自习模拟器 v2.4.0</title>
+<title>自习模拟器 v2.4.1</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
@@ -52,6 +52,14 @@
 (function () {
   document.documentElement.setAttribute('data-theme', 'dark');
   document.documentElement.style.colorScheme = 'dark';
+  /* 引导页（词云动画 / 功能介绍 / 欢迎页）例外：跟着系统深浅色走。
+     主界面固定深色，但开场这几屏在浅色系统上给浅色纸、深色系统上给深色纸。
+     同样在 CSS 之前写好，避免第一帧闪成另一种配色。 */
+  (function () {
+    var dark = false;
+    try { dark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) {}
+    document.documentElement.setAttribute('data-intro', dark ? 'dark' : 'light');
+  })();
   /* 新用户：引导动画要抢在主页面前面。这里先把 <html> 标成 booting，
      主界面（时钟 / 模式栏 / 角落按钮）在样式层就是不可见的，
      等引导真正显示时再撤掉 —— 否则新手第一次打开会先闪一下时钟界面。 */
@@ -64,7 +72,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.4.0">
+<link rel="stylesheet" href="style.css?v=2.4.1">
 </head>
 <body>
 
@@ -622,7 +630,7 @@
     </div> <!-- /sContent -->
     </div> <!-- /sMain -->
     <!-- v1.11.4：版本号移到面板左下角，淡显，不占标题行 -->
-    <span class="ver" id="verText">v2.4.0</span>
+    <span class="ver" id="verText">v2.4.1</span>
     <!-- v1.12.2：右下角作者署名，与版本号同款淡显小字 -->
     <span class="credit">由 TRG 制作的自习时钟</span>
   </div> <!-- /settingsBox -->
@@ -824,18 +832,18 @@
 <div id="coachChips" aria-hidden="true"></div>
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.4.0"></script>
-<script src="db.js?v=2.4.0"></script>
-<script src="sound.js?v=2.4.0"></script>
-<script src="ambient.js?v=2.4.0"></script>
-<script src="particles.js?v=2.4.0"></script>
-<script src="window-rain.js?v=2.4.0"></script>
-<script src="intro.js?v=2.4.0"></script>
-<script src="tour.js?v=2.4.0"></script>
-<script src="pulse.js?v=2.4.0"></script>
-<script src="tips.js?v=2.4.0"></script>
-<script src="coach.js?v=2.4.0"></script>
-<script src="app.js?v=2.4.0"></script>
+<script src="util.js?v=2.4.1"></script>
+<script src="db.js?v=2.4.1"></script>
+<script src="sound.js?v=2.4.1"></script>
+<script src="ambient.js?v=2.4.1"></script>
+<script src="particles.js?v=2.4.1"></script>
+<script src="window-rain.js?v=2.4.1"></script>
+<script src="intro.js?v=2.4.1"></script>
+<script src="tour.js?v=2.4.1"></script>
+<script src="pulse.js?v=2.4.1"></script>
+<script src="tips.js?v=2.4.1"></script>
+<script src="coach.js?v=2.4.1"></script>
+<script src="app.js?v=2.4.1"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

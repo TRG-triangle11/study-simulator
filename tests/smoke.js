@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.4.0', () => assert.strictEqual(U.VERSION, '2.4.0'));
+check('版本号为 2.4.1', () => assert.strictEqual(U.VERSION, '2.4.1'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -401,6 +401,13 @@ check('v1.4.3：设置头部搜索 + 结果覆盖层 + 拼音搜索', () => {
   assert.ok(normSrc.includes("\\s\\u3000") && normSrc.includes("'") && normSrc.includes('\-'), '归一函数未去掉输入法分隔符');
   // 搜索时打字不改变当前分类，点击后才跳转
   assert.ok(app.includes("results.addEventListener('click'"), '缺少点击空白关闭结果层');
+  /* v2.7.0：命中闪光框要比元素外扩一圈才框得住 —— 画在面板外的固定层上，
+     逐帧跟着目标对位（.sBody 会把它裁掉，且结果行是平滑滚进视野的） */
+  assert.ok(app.includes("hitRing.id = 'searchHitRing'"), '命中闪光还是画在元素自身上（会被 .sBody 裁掉）');
+  assert.ok(app.includes('const PAD = 4;') && app.includes('r.left - PAD'), '命中框没有比元素外扩');
+  assert.ok(app.includes('requestAnimationFrame(() => follow('), '命中框没有跟着滚动逐帧对位');
+  assert.ok(css.includes('#searchHitRing') && css.includes('z-index: 11'), '命中框样式缺失或被设置面板压住');
+  assert.ok(!css.includes('.searchHit {'), '旧的 inset 描边方案还在');
 });
 
 check('秒数样式切换立即生效（v1.4.1 回归）', () => {
@@ -732,7 +739,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 0px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.4.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.4.1', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -862,7 +869,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur, crop)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.4.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.4.1', '版本号未同步');
 });
 check('1.2 历史快照已移除（代码在 git 历史里）', () => {
   /* v2.4.0：项目约定「后续版本用 git tag，不再复制物理快照目录」。
@@ -1049,10 +1056,10 @@ check('v2.7.0：引导「先演一遍再交给你」（入场 / 收起 / 点击�
   assert.ok(css.includes('@keyframes coachTap') && css.includes('transform: scale(.70)'),
     '点击缩放动画太弱或没有');
 
-  /* 3) 待办拆成两个子步，但显示编号仍是第 3 步 */
-  assert.ok((coach.match(/no: 3,/g) || []).length === 2, '待办没有拆成左右两个子步');
+  /* 3) 待办是一整段连着演（左上 → 右上），编号仍是第 3 步 */
+  assert.ok((coach.match(/no: 3,/g) || []).length === 1, '待办又被拆成左右两个子步了');
   assert.ok(coach.includes('var TOTAL = 5;') && coach.includes("step.no + ' / ' + TOTAL"),
-    '子步会把编号顶成 3 / 6');
+    '编号会顶成 3 / 6');
 
   /* 4) 弹窗打开时高亮框让开、提示卡保留 */
   assert.ok(coach.includes('function setSpot(on)') && coach.includes('spotOff: true'),
@@ -1069,9 +1076,12 @@ check('v2.7.0：引导「先演一遍再交给你」（入场 / 收起 / 点击�
   assert.ok(css.includes('z-index: 16'), '小高亮框被浮窗压住了（浮窗是 15）');
   assert.ok(coach.includes("click: '#ambMasterToggle'"), '总开关的点击没落在真的 checkbox 上');
 
-  /* 6) 全屏后按钮会变宽变位，指针和框要跟着重落 */
+  /* 6) 全屏后按钮会变宽变位，指针和框要跟着重落。
+        全屏那一瞬视口尺寸还没落定，只量一次会停在旧位置 → 连补三拍 */
   assert.ok(coach.includes('function onViewportChange()') && coach.includes("addEventListener('fullscreenchange'"),
     '全屏后没有重新对位');
+  assert.ok(coach.includes('[0, 120, 360].forEach') && coach.includes('function onViewportSettle()'),
+    '全屏后只量了一次（框会停在旧位置）');
 
   /* 7) 顺手修的真 bug：#todoAddBox 原来嵌在 #settings 里，主界面调出来是隐形的 */
   const iBox = html.indexOf('id="todoAddBox"'), iSet = html.indexOf('</div> <!-- /settings -->');
@@ -1291,7 +1301,8 @@ check('引导第二段：功能介绍页（4 页 · 文字与元素对角 · 景
   /* 翻页是「旧页淡出 + 新页淡入」的交叉过渡，而不是直接换一张 */
   assert.ok(tour.includes('transIdx') && tour.includes('function paintSlide('),
     '功能页翻页未做交叉淡入淡出');
-  assert.ok(tour.includes('var PAL =') && tour.includes('var P = PAL.dark;'), '功能页没有固定深色调色板');
+  assert.ok(tour.includes('var PAL =') && tour.includes('var P = PAL.light;')
+    && tour.includes('function usePalette()'), '功能页没有跟随系统深浅色的调色板');
   assert.ok(css.includes('.tourText.pos-tl') && css.includes('.tourText.pos-bl') && css.includes('.tourText.pos-tr'),
     '缺自由搭配的版式');
   assert.ok(css.includes('#onboard.touring .obWelcome'), '进入功能页后开场文字未让位');
@@ -1511,6 +1522,7 @@ check('v2.0.2：长按壁纸进裁剪编辑，参数化裁剪 + 原图始终保�
 
 check('固定深色：浅色模式与切换已整体移除', () => {
   const html = read('index.html'), css = read('style.css'), app = read('app.js');
+  const tour = read('tour.js');
   assert.ok(html.includes("setAttribute('data-theme', 'dark')"), 'index.html 没有固定深色');
   assert.ok(html.indexOf("setAttribute('data-theme', 'dark')") < html.indexOf('style.css?v='),
     'data-theme 必须写在 <link rel=stylesheet> 之前，否则会闪一帧');
@@ -1518,7 +1530,21 @@ check('固定深色：浅色模式与切换已整体移除', () => {
     '设置里还留着深浅模式切换');
   assert.ok(!app.includes('themeMode') && !app.includes('studyTheme'), 'app.js 还留着主题切换逻辑');
   assert.ok(!css.includes('html[data-theme="light"]'), '样式表里还留着浅色规则');
-  assert.ok(css.includes('html[data-theme="dark"] #onboard'), '引导页深色底丢了');
+
+  /* 引导页例外：词云 / 功能介绍 / 欢迎页跟着系统深浅色走 */
+  assert.ok(css.includes('html[data-intro="dark"] #onboard'), '引导页的深色纸底丢了');
+  assert.ok(css.includes('html[data-intro="dark"] .tourTitle'), '功能介绍页的深色文字丢了');
+  assert.ok(html.includes("setAttribute('data-intro'"),
+    'index.html 没有在首帧前写引导页配色（会闪一帧）');
+  assert.ok(html.indexOf("setAttribute('data-intro'") < html.indexOf('style.css?v='),
+    'data-intro 必须写在 <link rel=stylesheet> 之前');
+  assert.ok(!css.includes('html[data-intro="light"] #onboard'),
+    '浅色纸底应当是基础样式，不需要单独写一套');
+  const intro = read('intro.js');
+  assert.ok(intro.includes('function prefDark()') && intro.includes('function usePalette()')
+    && intro.includes('function onTheme()'), '开场动画没有跟随系统深浅色');
+  assert.ok(intro.includes("addEventListener('change', onTheme)"), '系统切换深浅色时没有重画');
+  assert.ok(tour.includes("addEventListener('change', onTheme)"), '功能介绍页没有跟随系统切换');
 });
 
 check('v2.1.0：壁纸切换不再跳图 / 失败保留原图', () => {
@@ -2354,6 +2380,15 @@ check('v2.5.0：自定义圆角提示气泡（取代原生直角 title）', () =
     '气泡没有上下翻转逻辑');
   assert.ok(tips.includes('Math.min(x, Math.max(8, W - bw - 8))'), '气泡没有夹进视口');
 
+  /* 停留才弹：从屏幕下方滑向时钟去点设置时半路扫过寄语，不该闪一下 */
+  assert.ok(tips.includes('var DWELL = 600') && tips.includes('function cancelShow()'),
+    '提示气泡还是鼠标一进就弹（路过也会闪）');
+  assert.ok(tips.includes('if (pendingEl && !(to && pendingEl.contains(to))) cancelShow()'),
+    '指针离开时没有取消待显示的气泡');
+  assert.ok(tips.includes('HIDE_DELAY'), '离开后没有缓冲就收（元素边界上抖一下会闪）');
+  assert.ok(tips.includes('DWELL_WARM') && tips.includes('lastShownAt'),
+    '刚看过提示后换到旁边元素还要再等一整轮');
+
   /* 点一下不能把 title 还回去：指针还停在原地，浏览器过一拍又弹原生直角框
      （点寄语换一句时最明显）。改成这一拍走完再校验：元素没了才收，文案变了跟上 */
   assert.ok(tips.includes('function revalidate(el)') && tips.includes('el.isConnected'),
@@ -2445,15 +2480,19 @@ check('v2.7.0：待办那一步先左上再右上，鼠标动不会收回去', (
   assert.ok(coach.includes('lockTodos: true'), '待办那一步没有按住面板');
   assert.ok(coach.includes('isTodoLocked: function () { return active && todoLock; }'), '没有对外暴露锁定状态');
   assert.ok(app.includes('StudyCoach.isTodoLocked()'), 'app.js 没有理会引导的锁定');
-  /* v2.7.0：拆成两个子步，指针真的滑到屏幕边缘、派发 mouseenter 让面板自己弹出来 */
-  assert.ok(coach.includes("sel: '#todoZoneLeft', place: 'bottom'") && coach.includes("sel: '#todoZoneRight', place: 'bottom'"),
-    '待办没有拆成左右两个子步');
+  /* v2.7.0：一整段连着演 —— 左上角出现 → 左栏滑出来（不点）→ 滑到右上角
+     → 右栏滑出来 → 才在右边点一次「添加待办」。早先是左右各试一遍。 */
+  assert.ok((coach.match(/no: 3,/g) || []).length === 1, '待办还是拆成了左右两个子步');
+  assert.ok(coach.includes("sel: '#todoZoneLeft', place: 'bottom'"), '待办那一步的目标不是左栏热区');
+  assert.ok(coach.includes("enter: 'tl'"), '指针不是从左上角出现');
+  assert.ok(coach.includes("{ at: '#todoZoneLeft', dx: 14, dy: 52") && coach.includes("{ at: '#todoZoneRight', dx: 50, dy: 52"),
+    '没有先左后右地滑过去');
+  assert.ok(coach.includes("{ at: '#todoZoneRight .addBtn'"), '没有在右栏点开新建弹窗');
+  assert.ok(!coach.includes("{ at: '#todoZoneLeft .addBtn'"), '左栏也点了「添加待办」（应该只在右边点一次）');
   assert.ok(coach.includes('function zoneEnter(side)') && coach.includes('function zoneLeave(side)'),
     '待办没有走真实的悬停（还是直接加类摆样子）');
   assert.ok(coach.includes("dispatchEvent(new MouseEvent('mouseenter'") && coach.includes("dispatchEvent(new MouseEvent('mouseleave'"),
     '没有派发真实的 mouseenter / mouseleave');
-  assert.ok(coach.includes('dx: 14, dy: 52') && coach.includes('dx: 50, dy: 52'),
-    '指针没有落在屏幕边缘（还在面板中间）');
   assert.ok(!coach.includes('左上、右上各一栏待办'), '标题里还写着「左上角 / 右上角」');
   assert.ok(coach.includes('把鼠标移到屏幕左右边缘'), '没有告诉用户「移到屏幕边缘」');
 });

@@ -1,5 +1,5 @@
 /**
- * sw.js — 自习模拟器 Service Worker (v2.4.0)
+ * sw.js — 自习模拟器 Service Worker (v2.4.1)
  *
  * 目标：装到手机主屏后离线也能打开、断网不白屏。
  * 策略：
@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const VERSION = '2.4.0';
+const VERSION = '2.4.1';
 const CACHE = 'study-sim-' + VERSION;
 /* v1.7.3：壁纸等图片放独立媒体缓存，跨版本持久——
    版本更新只重建外壳缓存，不再把几十 MB 的壁纸一起清掉重新下载 */
@@ -32,19 +32,19 @@ const FONT_CACHE = 'study-sim-fonts';
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=2.4.0',
-  './util.js?v=2.4.0',
-  './db.js?v=2.4.0',
-  './sound.js?v=2.4.0',
-  './ambient.js?v=2.4.0',
-  './particles.js?v=2.4.0',
-  './window-rain.js?v=2.4.0',
-  './intro.js?v=2.4.0',
-  './tour.js?v=2.4.0',
-  './pulse.js?v=2.4.0',
-  './tips.js?v=2.4.0',
-  './coach.js?v=2.4.0',
-  './app.js?v=2.4.0',
+  './style.css?v=2.4.1',
+  './util.js?v=2.4.1',
+  './db.js?v=2.4.1',
+  './sound.js?v=2.4.1',
+  './ambient.js?v=2.4.1',
+  './particles.js?v=2.4.1',
+  './window-rain.js?v=2.4.1',
+  './intro.js?v=2.4.1',
+  './tour.js?v=2.4.1',
+  './pulse.js?v=2.4.1',
+  './tips.js?v=2.4.1',
+  './coach.js?v=2.4.1',
+  './app.js?v=2.4.1',
   './manifest.webmanifest',
   './assets/icons/app-icon-192.png',
   './assets/icons/app-icon-512.png',

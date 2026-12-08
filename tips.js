@@ -8,6 +8,12 @@
  *
  * 触控设备（hover: none）直接不接管 —— 没有 hover，原生 title 在那里本来
  * 也不会弹出，保留属性反而对读屏软件友好。
+ *
+ * 显示时机：指针要在一个元素上「停住」一会儿才弹，快速划过去不弹。
+ * 早先是 mouseover 立刻显示、mouseout 立刻收，从屏幕下方滑向时钟去点设置时
+ * 半路扫过寄语，气泡就闪一下 —— 既没看懂也打断动作。现在按停留时长判断：
+ * 中途路过（哪怕只停留一两百毫秒）都不会弹；停稳了才弹，离开后稍等一拍再收，
+ * 在元素边界来回抖也不会闪。
  */
 (function () {
   'use strict';
@@ -16,7 +22,12 @@
   try { canHover = window.matchMedia('(hover: hover)').matches; } catch (e) { /* 老浏览器按可悬浮处理 */ }
   if (!canHover) return;
 
-  var bubble = null, curEl = null, hideTimer = null;
+  /* 停多久才弹：足够区分「路过」和「想看」。第一次稍长，
+     刚看过提示后换到旁边的元素就短一些（否则连着看几个要等太久）。 */
+  var DWELL = 600, DWELL_WARM = 200, HIDE_DELAY = 90, WARM_MS = 1200;
+
+  var bubble = null, curEl = null;
+  var hideTimer = null, showTimer = null, pendingEl = null, lastShownAt = 0;
 
   function ensure() {
     if (bubble) return bubble;
@@ -54,7 +65,14 @@
     bubble.textContent = text;
     bubble.classList.add('show');
     bubble.setAttribute('aria-hidden', 'false');
+    lastShownAt = Date.now();
     place(el);
+  }
+
+  /* 取消「待显示」：指针还没停稳就走了 */
+  function cancelShow() {
+    if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+    pendingEl = null;
   }
 
   function hide() {
@@ -92,24 +110,42 @@
 
   document.addEventListener('mouseover', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('[title]') : null;
-    if (!el) return;
+    /* 移到没有提示的地方：正在等的那次也别弹了 */
+    if (!el) { cancelShow(); return; }
+    if (el === curEl || el === pendingEl) return;
+    cancelShow();
     clearTimeout(hideTimer);
-    enter(el);
+    pendingEl = el;
+    /* 刚看过一条提示，紧接着看旁边的元素不必再等一整轮 */
+    var warm = Date.now() - lastShownAt < WARM_MS;
+    showTimer = setTimeout(function () {
+      showTimer = null;
+      if (pendingEl !== el) return;
+      pendingEl = null;
+      if (curEl === el) return;
+      enter(el);
+    }, warm ? DWELL_WARM : DWELL);
   }, true);
 
   document.addEventListener('mouseout', function (e) {
-    if (!curEl) return;
     var to = e.relatedTarget;
+    /* 还没等到显示就离开了：直接作废（这就是「路过不弹」） */
+    if (pendingEl && !(to && pendingEl.contains(to))) cancelShow();
+    if (!curEl) return;
     /* 在同一元素内部挪动（进出子节点）不算离开 */
     if (to && curEl.contains(to)) return;
     var el = curEl;
-    hideTimer = setTimeout(function () { leave(el); }, 0);
+    clearTimeout(hideTimer);
+    /* 边界上来回抖一下不跟着闪 */
+    hideTimer = setTimeout(function () { leave(el); }, HIDE_DELAY);
   }, true);
 
-  /* 键盘 Tab 到带提示的控件时也给气泡 */
+  /* 键盘 Tab 到带提示的控件时立即给气泡（键盘没有「停留」这回事） */
   document.addEventListener('focusin', function (e) {
     var el = e.target && e.target.closest ? e.target.closest('[title]') : null;
-    if (el) enter(el);
+    if (!el) return;
+    cancelShow();
+    enter(el);
   }, true);
   document.addEventListener('focusout', function () {
     if (curEl) leave(curEl);
@@ -140,6 +176,8 @@
   }
 
   document.addEventListener('pointerdown', function () {
+    /* 已经按下去了，就不必再弹「这是干什么的」 */
+    cancelShow();
     if (!curEl) return;
     var el = curEl;
     setTimeout(function () { revalidate(el); }, 0);
@@ -155,6 +193,6 @@
   }, true);
 
   window.StudyTip = {
-    hide: function () { if (curEl) leave(curEl); }
+    hide: function () { cancelShow(); if (curEl) leave(curEl); }
   };
 })();

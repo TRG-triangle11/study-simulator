@@ -24,7 +24,18 @@
       ghost: '#2b4658', ghost2: '#3c627c', paper: '#0b131a'
     }
   };
-  var P = PAL.dark;
+  var P = PAL.light;
+  /* 功能介绍页与开场动画同一套规则：跟着系统深浅色走（主界面固定深色）。 */
+  function prefDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function usePalette() {
+    var dark = prefDark();
+    P = dark ? PAL.dark : PAL.light;
+    var de = document.documentElement;
+    if (de && de.setAttribute) de.setAttribute('data-intro', dark ? 'dark' : 'light');
+  }
   function mix(hex, a) {
     var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
     return 'rgba(' + r + ',' + g2 + ',' + b2 + ',' + a + ')';
@@ -61,6 +72,7 @@
 
   /* ---------- 尺寸 ---------- */
   function sizeOf() {
+    usePalette();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(320, window.innerWidth || 1280);
     H = Math.max(400, window.innerHeight || 800);
@@ -693,7 +705,12 @@
   }
 
   /* 系统切换深浅色：线稿色跟着翻，重画当前页 */
-
+  function onTheme() {
+    if (!active) return;
+    sizeOf();
+    transIdx = -1;
+    paintArt(1);
+  }
 
   function init() {
     cv = document.getElementById('obCanvas');
@@ -712,6 +729,13 @@
     skipBtn.addEventListener('click', done);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    try {
+      var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq) {
+        if (mq.addEventListener) mq.addEventListener('change', onTheme);
+        else if (mq.addListener) mq.addListener(onTheme);
+      }
+    } catch (e) { /* 没有 media query 就固定浅色 */ }
     tourEl.addEventListener('touchstart', onTouchStart, { passive: true });
     tourEl.addEventListener('touchend', onTouchEnd, { passive: true });
   }

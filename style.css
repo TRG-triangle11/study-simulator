@@ -141,12 +141,17 @@ body {
 #fsBtn {
   position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 7;
   padding: 8px 20px; border: 1px solid var(--white-22); border-radius: 18px;
-  background: rgba(12, 16, 22, .55); color: var(--white-75); font-size: 12px; letter-spacing: .14em;
-  cursor: pointer; opacity: 0; transition: opacity .25s ease, background .2s;
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  /* 与设置面板同一套液态玻璃：sheen 高光 + 深色 tint + 大半径模糊，
+     压在壁纸上时能透出后面的颜色，不是一块死灰底 */
+  background-color: var(--glass-tint);
+  background-image: var(--glass-sheen);
+  color: var(--white-75); font-size: 12px; letter-spacing: .14em;
+  cursor: pointer; opacity: 0; transition: opacity .25s ease, background-color .2s;
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-edge);
 }
 #fsBtn.show { opacity: 1 }
-#fsBtn:hover { background: rgba(12, 16, 22, .82); color: #fff }
+#fsBtn:hover { background-color: rgba(15, 20, 28, .62); color: #fff }
 
 /* ===== 背景层 ===== */
 #bg {
@@ -2401,13 +2406,19 @@ html.seg-font .segOnly { display: flex; }
 .srPath { flex: 0 0 auto; font-size: 11px; color: var(--white-40); white-space: nowrap; }
 .srEmpty { padding: 26px 8px; text-align: center; font-size: 12px; color: var(--white-50); }
 
-/* 点击结果后目标位置闪三下浅绿方框，提醒「就在这里」
-   用 inset 描边：外描边会越出 .sBody 的裁剪边界，左侧那 2px 会整条消失 */
-.searchHit { animation: searchPulse 1.6s ease both; border-radius: 10px; }
+/* 点击结果后目标位置闪三下浅绿方框，提醒「就在这里」。
+   框比元素本身外扩 4px：贴着内容边画太紧，没有内边距的行（开关行、双栏滑块）
+   会像被卡住一样框不住。.sBody 是 overflow:hidden 的滚动容器，外扩的描边会被
+   它整条裁掉，所以这层画在面板外面的固定定位元素上，由 app.js 逐帧对位。 */
+#searchHitRing {
+  position: fixed; left: 0; top: 0; width: 0; height: 0;
+  z-index: 11; border-radius: 11px; pointer-events: none; opacity: 0;
+}
+#searchHitRing.on { opacity: 1; animation: searchPulse 1.6s ease both; }
 @keyframes searchPulse {
-  0%, 100% { box-shadow: inset 0 0 0 0 rgba(76, 175, 125, 0); background-color: rgba(76, 175, 125, 0); }
-  10%, 54%, 92% { box-shadow: inset 0 0 0 2px var(--color-accent); background-color: rgba(76, 175, 125, .07); }
-  32%, 76% { box-shadow: inset 0 0 0 2px rgba(76, 175, 125, 0); background-color: rgba(76, 175, 125, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(76, 175, 125, 0); background-color: rgba(76, 175, 125, 0); }
+  10%, 54%, 92% { box-shadow: 0 0 0 2px var(--color-accent); background-color: rgba(76, 175, 125, .07); }
+  32%, 76% { box-shadow: 0 0 0 2px rgba(76, 175, 125, 0); background-color: rgba(76, 175, 125, 0); }
 }
 @media (max-width: 560px) {
   .sHeader { gap: 9px; }
@@ -2583,23 +2594,24 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
   opacity: 0; transition: opacity .7s ease;
 }
 #rainDropFx.on { opacity: 1; }
-/* ---- 引导页：深色底 + 浅蓝线稿 ---- */
-html[data-theme="dark"] #onboard {
+/* ---- 引导页：跟着系统深浅色走（主界面固定深色，这里单独一套） ----
+   浅色是默认值（纸底、深蓝线稿）；深色系统下翻成深纸 + 浅蓝线稿。 */
+html[data-intro="dark"] #onboard {
   background: radial-gradient(ellipse at 50% 38%, #131d27 0%, #0c141c 46%, #070b10 100%);
 }
-html[data-theme="dark"] .obSkipHint {
+html[data-intro="dark"] .obSkipHint {
   background: rgba(18, 28, 38, .92); color: rgba(200, 224, 241, .55);
 }
-html[data-theme="dark"] .obCredit { color: rgba(200, 224, 241, .40) }
-html[data-theme="dark"] .tourTitle { color: #eaf5fd }
-html[data-theme="dark"] .tourSub { color: #8fbcd8 }
-html[data-theme="dark"] .tourSkip { color: rgba(200, 224, 241, .5) }
-html[data-theme="dark"] .tourSkip:hover { color: rgba(230, 244, 252, .9) }
-html[data-theme="dark"] .tourDot { background: rgba(200, 224, 241, .22) }
-html[data-theme="dark"] .tourDot.on { background: #8fbcd8 }
-html[data-theme="dark"] .tourNext { background: #b9d6e9; color: #0a1219 }
-html[data-theme="dark"] .tourNext:hover { background: #d8ebf8 }
-html[data-theme="dark"] .obTour, html[data-theme="dark"] #onboard { color: #eaf5fd }
+html[data-intro="dark"] .obCredit { color: rgba(200, 224, 241, .40) }
+html[data-intro="dark"] .tourTitle { color: #eaf5fd }
+html[data-intro="dark"] .tourSub { color: #8fbcd8 }
+html[data-intro="dark"] .tourSkip { color: rgba(200, 224, 241, .5) }
+html[data-intro="dark"] .tourSkip:hover { color: rgba(230, 244, 252, .9) }
+html[data-intro="dark"] .tourDot { background: rgba(200, 224, 241, .22) }
+html[data-intro="dark"] .tourDot.on { background: #8fbcd8 }
+html[data-intro="dark"] .tourNext { background: #b9d6e9; color: #0a1219 }
+html[data-intro="dark"] .tourNext:hover { background: #d8ebf8 }
+html[data-intro="dark"] .obTour, html[data-intro="dark"] #onboard { color: #eaf5fd }
 
 /* 新用户首帧：引导出现之前，主界面一律不显示（只留壁纸 / 暗化层 / 引导）。
    v2.1.0：这里不再是「用引导去盖住主界面」，而是**先藏后放**——

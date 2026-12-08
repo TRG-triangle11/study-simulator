@@ -89,27 +89,21 @@
       ]
     },
     {
-      no: 3, sel: '#todoZoneLeft', place: 'bottom', radius: 16, lockTodos: true, enter: 'br',
+      no: 3, sel: '#todoZoneLeft', place: 'bottom', radius: 16, lockTodos: true, enter: 'tl',
       title: '两栏待办',
       text: '把鼠标移到屏幕左右边缘，两栏各自滑出来。',
       play: [
-        { enter: 'br', delay: 320 },
-        /* 先滑到左边缘（不是面板中心）：悬停是真的，面板由 app.js 自己弹出来 */
+        /* 一整段连着演：左上角出现 → 左栏滑出来（只看，不点）→ 滑到右上角
+           → 右栏也滑出来 → 才在右边点一次「添加待办」。早先拆成左右两段各试一次，
+           像把同一件事演了两遍。 */
+        { enter: 'tl', delay: 320 },
+        /* 悬停是真的：面板由 app.js 自己的 500ms 悬停逻辑弹出来，不是直接加类 */
         { at: '#todoZoneLeft', dx: 14, dy: 52, move: 980, pre: 140, tap: false, arrive: function () { zoneEnter('L'); }, delay: HOVER_WAIT },
-        { focus: '#todoZoneLeft .todoPanel', delay: 360 },
-        /* 点一下「添加待办」——弹窗打开时框让开，只留提示卡；看完直接收掉 */
-        { at: '#todoZoneLeft .addBtn', move: 480, pre: 340, click: true, delay: 2400, spotOff: true },
-        { run: function () { closeTodoBox(); }, delay: 420 }
-      ]
-    },
-    {
-      no: 3, sel: '#todoZoneRight', place: 'bottom', radius: 16, lockTodos: true, enter: 'bl',
-      title: '两栏待办',
-      text: '右边这一栏也一样，两栏各记各的事。',
-      play: [
-        { enter: 'bl', delay: 320 },
-        { at: '#todoZoneRight', dx: 50, dy: 52, move: 980, pre: 140, tap: false, arrive: function () { zoneEnter('R'); }, delay: HOVER_WAIT },
-        { focus: '#todoZoneRight .todoPanel', delay: 360 },
+        { focus: '#todoZoneLeft .todoPanel', delay: 620 },
+        /* 滑到右上角：两栏并排看一遍 */
+        { at: '#todoZoneRight', dx: 50, dy: 52, move: 900, pre: 140, tap: false, arrive: function () { zoneEnter('R'); }, delay: HOVER_WAIT },
+        { focus: '#todoZoneRight .todoPanel', delay: 420 },
+        /* 只在右栏点一次「添加待办」——弹窗打开时框让开，只留提示卡；看完直接收掉 */
         { at: '#todoZoneRight .addBtn', move: 480, pre: 340, click: true, delay: 2400, spotOff: true },
         { run: function () { closeTodoBox(); }, delay: 420 }
       ]
@@ -768,9 +762,24 @@
   }
 
   /* 视口变化（含进出全屏）：框和指针都按新位置重新落一次。
-     全屏那一步按钮会从「全屏显示」变成「退出全屏」、宽度和位置都变，
-     指针要是还停在旧坐标上就会飘在别处。 */
+     全屏那一步按钮会从「全屏显示」变成「退出全屏」、位置也跟着换，
+     指针要是还停在旧坐标上就会飘在别处。
+
+     注意：进出全屏的那一瞬，视口尺寸与按钮文案都还没落定，量到的还是旧矩形 ——
+     只量一次的话框就停在旧位置（用户看到的「全屏之后框移位了」）。
+     所以按新布局连补三拍：立刻、120ms、360ms 各量一次，谁最后量到算谁的。 */
+  var vpTimers = [];
   function onViewportChange() {
+    if (!active) return;
+    vpTimers.forEach(clearTimeout);
+    vpTimers = [];
+    [0, 120, 360].forEach(function (ms) {
+      vpTimers.push(setTimeout(function () {
+        requestAnimationFrame(onViewportSettle);
+      }, ms));
+    });
+  }
+  function onViewportSettle() {
     if (!active) return;
     if (paused) { placeTipBySettings(); return; }
     if (handoff) { placeTipCorner(); return; }
@@ -780,17 +789,15 @@
        直接 paint() 会当成「这一步没有目标」把步骤跳过去 */
     if (!targetRect(step)) return;
     if (!paint()) return;
+    var r = targetRect(step);
+    if (!r) return;
     var isFs = step.sel === '#fsBtn' || step.sel === '#fsRoundBtn';
     if (isFs) {
-      var r = targetRect(step);
-      if (r) {
-        moveCursor(r.x + r.w / 2, r.y + r.h / 2, 240);
-        clearTimeout(cursorHideTimer);
-        cursorHideTimer = setTimeout(hideCursor, 2400);
-      }
+      moveCursor(r.x + r.w / 2, r.y + r.h / 2, 240);
+      clearTimeout(cursorHideTimer);
+      cursorHideTimer = setTimeout(hideCursor, 2400);
     } else if (cursorEl && cursorEl.classList.contains('show')) {
-      var p = targetRect(step);
-      if (p) placeCursor(p.x + p.w / 2, p.y + p.h / 2);
+      placeCursor(r.x + r.w / 2, r.y + r.h / 2);
     }
   }
 

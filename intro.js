@@ -68,7 +68,21 @@
       fk: 0.62, shadow: 'rgba(0, 0, 0, .55)'
     }
   };
-  var P = PAL.dark;
+  var P = PAL.light;
+
+  /* 引导页跟着系统深浅色走：主界面固定深色，开场这几屏例外 ——
+     浅色系统给浅色纸 + 深蓝线稿，深色系统翻成深纸 + 浅蓝线稿。
+     读不到 media query（很老的浏览器）就按浅色处理。 */
+  function prefDark() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+    catch (e) { return false; }
+  }
+  function usePalette() {
+    var dark = prefDark();
+    P = dark ? PAL.dark : PAL.light;
+    var de = document.documentElement;
+    if (de && de.setAttribute) de.setAttribute('data-intro', dark ? 'dark' : 'light');
+  }
 
   function mix(hex, a) {
     var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
@@ -312,6 +326,7 @@
 
   /* ---------- 画布与尺寸 ---------- */
   function sizeOf() {
+    usePalette();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(320, window.innerWidth || 1280);
     H = Math.max(400, window.innerHeight || 800);
@@ -1719,7 +1734,12 @@
   }
   /* 系统在深浅色之间切换：线稿与墨色要跟着翻。
      动画进行中不重建（只有几秒，重建反而会闪），定格后直接重画。 */
-
+  function onTheme() {
+    usePalette();
+    if (!root || !root.classList.contains('show')) return;
+    if (root.classList.contains('touring')) return;
+    if (finished) { sizeOf(); drawStatic(); }
+  }
 
   function init() {
     cv = document.getElementById('obCanvas');
@@ -1729,6 +1749,14 @@
     cv.addEventListener('click', finish);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    /* 用户在系统设置里切深浅色：引导页跟着换（主界面不受影响） */
+    try {
+      var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq) {
+        if (mq.addEventListener) mq.addEventListener('change', onTheme);
+        else if (mq.addListener) mq.addListener(onTheme);
+      }
+    } catch (e) { /* 没有 media query 就固定浅色 */ }
     /* 首次访问才预热字体，老用户不白下这 300KB */
     setTimeout(function () {
       if (root && root.classList.contains('show') && !finished) warmFonts();

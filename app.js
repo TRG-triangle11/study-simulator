@@ -2117,6 +2117,54 @@
       return -1;
     }
 
+    /* 点击结果后「就是这里」的闪光。
+       框要比元素本身外扩几像素才框得住 —— 贴着内容边画太紧，没有内边距的行
+       （开关行、双栏滑块）尤其明显。而 .sBody 是 overflow:hidden 的滚动容器，
+       外扩的描边会被它裁掉，所以这层画在面板外面的固定定位元素上，
+       再逐帧跟着目标对位（结果行是平滑滚进视野的，位置一直在变）。 */
+    let hitRing = null, hitRaf = 0, hitTimer = 0;
+    function flashHit(el) {
+      if (!el) return;
+      if (!hitRing) {
+        hitRing = document.createElement('div');
+        hitRing.id = 'searchHitRing';
+        document.body.appendChild(hitRing);
+      }
+      const ring = hitRing;
+      const PAD = 4;
+      /* retry：刚切完分类时目标所在的那一页可能还没落定，量到 0 尺寸；
+         等几帧再量，别一上来就放弃（放弃了就是「点了没反应」） */
+      const follow = (retry) => {
+        const panel = document.getElementById('settings');
+        if (!el.isConnected || !panel || !panel.classList.contains('show')) {
+          ring.classList.remove('on');
+          return;
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) {
+          if (retry < 12) { hitRaf = requestAnimationFrame(() => follow(retry + 1)); return; }
+          ring.classList.remove('on');
+          return;
+        }
+        ring.style.left = Math.round(r.left - PAD) + 'px';
+        ring.style.top = Math.round(r.top - PAD) + 'px';
+        ring.style.width = Math.round(r.width + PAD * 2) + 'px';
+        ring.style.height = Math.round(r.height + PAD * 2) + 'px';
+        hitRaf = requestAnimationFrame(() => follow(0));
+      };
+      cancelAnimationFrame(hitRaf);
+      clearTimeout(hitTimer);
+      // 先摘再强制回流，连续搜同一个词也能重新闪
+      ring.classList.remove('on');
+      void ring.offsetWidth;
+      follow(0);
+      ring.classList.add('on');
+      hitTimer = setTimeout(() => {
+        cancelAnimationFrame(hitRaf);
+        ring.classList.remove('on');
+      }, 1700);
+    }
+
     function go(item) {
       clearSearch();
       const btn = document.querySelector('.sTabBtn[data-tab="' + item.tab + '"]');
@@ -2126,11 +2174,7 @@
         if (typeof item.el.scrollIntoView === 'function') {
           item.el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
-        // 先移除再强制回流，连续搜索同一个词也能重新闪
-        item.el.classList.remove('searchHit');
-        void item.el.offsetWidth;
-        item.el.classList.add('searchHit');
-        setTimeout(() => item.el.classList.remove('searchHit'), 1700);
+        flashHit(item.el);
       }, 90);
     }
 
