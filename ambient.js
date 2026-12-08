@@ -1,493 +1,679 @@
 /**
- * ambient.js — Web Audio API 纯原生程序化白噪音多轨混音引擎 (v1.3)
- * 100% 离线可用，零音频文件下载，无缝循环无杂音
+ * ambient.js — 白噪音引擎 (v2.2.0)
  *
- * v1.3 改进：
- *   - 与 sound.js 共享 util.js 持有的唯一 AudioContext
- *   - 关闭总开关 / 音轨归零时真正销毁节点与定时器（原先只把音量设为 0）
- *   - 水滴与噼啪声改挂到各自轨道增益，音量控制与平滑过渡一致
- *   - 海潮 LFO 增加深度控制，避免负增益造成相位反转
- *   - 主音量初值取自持久化设置，状态读取做字段校验
+ * 这一版把 v2.2.0 之前的「程序合成」整条删掉了，只留真实录音：
+ *   audio/ 目录下的 mp3（moodist 原件 + XMSLEEP 补齐），全部做过响度归一。
+ * 播放入口两级：
+ *   1) fetch + decodeAudioData → AudioBufferSourceNode(loop)，循环精确到采样，
+ *      还能进同一条压限总线（http / PWA 走这条）
+ *   2) <audio loop> + element.volume 斜坡（file:// 下 fetch 被浏览器拦掉，
+ *      这一级保证双击 index.html 也出真声）
+ *
+ * 设计要点：
+ *   - 18 条混音轨按 5 个分类摆放；雨声 / 行走带「子选项」，切换时新旧音源交叉淡化
+ *   - 录音没下完时先记「载入中」，到位了自动接上；暂停再播从原位置续上
+ *   - 主输出串一级压限器，多轨叠加不削波
+ *   - 「功能开关」与「正在播放」仍是两个状态：打开功能只放出入口，不出声
  */
 (function () {
   "use strict";
 
-  function getCtx() {
-    return window.StudyUtil ? window.StudyUtil.getAudioContext() : null;
-  }
-
-  // 共享主音量
-  let _masterGain = null;
-  function getMasterGain(ctx) {
-    if (!_masterGain) {
-      _masterGain = ctx.createGain();
-      _masterGain.gain.setValueAtTime((ambientState.masterVol || 80) / 100, ctx.currentTime);
-      _masterGain.connect(ctx.destination);
-    }
-    return _masterGain;
-  }
-
-  // 生成粉红噪声/白噪声/布朗噪声缓冲（5 秒无缝循环）
-  let _pinkBuffer = null, _brownBuffer = null, _whiteBuffer = null;
-  function initBuffers(ctx) {
-    if (_pinkBuffer && _brownBuffer && _whiteBuffer) return;
-    const sampleRate = ctx.sampleRate;
-    const length = sampleRate * 5;
-
-    _whiteBuffer = ctx.createBuffer(1, length, sampleRate);
-    const whiteData = _whiteBuffer.getChannelData(0);
-    for (let i = 0; i < length; i++) {
-      whiteData[i] = Math.random() * 2 - 1;
-    }
-
-    // 粉红噪声 (Paul Kellet 算法)
-    _pinkBuffer = ctx.createBuffer(1, length, sampleRate);
-    const pinkData = _pinkBuffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.99886 * b0 + white * 0.0555179;
-      b1 = 0.99332 * b1 + white * 0.0750759;
-      b2 = 0.96900 * b2 + white * 0.1538520;
-      b3 = 0.86650 * b3 + white * 0.3104856;
-      b4 = 0.55000 * b4 + white * 0.5329522;
-      b5 = -0.7616 * b5 - white * 0.0168980;
-      pinkData[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
-      b6 = white * 0.115926;
-    }
-
-    // 棕色/布朗噪声（积分器）
-    _brownBuffer = ctx.createBuffer(1, length, sampleRate);
-    const brownData = _brownBuffer.getChannelData(0);
-    let lastOut = 0.0;
-    for (let i = 0; i < length; i++) {
-      const white = Math.random() * 2 - 1;
-      brownData[i] = (lastOut + (0.02 * white)) / 1.02;
-      lastOut = brownData[i];
-      brownData[i] *= 3.5;
-    }
-  }
-
-  /* ===== 各音轨实现 ===== */
-  const TRACK_TYPES = {
-    // 1. 细雨与窗前水滴
-    rain: {
-      name: '窗外细雨 (含水滴)',
-      icon: '🌧️',
-      init(ctx, master) {
-        initBuffers(ctx);
-
-        const rainBed = ctx.createBufferSource();
-        rainBed.buffer = _pinkBuffer;
-        rainBed.loop = true;
-
-        const lp1 = ctx.createBiquadFilter();
-        lp1.type = 'lowpass';
-        lp1.frequency.value = 1100;
-
-        const hp1 = ctx.createBiquadFilter();
-        hp1.type = 'highpass';
-        hp1.frequency.value = 260;
-
-        const rainLfo = ctx.createOscillator();
-        rainLfo.type = 'sine';
-        rainLfo.frequency.value = 0.12;
-        const rainLfoGain = ctx.createGain();
-        rainLfoGain.gain.value = 180;
-        rainLfo.connect(rainLfoGain);
-        rainLfoGain.connect(lp1.frequency);
-        rainLfo.start(0);
-
-        const bedGain = ctx.createGain();
-        bedGain.gain.value = 0.35;
-
-        rainBed.connect(lp1);
-        lp1.connect(hp1);
-        hp1.connect(bedGain);
-
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        bedGain.connect(gain);
-        gain.connect(master);
-        rainBed.start(0);
-
-        let trackVol = 0;
-        let dropTimer = null;
-        let isStopped = false;
-
-        function triggerWaterDrop() {
-          if (isStopped) return;
-          if (trackVol > 0.01) {
-            const now = ctx.currentTime;
-            const isHeavyDrop = Math.random() < 0.28;
-            const baseFreq = isHeavyDrop
-              ? (Math.random() * 500 + 1000)
-              : (Math.random() * 1200 + 1400);
-
-            const osc = ctx.createOscillator();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(baseFreq, now);
-            osc.frequency.exponentialRampToValueAtTime(
-              baseFreq * (1.12 + Math.random() * 0.15),
-              now + (isHeavyDrop ? 0.045 : 0.025)
-            );
-
-            const bp = ctx.createBiquadFilter();
-            bp.type = 'bandpass';
-            bp.frequency.setValueAtTime(baseFreq * 1.05, now);
-            bp.Q.value = isHeavyDrop ? 16 : 10;
-
-            const dropGain = ctx.createGain();
-            // 幅度不再乘轨道音量：水滴经轨道 gain 统一缩放
-            const peakGain = isHeavyDrop
-              ? (Math.random() * 0.42 + 0.26)
-              : (Math.random() * 0.22 + 0.12);
-            const duration = isHeavyDrop
-              ? (Math.random() * 0.04 + 0.05)
-              : (Math.random() * 0.02 + 0.03);
-
-            dropGain.gain.setValueAtTime(0.0001, now);
-            dropGain.gain.linearRampToValueAtTime(peakGain, now + 0.002);
-            dropGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-            osc.connect(bp);
-            bp.connect(dropGain);
-
-            if (typeof ctx.createStereoPanner === 'function') {
-              const panner = ctx.createStereoPanner();
-              panner.pan.setValueAtTime(Math.random() * 1.6 - 0.8, now);
-              dropGain.connect(panner);
-              panner.connect(gain);
-            } else {
-              dropGain.connect(gain);
-            }
-
-            osc.start(now);
-            osc.stop(now + duration + 0.02);
-          }
-
-          const nextInterval = Math.random() < 0.4
-            ? (Math.random() * 120 + 60)
-            : (Math.random() * 350 + 200);
-          dropTimer = setTimeout(triggerWaterDrop, nextInterval);
-        }
-
-        triggerWaterDrop();
-
-        return {
-          gain,
-          setVolume(v) {
-            trackVol = v;
-            gain.gain.setTargetAtTime(v * 0.65, ctx.currentTime, 0.05);
-          },
-          stop() {
-            isStopped = true;
-            clearTimeout(dropTimer);
-            try { rainBed.stop(); rainLfo.stop(); } catch (e) {}
-          }
-        };
-      }
-    },
-
-    // 2. 温暖篝火
-    fire: {
-      name: '壁炉篝火',
-      icon: '🔥',
-      init(ctx, master) {
-        initBuffers(ctx);
-        const rumble = ctx.createBufferSource();
-        rumble.buffer = _brownBuffer;
-        rumble.loop = true;
-
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 450;
-
-        const rumbleGain = ctx.createGain();
-        rumbleGain.gain.value = 0.5;
-
-        rumble.connect(lp);
-        lp.connect(rumbleGain);
-
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        rumbleGain.connect(gain);
-        gain.connect(master);
-        rumble.start(0);
-
-        let trackVol = 0;
-        let crackleTimer = null;
-        let isStopped = false;
-
-        function scheduleCrackles() {
-          if (isStopped) return;
-          const delay = Math.random() * 300 + 120;
-          crackleTimer = setTimeout(() => {
-            if (isStopped) return;
-            if (trackVol > 0.01) {
-              const now = ctx.currentTime;
-              const osc = ctx.createOscillator();
-              const cg = ctx.createGain();
-              osc.type = 'triangle';
-              osc.frequency.setValueAtTime(Math.random() * 1200 + 1800, now);
-              cg.gain.setValueAtTime(Math.random() * 0.35 + 0.1, now);
-              cg.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-              osc.connect(cg);
-              cg.connect(gain);
-              osc.start(now);
-              osc.stop(now + 0.05);
-            }
-            scheduleCrackles();
-          }, delay);
-        }
-        scheduleCrackles();
-
-        return {
-          gain,
-          setVolume(v) {
-            trackVol = v;
-            gain.gain.setTargetAtTime(v * 0.5, ctx.currentTime, 0.05);
-          },
-          stop() {
-            isStopped = true;
-            clearTimeout(crackleTimer);
-            try { rumble.stop(); } catch (e) {}
-          }
-        };
-      }
-    },
-
-    // 3. 自习室底噪
-    library: {
-      name: '自习室底噪',
-      icon: '📖',
-      init(ctx, master) {
-        initBuffers(ctx);
-        const src = ctx.createBufferSource();
-        src.buffer = _brownBuffer;
-        src.loop = true;
-
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 320;
-
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-
-        src.connect(lp);
-        lp.connect(gain);
-        gain.connect(master);
-        src.start(0);
-
-        return {
-          gain,
-          setVolume(v) { gain.gain.setTargetAtTime(v * 0.7, ctx.currentTime, 0.05); },
-          stop() { try { src.stop(); } catch (e) {} }
-        };
-      }
-    },
-
-    // 4. 夏夜清风
-    night: {
-      name: '夏夜清风',
-      icon: '🍃',
-      init(ctx, master) {
-        initBuffers(ctx);
-        const src = ctx.createBufferSource();
-        src.buffer = _pinkBuffer;
-        src.loop = true;
-
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = 800;
-        bp.Q.value = 1.2;
-
-        const lfo = ctx.createOscillator();
-        lfo.type = 'sine';
-        lfo.frequency.value = 0.18;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 350;
-        lfo.connect(lfoGain);
-        lfoGain.connect(bp.frequency);
-        lfo.start(0);
-
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-
-        src.connect(bp);
-        bp.connect(gain);
-        gain.connect(master);
-        src.start(0);
-
-        return {
-          gain,
-          setVolume(v) { gain.gain.setTargetAtTime(v * 0.45, ctx.currentTime, 0.05); },
-          stop() {
-            try { src.stop(); lfo.stop(); } catch (e) {}
-          }
-        };
-      }
-    },
-
-    // 5. 舒缓海浪
-    waves: {
-      name: '远方潮汐',
-      icon: '🌊',
-      init(ctx, master) {
-        initBuffers(ctx);
-        const src = ctx.createBufferSource();
-        src.buffer = _pinkBuffer;
-        src.loop = true;
-
-        const lp = ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 600;
-
-        const waveLfo = ctx.createOscillator();
-        waveLfo.type = 'sine';
-        waveLfo.frequency.value = 0.1; // 10 秒一个潮起潮落
-
-        // LFO 输出为 ±1，必须经深度节点缩放后再调制增益，
-        // 否则增益会变负导致相位反转与音量突跳（v1.2 缺陷）
-        const lfoDepth = ctx.createGain();
-        lfoDepth.gain.value = 0.25;
-        waveLfo.connect(lfoDepth);
-
-        const waveGainMod = ctx.createGain();
-        waveGainMod.gain.value = 0.5; // 实际范围 0.25 ~ 0.75，恒为正
-        lfoDepth.connect(waveGainMod.gain);
-        waveLfo.start(0);
-
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-
-        src.connect(lp);
-        lp.connect(waveGainMod);
-        waveGainMod.connect(gain);
-        gain.connect(master);
-        src.start(0);
-
-        return {
-          gain,
-          setVolume(v) { gain.gain.setTargetAtTime(v * 0.55, ctx.currentTime, 0.05); },
-          stop() {
-            try { src.stop(); waveLfo.stop(); } catch (e) {}
-          }
-        };
-      }
-    }
-  };
-
-  /* ===== 混音台状态管理 ===== */
   const AMB_KEY = 'studySimAmbient';
-  const DEFAULT_STATE = {
-    enabled: false,
-    masterVol: 80,
-    tracks: { rain: 60, fire: 0, library: 0, night: 0, waves: 0 }
+
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+  /* ===== 音源目录 =====
+     cat 决定它出现在浮窗 / 设置的哪个分类页；
+     variants 表示这条轨有子选项（雨声 9 种、行走 2 种），切换只换音源不动音量。 */
+  const CATS = [
+    { id: 'base',   name: '底噪' },
+    { id: 'rain',   name: '雨声' },
+    { id: 'nature', name: '自然' },
+    { id: 'wild',   name: '野外' },
+    { id: 'place',  name: '场所' }
+  ];
+
+  const TRACKS = {
+    white: {
+      cat: 'base', name: '白噪音', icon: '🌫️',
+      src: 'audio/noise/white-noise.mp3'
+    },
+    fan: {
+      cat: 'base', name: '吊扇', icon: '🌀',
+      src: 'audio/things/ceiling-fan.mp3'
+    },
+    clock: {
+      cat: 'base', name: '时钟', icon: '🕰️',
+      src: 'audio/things/clock.mp3'
+    },
+    chimes: {
+      cat: 'base', name: '风铃', icon: '🎐',
+      src: 'audio/things/wind-chimes.mp3'
+    },
+
+    rain: {
+      cat: 'rain', name: '雨声', icon: '🌧️',
+      variants: [
+        { id: 'window',   name: '窗外', src: 'audio/rain/rain-on-window.mp3' },
+        { id: 'light',    name: '小雨', src: 'audio/rain/light-rain.mp3' },
+        { id: 'heavy',    name: '大雨', src: 'audio/rain/heavy-rain.mp3' },
+        { id: 'glass',    name: '打窗', src: 'audio/rain/heavy-rain-on-glass.mp3' },
+        { id: 'eaves',    name: '屋檐', src: 'audio/rain/rain-on-eaves.mp3' },
+        { id: 'umbrella', name: '伞上', src: 'audio/rain/rain-on-umbrella.mp3' },
+        { id: 'tent',     name: '帐篷', src: 'audio/rain/rain-on-tent.mp3' },
+        { id: 'leaves',   name: '叶上', src: 'audio/rain/rain-on-leaves.mp3' },
+        { id: 'thunder',  name: '雷雨', src: 'audio/rain/thunder.mp3' }
+      ]
+    },
+
+    river: {
+      cat: 'nature', name: '河流', icon: '🏞️',
+      src: 'audio/nature/river.mp3'
+    },
+    lake: {
+      cat: 'nature', name: '湖泊', icon: '🪷',
+      src: 'audio/nature/lake.mp3'
+    },
+    waves: {
+      cat: 'nature', name: '海浪', icon: '🌊',
+      src: 'audio/nature/waves.mp3'
+    },
+    campfire: {
+      cat: 'nature', name: '篝火', icon: '🔥',
+      src: 'audio/nature/campfire.mp3'
+    },
+    wind: {
+      cat: 'nature', name: '风吹树林', icon: '🍃',
+      src: 'audio/nature/wind.mp3'
+    },
+    howl: {
+      cat: 'nature', name: '呼啸的风', icon: '🌬️',
+      src: 'audio/nature/howling-wind.mp3'
+    },
+
+    field: {
+      cat: 'wild', name: '田野', icon: '🌾',
+      src: 'audio/nature/field.mp3'
+    },
+    jungle: {
+      cat: 'wild', name: '丛林', icon: '🌴',
+      src: 'audio/nature/jungle.mp3'
+    },
+    droplets: {
+      cat: 'wild', name: '水滴', icon: '💦',
+      src: 'audio/nature/droplets.mp3'
+    },
+    snow: {
+      cat: 'wild', name: '雪', icon: '❄️',
+      src: 'audio/nature/walk-in-snow.mp3'
+    },
+    walk: {
+      cat: 'wild', name: '行走', icon: '👣',
+      variants: [
+        { id: 'leaves', name: '落叶', src: 'audio/nature/walk-on-leaves.mp3' },
+        { id: 'gravel', name: '碎石', src: 'audio/nature/walk-on-gravel.mp3' }
+      ]
+    },
+
+    library: {
+      cat: 'place', name: '图书馆', icon: '📚',
+      src: 'audio/places/library.mp3'
+    },
+    road: {
+      cat: 'place', name: '道路', icon: '🛣️',
+      src: 'audio/urban/road.mp3'
+    }
   };
 
-  function loadAmbientState() {
+  const DEFAULT_TRACKS = {
+    white: 0, fan: 0, clock: 0, chimes: 0,
+    rain: 60,
+    river: 0, lake: 0, waves: 0, campfire: 0, wind: 0, howl: 0,
+    field: 0, jungle: 0, droplets: 0, snow: 0, walk: 0,
+    library: 0, road: 0
+  };
+  const DEFAULT_VARIANTS = { rain: 'window', walk: 'leaves' };
+
+  /* 旧版的两条合成轨：迁移到对应的真实录音，音量带过去 */
+  const LEGACY_KEYS = { fire: 'campfire', night: 'wind' };
+
+  function makeBaseState() {
+    return {
+      enabled: false,
+      uiEnabled: false,
+      masterVol: 80,
+      tracks: Object.assign({}, DEFAULT_TRACKS),
+      variants: Object.assign({}, DEFAULT_VARIANTS)
+    };
+  }
+
+  function loadState() {
+    const base = makeBaseState();
     let parsed = null;
     try { parsed = JSON.parse(localStorage.getItem(AMB_KEY)); } catch (e) { parsed = null; }
-    const base = {
-      enabled: false,
-      masterVol: 80,
-      tracks: Object.assign({}, DEFAULT_STATE.tracks)
-    };
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
-    base.enabled = !!parsed.enabled;
+
+    /* 旧版只有 enabled：曾经开过声音的，视为功能已启用 */
+    base.uiEnabled = typeof parsed.uiEnabled === 'boolean' ? parsed.uiEnabled : !!parsed.enabled;
+    /* 音频必须由用户手势启动：每次打开页面一律从「未播放」开始 */
+    base.enabled = false;
+
     if (Number.isFinite(Number(parsed.masterVol))) {
-      base.masterVol = Math.min(100, Math.max(0, Number(parsed.masterVol)));
+      base.masterVol = clamp(Number(parsed.masterVol), 0, 100);
     }
-    if (parsed.tracks && typeof parsed.tracks === 'object') {
-      Object.keys(base.tracks).forEach((k) => {
-        const v = Number(parsed.tracks[k]);
-        if (Number.isFinite(v)) base.tracks[k] = Math.min(100, Math.max(0, v));
+    const old = (parsed.tracks && typeof parsed.tracks === 'object') ? parsed.tracks : {};
+    Object.keys(base.tracks).forEach((k) => {
+      let v = old[k];
+      if (v === undefined) {
+        /* 从旧键搬过来（fire → campfire / night → wind） */
+        Object.keys(LEGACY_KEYS).forEach((lk) => {
+          if (LEGACY_KEYS[lk] === k && old[lk] !== undefined) v = old[lk];
+        });
+      }
+      const n = Number(v);
+      if (Number.isFinite(n)) base.tracks[k] = clamp(n, 0, 100);
+    });
+    if (parsed.variants && typeof parsed.variants === 'object') {
+      Object.keys(base.variants).forEach((k) => {
+        const id = parsed.variants[k];
+        if (TRACKS[k] && TRACKS[k].variants && TRACKS[k].variants.some((x) => x.id === id)) {
+          base.variants[k] = id;
+        }
       });
     }
     return base;
   }
 
-  function saveAmbientState() {
-    try { localStorage.setItem(AMB_KEY, JSON.stringify(ambientState)); } catch (e) {}
+  const state = loadState();
+
+  function saveState() {
+    try { localStorage.setItem(AMB_KEY, JSON.stringify(state)); } catch (e) { /* 隐私模式忽略 */ }
   }
 
-  const ambientState = loadAmbientState();
-  const activeNodes = {};
+  /* ===== 音源定位 ===== */
+  function variantOf(key) {
+    const t = TRACKS[key];
+    if (!t || !t.variants) return null;
+    const id = state.variants[key];
+    return t.variants.filter((v) => v.id === id)[0] || t.variants[0];
+  }
+  function srcOf(key) {
+    const t = TRACKS[key];
+    if (!t) return '';
+    if (t.variants) {
+      const v = variantOf(key);
+      return v ? v.src : '';
+    }
+    return t.src || '';
+  }
 
-  function applyMasterVolume() {
-    if (_masterGain && getCtx()) {
-      _masterGain.gain.setTargetAtTime(ambientState.masterVol / 100, getCtx().currentTime, 0.05);
+  /* ===== 音频上下文与主输出 ===== */
+  function audioCtx(allowResume) {
+    return window.StudyUtil ? window.StudyUtil.getAudioContext(allowResume !== false) : null;
+  }
+
+  let _master = null;
+  function masterNode() {
+    const ctx = audioCtx(true);
+    if (!ctx) return null;
+    if (_master) return _master;
+    _master = ctx.createGain();
+    _master.gain.setValueAtTime(state.masterVol / 100, ctx.currentTime);
+    let tail = _master;
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      /* 多轨叠加时兜住峰值；-8dB 起控、5:1，正常单轨不会被压到 */
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-8, ctx.currentTime);
+      comp.knee.setValueAtTime(8, ctx.currentTime);
+      comp.ratio.setValueAtTime(5, ctx.currentTime);
+      comp.attack.setValueAtTime(0.004, ctx.currentTime);
+      comp.release.setValueAtTime(0.25, ctx.currentTime);
+      _master.connect(comp);
+      tail = comp;
+    }
+    tail.connect(ctx.destination);
+    return _master;
+  }
+
+  /* 音量曲线：线性百分比听感太冲，指数化之后小音量段更细 */
+  function curve(v) {
+    v = clamp(Number(v) || 0, 0, 1);
+    return Math.pow(v, 1.45) * 0.9;
+  }
+
+  /* ===== 录音缓冲 ===== */
+  const decoded = {};     // src -> AudioBuffer
+  const loading = {};     // src -> Promise
+  const failed = {};      // src -> true
+  const els = {};         // src -> <audio>
+  const CAN_FETCH = (typeof location === 'undefined') ? true : location.protocol !== 'file:';
+
+  function loadBuffer(src) {
+    if (decoded[src]) return Promise.resolve(decoded[src]);
+    if (failed[src] || !src || !CAN_FETCH) return Promise.resolve(null);
+    if (loading[src]) return loading[src];
+    const ctx = audioCtx(false);
+    if (!ctx) return Promise.resolve(null);
+
+    loading[src] = fetch(src)
+      .then((res) => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.arrayBuffer();
+      })
+      .then((ab) => new Promise((resolve, reject) => {
+        /* 同时挂回调与 Promise：老 Safari 只认回调 */
+        let settled = false;
+        const ok = (buf) => { if (!settled) { settled = true; resolve(buf); } };
+        const bad = (err) => { if (!settled) { settled = true; reject(err); } };
+        try {
+          const p = ctx.decodeAudioData(ab, ok, bad);
+          if (p && typeof p.then === 'function') p.then(ok, bad);
+        } catch (e) { bad(e); }
+      }))
+      .then((buf) => {
+        decoded[src] = buf;
+        return buf;
+      })
+      .catch(() => {
+        failed[src] = true;
+        return null;
+      })
+      .then((buf) => {
+        delete loading[src];
+        notify();
+        return buf;
+      });
+    return loading[src];
+  }
+
+  /* ===== 正在播放的节点 ===== */
+  const active = {};      // key -> node
+  const pending = {};     // key -> src（录音还在路上）
+  const resumeAt = {};    // key -> 秒，暂停后从这里续上
+
+  function bufferNode(buf, offset) {
+    const ctx = audioCtx(true);
+    if (!ctx) return null;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(gain);
+    const master = masterNode();
+    if (!master) return null;
+    gain.connect(master);
+
+    const dur = buf.duration || 1;
+    const at = Number.isFinite(offset) && offset > 0 ? offset % dur : 0;
+    const t0 = ctx.currentTime;
+    try { src.start(0, at); } catch (e) { /* 已启动过则忽略 */ }
+
+    return {
+      kind: 'buffer',
+      gain,
+      setVolume(v, tc) {
+        try { gain.gain.setTargetAtTime(curve(v), ctx.currentTime, tc || 0.06); } catch (e) {}
+      },
+      fadeIn(v) {
+        try {
+          const t = ctx.currentTime;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.setTargetAtTime(curve(v), t + 0.01, 0.12);
+        } catch (e) {}
+      },
+      offset() { return (at + (ctx.currentTime - t0)) % dur; },
+      stop() {
+        try {
+          const t = ctx.currentTime;
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(gain.gain.value, t);
+          gain.gain.setTargetAtTime(0.0001, t, 0.05);
+        } catch (e) {}
+        setTimeout(() => { try { src.stop(); } catch (e) {} }, 220);
+      }
+    };
+  }
+
+  function rampElement(el, target, ms) {
+    if (el._ramp) clearInterval(el._ramp);
+    const from = el.volume;
+    const steps = Math.max(1, Math.round(ms / 40));
+    let i = 0;
+    el._ramp = setInterval(() => {
+      i++;
+      el.volume = clamp(from + (target - from) * (i / steps), 0, 1);
+      if (i >= steps) { clearInterval(el._ramp); el._ramp = null; }
+    }, 40);
+  }
+
+  function elementFor(src) {
+    if (els[src]) return els[src];
+    const el = document.createElement('audio');
+    el.preload = 'auto';
+    el.loop = true;
+    el.setAttribute('playsinline', '');
+    el.style.display = 'none';
+    el.addEventListener('error', () => {
+      failed[src] = true;
+      /* 正在播这条的轨要放下，别让按钮显示播放中却一片安静 */
+      Object.keys(active).forEach((k) => {
+        if (active[k] && active[k].el === el) {
+          delete active[k];
+          try { el.pause(); } catch (e) {}
+        }
+      });
+      notify();
+    });
+    el.src = src;
+    (document.body || document.documentElement).appendChild(el);
+    els[src] = el;
+    return el;
+  }
+
+  function elementNode(src, offset) {
+    const el = elementFor(src);
+    const dur = el.duration || 0;
+    el.currentTime = Number.isFinite(offset) && offset > 0
+      ? (dur ? offset % dur : offset)
+      : 0;
+    el.volume = 0;
+    try { const p = el.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    return {
+      kind: 'element',
+      el,
+      setVolume(v) {
+        rampElement(el, curve(v) * (state.masterVol / 100), 140);
+      },
+      fadeIn(v) {
+        rampElement(el, curve(v) * (state.masterVol / 100), 180);
+      },
+      offset() { return el.currentTime || 0; },
+      stop() {
+        rampElement(el, 0, 150);
+        setTimeout(() => { try { el.pause(); } catch (e) {} }, 210);
+      }
+    };
+  }
+
+  /* ===== 状态通知（UI 靠它刷新「载入中 / 播放中」） ===== */
+  let statusCb = null;
+  function notify() {
+    if (typeof statusCb === 'function') {
+      try { statusCb(); } catch (e) { /* UI 自己的错误不该拖垮音频 */ }
     }
   }
 
-  function setMasterVolume(v) {
-    ambientState.masterVol = Math.min(100, Math.max(0, v));
-    saveAmbientState();
-    applyMasterVolume();
+  /* ===== 轨道生命周期 ===== */
+  function startTrack(key, offset) {
+    if (!state.enabled || active[key] || pending[key]) return;
+    if (!TRACKS[key]) return;
+    const src = srcOf(key);
+    if (!src) return;
+
+    if (decoded[src]) {
+      const node = bufferNode(decoded[src], offset);
+      if (!node) return;
+      active[key] = node;
+      node.fadeIn(state.tracks[key] / 100);
+      notify();
+      return;
+    }
+
+    /* file:// 下 fetch 必被拦，直接走 <audio> */
+    if (!CAN_FETCH) {
+      const node = elementNode(src, offset);
+      active[key] = node;
+      node.fadeIn(state.tracks[key] / 100);
+      notify();
+      return;
+    }
+
+    pending[key] = src;
+    notify();
+    loadBuffer(src).then((buf) => {
+      if (pending[key] !== src) return;
+      delete pending[key];
+      if (!state.enabled || state.tracks[key] <= 0) { notify(); return; }
+      if (buf) {
+        const node = bufferNode(buf, offset);
+        if (node) {
+          active[key] = node;
+          node.fadeIn(state.tracks[key] / 100);
+        }
+      } else {
+        /* 录音真的拿不到（404 / 解码失败）：最后试一次 <audio> */
+        const node = elementNode(src, 0);
+        active[key] = node;
+        node.fadeIn(state.tracks[key] / 100);
+      }
+      notify();
+    });
   }
 
-  /** 销毁单条音轨：停止 BufferSource / LFO / 定时器并释放引用 */
-  function destroyTrack(trackKey) {
-    const node = activeNodes[trackKey];
+  function stopTrack(key) {
+    delete pending[key];
+    const node = active[key];
     if (!node) return;
+    delete active[key];
+    try { resumeAt[key] = node.offset ? node.offset() : 0; } catch (e) { resumeAt[key] = 0; }
     try { node.stop(); } catch (e) {}
-    delete activeNodes[trackKey];
   }
 
   function stopAllTracks() {
-    Object.keys(activeNodes).forEach(destroyTrack);
+    Object.keys(pending).forEach((k) => { delete pending[k]; });
+    Object.keys(active).forEach(stopTrack);
+    notify();
   }
 
-  function ensureTrackStarted(trackKey) {
-    if (activeNodes[trackKey] || !TRACK_TYPES[trackKey]) return;
-    const ctx = getCtx();
-    if (!ctx) return;
-    const master = getMasterGain(ctx);
-    activeNodes[trackKey] = TRACK_TYPES[trackKey].init(ctx, master);
-    activeNodes[trackKey].setVolume(ambientState.tracks[trackKey] / 100);
+  function applyMasterVolume() {
+    const ctx = audioCtx(false);
+    if (_master && ctx) {
+      try { _master.gain.setTargetAtTime(state.masterVol / 100, ctx.currentTime, 0.06); } catch (e) {}
+    }
+    /* <audio> 兜底轨不在 Web Audio 总线上，主音量得自己乘进去 */
+    Object.keys(active).forEach((k) => {
+      const n = active[k];
+      if (n && n.el && n.setVolume) n.setVolume(state.tracks[k] / 100);
+    });
   }
 
-  function setTrackVolume(trackKey, v) {
-    ambientState.tracks[trackKey] = Math.min(100, Math.max(0, Number(v) || 0));
-    saveAmbientState();
-    if (!ambientState.enabled || ambientState.tracks[trackKey] <= 0) {
-      destroyTrack(trackKey);
+  function setMasterVolume(v) {
+    state.masterVol = clamp(Number(v) || 0, 0, 100);
+    saveState();
+    applyMasterVolume();
+    notify();
+  }
+
+  function setTrackVolume(key, v) {
+    if (!TRACKS[key]) return;
+    state.tracks[key] = clamp(Number(v) || 0, 0, 100);
+    saveState();
+    if (!state.enabled || state.tracks[key] <= 0) {
+      stopTrack(key);
+      notify();
       return;
     }
-    ensureTrackStarted(trackKey);
-    if (activeNodes[trackKey]) {
-      activeNodes[trackKey].setVolume(ambientState.tracks[trackKey] / 100);
+    if (!active[key]) startTrack(key, resumeAt[key] || 0);
+    if (active[key] && active[key].setVolume) {
+      active[key].setVolume(state.tracks[key] / 100, 0.08);
     }
+    notify();
   }
 
-  function toggleMasterSound(forceState) {
-    ambientState.enabled = typeof forceState === 'boolean' ? forceState : !ambientState.enabled;
-    saveAmbientState();
-
-    if (!ambientState.enabled) {
-      stopAllTracks();
-      return false;
-    }
-
-    const ctx = getCtx();
-    if (!ctx) return false;
-    getMasterGain(ctx);
-    applyMasterVolume();
-    Object.keys(TRACK_TYPES).forEach((key) => {
-      if (ambientState.tracks[key] > 0) ensureTrackStarted(key);
-      else destroyTrack(key);
+  /* 预设一次性套用：只写一遍存储、只通知一次 UI */
+  function applyMix(map) {
+    map = map || {};
+    Object.keys(TRACKS).forEach((k) => {
+      state.tracks[k] = clamp(Number(map[k]) || 0, 0, 100);
     });
+    saveState();
+    if (state.enabled) {
+      Object.keys(TRACKS).forEach((k) => {
+        if (state.tracks[k] > 0) {
+          if (!active[k]) startTrack(k, resumeAt[k] || 0);
+          else if (active[k].setVolume) active[k].setVolume(state.tracks[k] / 100, 0.1);
+        } else {
+          stopTrack(k);
+        }
+      });
+    }
+    notify();
+  }
+
+  function setVariant(key, id) {
+    const t = TRACKS[key];
+    if (!t || !t.variants) return false;
+    if (!t.variants.some((v) => v.id === id)) return false;
+    if (state.variants[key] === id) return false;
+    state.variants[key] = id;
+    saveState();
+    /* 正在播 / 正在载入：换源重来，旧源淡出、新源淡入，中间不留白 */
+    if (state.enabled && state.tracks[key] > 0 && (active[key] || pending[key])) {
+      stopTrack(key);
+      startTrack(key, 0);
+    }
+    notify();
     return true;
   }
 
+  /* ===== 引导演示豁免（v2.6.0）=====
+     引导第 4 步会把浮窗摆出来给用户试。功能开关可能还是关的，
+     此时 toggleMasterSound / 预设按钮一律直接 return —— 用户点下去毫无反应，
+     看起来就是「开关点不了」。演示期间打开这个豁免，让控件真的可用。 */
+  let demoBypass = false;
+  function setDemoBypass(on) { demoBypass = !!on; }
+  function usable() { return state.uiEnabled || demoBypass; }
+
+  function toggleMasterSound(force) {
+    /* 功能没开时不允许「隐身播放」（引导演示期间例外） */
+    if (!usable() && force !== false) return false;
+    const on = typeof force === 'boolean' ? force : !state.enabled;
+    state.enabled = on;
+    saveState();
+
+    if (!on) {
+      stopAllTracks();
+      return false;
+    }
+    const ctx = audioCtx(true);
+    if (!ctx) { state.enabled = false; saveState(); return false; }
+    masterNode();
+    applyMasterVolume();
+    Object.keys(TRACKS).forEach((k) => {
+      if (state.tracks[k] > 0) startTrack(k, resumeAt[k] || 0);
+      else stopTrack(k);
+    });
+    notify();
+    return true;
+  }
+
+  function setFeatureEnabled(on) {
+    state.uiEnabled = !!on;
+    if (!state.uiEnabled) {
+      state.enabled = false;
+      stopAllTracks();
+    } else {
+      /* 只建上下文、不 resume；顺手把当前有音量的轨拉下来 */
+      audioCtx(false);
+      prefetchSelected();
+    }
+    saveState();
+    notify();
+    return state.uiEnabled;
+  }
+
+  /* ===== 预取 ===== */
+  function prefetchSelected() {
+    if (!CAN_FETCH) return;
+    Object.keys(TRACKS).forEach((k) => {
+      if (state.tracks[k] > 0) loadBuffer(srcOf(k));
+    });
+  }
+  function prefetchTrack(key) {
+    if (!CAN_FETCH || !usable() || !TRACKS[key]) return;
+    if (state.tracks[key] <= 0) loadBuffer(srcOf(key));
+  }
+  /* 兼容旧调用：预热 = 建上下文 + 预取当前选中的轨（不再生成噪声缓冲） */
+  function warm() {
+    audioCtx(false);
+    if (state.uiEnabled) prefetchSelected();
+  }
+
+  function trackStatus(key) {
+    if (active[key]) return 'playing';
+    if (pending[key]) return 'loading';
+    if (failed[srcOf(key)]) return 'failed';
+    return 'idle';
+  }
+
+  /* ===== 试听（v2.3.0）=====
+     引导里的「演示态」用：播一小段就走，不写进 active[]、不动各轨音量、
+     不影响用户正在播的混音，也不改任何设置。走主总线（压限兜底），
+     音量固定 —— 用户自己的主音量设置不参与，演示就是演示。 */
+  let previewNode = null, previewTimer = null;
+
+  function stopPreview() {
+    if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+    const node = previewNode;
+    previewNode = null;
+    if (node && node.stop) { try { node.stop(); } catch (e) {} }
+  }
+
+  function preview(key, ms) {
+    if (!TRACKS[key]) return false;
+    const src = srcOf(key);
+    if (!src) return false;
+    stopPreview();
+    const dur = Math.max(1200, Number(ms) || 5000);
+    const attach = (node) => {
+      if (!node) return false;
+      previewNode = node;
+      node.fadeIn(0.8);
+      previewTimer = setTimeout(stopPreview, dur);
+      return true;
+    };
+    if (decoded[src]) return attach(bufferNode(decoded[src], 0));
+    /* file:// 下 fetch 必被拦，直接走 <audio>；此时 play() 需要用户手势，试听本身就是点击触发的 */
+    if (!CAN_FETCH) return attach(elementNode(src, 0));
+    loadBuffer(src).then((buf) => { if (buf) attach(bufferNode(buf, 0)); });
+    return true;
+  }
+
+  /* 入口按钮的初始显隐：ambient.js 早于 app.js 执行，先在首帧前藏好 */
+  try {
+    const btn = document.getElementById('ambientBtn');
+    if (btn) btn.classList.toggle('is-off', !state.uiEnabled);
+  } catch (e) {}
+
   window.StudyAmbient = {
-    tracks: TRACK_TYPES,
-    getState: () => ambientState,
+    cats: CATS,
+    tracks: TRACKS,
+    getState: () => state,
+    srcOf,
     setMasterVolume,
     setTrackVolume,
+    applyMix,
+    setVariant,
     toggleMasterSound,
+    setFeatureEnabled,
+    setDemoBypass,
     stopAllTracks,
-    initTrack: ensureTrackStarted
+    warmBuffers: warm,
+    warm,
+    prefetchTrack,
+    initTrack: startTrack,
+    trackStatus,
+    preview,
+    stopPreview,
+    onStatus(fn) { statusCb = fn; },
+    /* 诊断用：哪些录音已解码 / 哪些彻底失败 / 哪些在走 <audio> */
+    sourceInfo: () => ({
+      decoded: Object.keys(decoded).map((k) => ({ src: k, sec: +decoded[k].duration.toFixed(1) })),
+      failed: Object.keys(failed),
+      elements: Object.keys(els),
+      loading: Object.keys(loading),
+      active: Object.keys(active)
+    })
   };
 })();

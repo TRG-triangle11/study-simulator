@@ -41,23 +41,17 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="自习模拟器">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>自习模拟器 v2.1.0</title>
+<title>自习模拟器 v2.4.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1">
 <script>
-/* v2.1.0：跟随系统深浅色。
-   在 CSS 之前就把 data-theme 写到 <html> 上，避免样式先按深色渲染一帧再翻成浅色；
-   系统切换时同步更新并派发 study:theme，画布（引导动画）据此重绘。 */
+/* 固定深色（原来那套「跟随系统 / 浅色 / 深色」已整体移除）。
+   在 CSS 之前就把 data-theme 写到 <html> 上，避免样式先按别的配色渲染一帧。 */
 (function () {
-  var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
-  function apply() {
-    var light = mq ? mq.matches : false;
-    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
-    document.documentElement.style.colorScheme = light ? 'light' : 'dark';
-  }
-  apply();
+  document.documentElement.setAttribute('data-theme', 'dark');
+  document.documentElement.style.colorScheme = 'dark';
   /* 新用户：引导动画要抢在主页面前面。这里先把 <html> 标成 booting，
      主界面（时钟 / 模式栏 / 角落按钮）在样式层就是不可见的，
      等引导真正显示时再撤掉 —— 否则新手第一次打开会先闪一下时钟界面。 */
@@ -68,12 +62,9 @@
       setTimeout(function () { document.documentElement.classList.remove('booting'); }, 5000);
     }
   } catch (e) {}
-  function onChange() { apply(); document.dispatchEvent(new CustomEvent('study:theme')); }
-  try { mq.addEventListener('change', onChange); }
-  catch (e) { try { mq.addListener(onChange); } catch (e2) { /* 老浏览器忽略 */ } }
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.1.0">
+<link rel="stylesheet" href="style.css?v=2.4.0">
 </head>
 <body>
 
@@ -103,9 +94,14 @@
 <!-- 主时钟 / 计时器主体 -->
 <div id="clockWrap">
   <div id="clock" role="button" tabindex="0" aria-label="打开模拟器设置">
-    <div id="timerBadge" style="display:none">专注中</div>
-    <div id="date"></div>
-    <div id="countdownLine"></div>
+    <!-- v2.2.0：日期 / 倒计时 / 「专注中」徽标整组脱离文档流（height:0 + 向上溢出），
+         时钟数字的位置就与上面这几行文字无关了 —— 开关倒计时、切模式都不再顶动数字。
+         徽标也放进来：以前它在流内，进番茄钟时会把整块撑高、数字跟着上移。 -->
+    <div id="clockHead">
+      <div id="timerBadge" style="display:none">专注中</div>
+      <div id="date"></div>
+      <div id="countdownLine"></div>
+    </div>
       <!-- v1.11.3：番茄钟未开始时的时长调整就在时钟框里——每一列数字（时 / 分 / 秒）
            上方一枚 ▲、下方一枚 ▼，按住可连续加减，不占额外版面。
            三角按钮绝对定位在 .tCell 的上下留白里，不参与宽度计算，暗段仍能逐位对齐。 -->
@@ -113,11 +109,15 @@
         <div id="time"><div id="timeGhost" aria-hidden="true"><span class="g">88</span><span class="sep unit">:</span><span class="g">88</span><span class="sec-wrap"><span class="sep">:</span><span class="g">88</span></span></div><span class="tCell" data-unit="hour"><button type="button" class="pqArr up" data-unit="hour" data-delta="60" tabindex="-1" aria-label="增加 1 小时" title="+1 小时"></button><span id="tH">00</span><button type="button" class="pqArr down" data-unit="hour" data-delta="-60" tabindex="-1" aria-label="减少 1 小时" title="−1 小时"></button></span><span class="sep unit">:</span><span class="tCell" data-unit="min"><button type="button" class="pqArr up" data-unit="min" data-delta="1" tabindex="-1" aria-label="增加 1 分钟" title="+1 分钟"></button><span id="tM">00</span><button type="button" class="pqArr down" data-unit="min" data-delta="-1" tabindex="-1" aria-label="减少 1 分钟" title="−1 分钟"></button></span><span class="sec-wrap"><span class="sep">:</span><span class="tCell" data-unit="sec"><button type="button" class="pqArr up" data-unit="sec" data-delta="5" tabindex="-1" aria-label="增加 5 秒" title="+5 秒"></button><span id="tS">00</span><button type="button" class="pqArr down" data-unit="sec" data-delta="-5" tabindex="-1" aria-label="减少 5 秒" title="−5 秒"></button></span></span></div>
       </div>
 
+      <!-- v2.3.0：方案 B 的落点 —— 时间与名言之间。方案 A 时这里是空的（:empty 不占位），
+           倒计时由 JS 挪回 #clockHead 的日期上方 -->
+      <div id="cdSlot"></div>
+
       <!-- 计时器专属控制栏 -->
     <div id="timerControls" style="display:none">
-      <button class="timerBtn primary" id="timerToggleBtn">▶ 开始专注</button>
-      <button class="timerBtn" id="timerResetBtn">↺ 重置</button>
-      <button class="timerBtn" id="timerSkipBtn">⏭ 立刻休息</button>
+      <button class="timerBtn primary" id="timerToggleBtn"><span data-ic="play"></span><span>开始专注</span></button>
+      <button class="timerBtn" id="timerResetBtn"><span data-ic="reset"></span><span>重置</span></button>
+      <button class="timerBtn" id="timerSkipBtn"><span data-ic="skip"></span><span>立刻休息</span></button>
     </div>
 
     <!-- 每日励志寄语 -->
@@ -135,7 +135,7 @@
   <div class="todoPanel">
     <h3>今日待办 <span class="cnt" id="todoCntL">0</span></h3>
     <div class="todoList" id="todoListL"></div>
-    <div class="addTodo"><button class="addBtn" data-zone="L">＋ 添加待办</button><input class="addInput" data-zone="L" placeholder="输入事项，回车确认" aria-label="左侧待办内容"><button class="addGo" data-zone="L" aria-label="确认添加左侧待办">＋</button></div>
+    <div class="addTodo"><button class="addBtn" data-zone="L"><span data-ic="plus"></span>添加待办</button></div>
   </div>
   <div class="todoRemind" id="todoRemindL"></div>
 </div>
@@ -144,7 +144,7 @@
   <div class="todoPanel">
     <h3>今日待办 <span class="cnt" id="todoCntR">0</span></h3>
     <div class="todoList" id="todoListR"></div>
-    <div class="addTodo"><button class="addBtn" data-zone="R">＋ 添加待办</button><input class="addInput" data-zone="R" placeholder="输入事项，回车确认" aria-label="右侧待办内容"><button class="addGo" data-zone="R" aria-label="确认添加右侧待办">＋</button></div>
+    <div class="addTodo"><button class="addBtn" data-zone="R"><span data-ic="plus"></span>添加待办</button></div>
   </div>
   <div class="todoRemind" id="todoRemindR"></div>
 </div>
@@ -169,11 +169,11 @@
           </svg>
         </button>
         <input type="search" id="settingsSearch" placeholder="搜索" aria-label="搜索设置" aria-controls="sSearchResults" aria-expanded="false" autocomplete="off" spellcheck="false">
-        <button class="sSearchClear" id="settingsSearchClear" aria-label="清除搜索" style="display:none">✕</button>
+        <button class="sSearchClear" id="settingsSearchClear" aria-label="清除搜索" style="display:none"><span data-ic="close"></span></button>
       </div>
       <div class="sHeadBtns">
         <button class="sLink" id="obReopen">引导</button>
-        <button class="sClose" id="sClose" aria-label="关闭设置">✕</button>
+        <button class="sClose" id="sClose" aria-label="关闭设置"><span data-ic="close"></span></button>
       </div>
     </div>
 
@@ -182,7 +182,7 @@
     <div class="sTabs" role="tablist" aria-label="设置分类">
       <button class="sTabBtn active" data-tab="appearance" role="tab">🔣 字体</button>
       <button class="sTabBtn" data-tab="backdrop" role="tab">🎨 外观</button>
-      <button class="sTabBtn" data-tab="focus" role="tab">🍅 番茄钟</button>
+      <button class="sTabBtn" data-tab="focus" role="tab">🎯 专注</button>
       <button class="sTabBtn" data-tab="date-todo" role="tab">📓 目标与待办</button>
     </div>
 
@@ -290,6 +290,51 @@
         </div>
       </div>
 
+      <!-- 外观页：专注寄语整宽独占一行；日期显示整宽单栏（标题已去掉，只留内容） -->
+      <div class="sGroup" id="mottoGroup">
+        <div class="toggles">
+          <div class="toggleRow">
+            <div><div class="tName">显示名句</div></div>
+            <label class="switch"><input type="checkbox" id="swMotto" checked aria-label="显示名句"><span class="slider"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="sGroup" id="dateShowGroup">
+        <div class="toggles">
+          <div class="toggleRow">
+            <div><div class="tName">显示日期栏</div></div>
+            <label class="switch"><input type="checkbox" id="swDate" aria-label="显示日期栏"><span class="slider"></span></label>
+          </div>
+          <!-- v2.2.0：下面两行收进 #dateBody —— 关闭日期栏时整块收起，
+               卡片只剩「显示日期栏」一行，不再留一条线和半行空白。 -->
+          <div class="dateBody" id="dateBody">
+          <div class="toggleRow" id="dateSubRow">
+            <div class="dateSub">
+              <div class="subToggle"><span>显示年份</span><label class="switch sm"><input type="checkbox" id="swYear" aria-label="显示年份"><span class="slider"></span></label></div>
+              <div class="subToggle"><span>显示月日</span><label class="switch sm"><input type="checkbox" id="swMonthDay" aria-label="显示月日"><span class="slider"></span></label></div>
+              <div class="subToggle"><span>显示星期</span><label class="switch sm"><input type="checkbox" id="swWeekday" aria-label="显示星期"><span class="slider"></span></label></div>
+            </div>
+          </div>
+          <!-- 一行两列：左字号、右字间距 -->
+          <div class="dateSliderRow">
+            <div class="sGroup" id="dateSizeGroup">
+              <div class="sLabel sizeLbl">日期字号 <span class="val" id="dateSizeVal">22</span></div>
+              <div class="sizeRow">
+                <input type="range" id="dateSizeRange" min="12" max="40" step="1" value="22" aria-label="日期字号">
+              </div>
+            </div>
+            <div class="sGroup" id="dateSpacingGroup">
+              <div class="sLabel sizeLbl">日期字间距</div>
+              <div class="sizeRow">
+                <input type="range" id="dateSpacingRange" min="0" max="50" step="1" value="22" aria-label="日期字间距">
+              </div>
+            </div>
+          </div>
+          </div><!-- /dateBody -->
+        </div>
+      </div>
+
       <div class="sGroup wide" id="fxGroup">
         <div class="toggles">
           <div class="toggleRow">
@@ -312,14 +357,14 @@
           <div id="rainParamsBox" style="display:none; margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08)">
             <div class="toggleRow" style="margin-bottom:12px">
               <div>
-                <div class="tName" style="font-size:13px">飘雨速度 <span class="val" id="rainSpeedVal" style="color:var(--color-accent);margin-left:6px">舒缓 (2档)</span></div>
+                <div class="tName">飘雨速度 <span class="val" id="rainSpeedVal" style="color:var(--color-accent);margin-left:6px">舒缓 (2档)</span></div>
 
               </div>
               <input type="range" id="rainSpeedRange" min="1" max="5" step="1" value="2" style="width:110px" aria-label="飘雨速度">
             </div>
             <div class="toggleRow">
               <div>
-                <div class="tName" style="font-size:13px">雨滴密集度 <span class="val" id="rainDensityVal" style="color:var(--color-accent);margin-left:6px">疏朗 (2档)</span></div>
+                <div class="tName">雨滴密集度 <span class="val" id="rainDensityVal" style="color:var(--color-accent);margin-left:6px">疏朗 (2档)</span></div>
 
               </div>
               <input type="range" id="rainDensityRange" min="1" max="5" step="1" value="2" style="width:110px" aria-label="雨滴密集度">
@@ -331,42 +376,20 @@
         </div>
       </div>
 
-      <!-- 外观页：专注寄语整宽独占一行；日期显示整宽单栏（标题已去掉，只留内容） -->
-      <div class="sGroup" id="mottoGroup">
+      <!-- v2.3.0：触控反馈 —— 点一下就在落点扩散一圈微光（pulse.js）。
+           独立总开关 + 光晕大小；贴边点击时圆心自动内移、半径收到最近边，不会被屏幕切掉。 -->
+      <div class="sGroup wide" id="tapGroup">
         <div class="toggles">
           <div class="toggleRow">
-            <div><div class="tName">显示名句</div></div>
-            <label class="switch"><input type="checkbox" id="swMotto" checked aria-label="显示名句"><span class="slider"></span></label>
+            <div><div class="tName">触控反馈</div></div>
+            <label class="switch"><input type="checkbox" id="swTapFx" checked aria-label="触控反馈"><span class="slider"></span></label>
           </div>
         </div>
-      </div>
-
-      <div class="sGroup" id="dateShowGroup">
-        <div class="toggles">
-          <div class="toggleRow">
-            <div><div class="tName">显示日期栏</div></div>
-            <label class="switch"><input type="checkbox" id="swDate" aria-label="显示日期栏"><span class="slider"></span></label>
-          </div>
-          <div class="toggleRow" id="dateSubRow">
-            <div class="dateSub">
-              <div class="subToggle"><span>显示年份</span><label class="switch sm"><input type="checkbox" id="swYear" aria-label="显示年份"><span class="slider"></span></label></div>
-              <div class="subToggle"><span>显示月日</span><label class="switch sm"><input type="checkbox" id="swMonthDay" aria-label="显示月日"><span class="slider"></span></label></div>
-              <div class="subToggle"><span>显示星期</span><label class="switch sm"><input type="checkbox" id="swWeekday" aria-label="显示星期"><span class="slider"></span></label></div>
-            </div>
-          </div>
-          <!-- 一行两列：左字号、右字间距 -->
-          <div class="dateSliderRow">
-            <div class="sGroup" id="dateSizeGroup">
-              <div class="sLabel">日期字号 <span class="val" id="dateSizeVal">22</span></div>
-              <div class="sizeRow">
-                <input type="range" id="dateSizeRange" min="12" max="40" step="1" value="22" aria-label="日期字号">
-              </div>
-            </div>
-            <div class="sGroup" id="dateSpacingGroup">
-              <div class="sLabel">日期字间距</div>
-              <div class="sizeRow">
-                <input type="range" id="dateSpacingRange" min="0" max="50" step="1" value="22" aria-label="日期字间距">
-              </div>
+        <div class="fxBody" id="tapBody">
+          <div class="sGroup" id="tapSizeGroup" style="margin-bottom:0">
+            <div class="sLabel sizeLbl">光晕大小 <span class="val" id="tapSizeVal">46</span></div>
+            <div class="sizeRow">
+              <input type="range" id="tapSizeRange" min="24" max="90" step="2" value="46" aria-label="触控反馈光晕大小">
             </div>
           </div>
         </div>
@@ -374,7 +397,10 @@
 
     </div>
 
-    <!-- Tab 3: 番茄钟（时长 / 正计时） -->
+    <!-- Tab 3: 专注（番茄钟 / 白噪音）
+         两个子栏目各自一张整宽卡片：番茄钟沿用原时长与提示音设置；
+         白噪音是「功能开关 + 展开内容」——关闭时只剩标题与开关，
+         打开后展开白噪音内容（左下角音量按钮也随之出现，但不会自动出声）。 -->
     <div class="sTabPane bento" id="tab-focus">
       <!-- v1.7.8：触摸设备的主界面模式切换（桌面仍用顶部模式栏与快捷键，此组自动隐藏） -->
       <div class="sGroup wide" id="modeSwitchGroup">
@@ -386,7 +412,9 @@
         </div>
               </div>
 
-      <div class="sGroup wide">
+      <!-- 子栏目：番茄钟 -->
+      <div class="sGroup wide" id="pomodoroGroup">
+        <div class="sectHead"><span class="sectName">番茄钟</span></div>
         <div class="toggles">
           <div class="toggleRow">
             <div><div class="tName">专注提示音</div></div>
@@ -407,16 +435,16 @@
               <div class="numStepper">
                 <input type="number" id="pomoWorkHourInput" min="0" max="12" value="0" class="nsInput" aria-label="专注时长（小时）">
                 <div class="nsBtns">
-                  <button type="button" class="nsArrow nsUp" id="pomoWorkHourUp" title="增加 1 小时" aria-label="增加专注小时">▲</button>
-                  <button type="button" class="nsArrow nsDown" id="pomoWorkHourDown" title="减少 1 小时" aria-label="减少专注小时">▼</button>
+                  <button type="button" class="nsArrow nsUp" id="pomoWorkHourUp" title="增加 1 小时" aria-label="增加专注小时"><span data-ic="up"></span></button>
+                  <button type="button" class="nsArrow nsDown" id="pomoWorkHourDown" title="减少 1 小时" aria-label="减少专注小时"><span data-ic="down"></span></button>
                 </div>
               </div>
               <span class="timeUnit">时</span>
               <div class="numStepper">
                 <input type="number" id="pomoWorkInput" min="0" max="59" value="25" class="nsInput" aria-label="专注时长（分钟）">
                 <div class="nsBtns">
-                  <button type="button" class="nsArrow nsUp" id="pomoWorkUp" title="增加 1 分钟" aria-label="增加专注分钟">▲</button>
-                  <button type="button" class="nsArrow nsDown" id="pomoWorkDown" title="减少 1 分钟" aria-label="减少专注分钟">▼</button>
+                  <button type="button" class="nsArrow nsUp" id="pomoWorkUp" title="增加 1 分钟" aria-label="增加专注分钟"><span data-ic="up"></span></button>
+                  <button type="button" class="nsArrow nsDown" id="pomoWorkDown" title="减少 1 分钟" aria-label="减少专注分钟"><span data-ic="down"></span></button>
                 </div>
               </div>
               <span class="timeUnit">分</span>
@@ -428,8 +456,8 @@
               <div class="numStepper">
                 <input type="number" id="pomoBreakInput" min="1" max="60" value="5" class="nsInput" aria-label="休息时长">
                 <div class="nsBtns">
-                  <button type="button" class="nsArrow nsUp" id="pomoBreakUp" title="增加 1 分钟" aria-label="增加休息时长">▲</button>
-                  <button type="button" class="nsArrow nsDown" id="pomoBreakDown" title="减少 1 分钟" aria-label="减少休息时长">▼</button>
+                  <button type="button" class="nsArrow nsUp" id="pomoBreakUp" title="增加 1 分钟" aria-label="增加休息时长"><span data-ic="up"></span></button>
+                  <button type="button" class="nsArrow nsDown" id="pomoBreakDown" title="减少 1 分钟" aria-label="减少休息时长"><span data-ic="down"></span></button>
                 </div>
               </div>
               <span class="timeUnit">分</span>
@@ -442,12 +470,37 @@
         </div>
       </div>
 
+      <!-- 子栏目：白噪音（开关关闭时只留这一行） -->
+      <div class="sGroup wide" id="noiseGroup">
+        <div class="toggleRow sectHead" id="noiseHead">
+          <div><div class="tName">白噪音</div></div>
+          <label class="switch"><input type="checkbox" id="swNoiseFeature" aria-label="白噪音"><span class="slider"></span></label>
+        </div>
+        <div class="noiseBody collapsed" id="noiseBody">
+          <div class="noiseTop">
+            <button type="button" class="noisePlay" id="noisePlayBtn" aria-label="播放白噪音"><span data-ic="play"></span><span>播放</span></button>
+            <span class="noiseCap">主音量</span>
+            <input type="range" id="setMasterVol" min="0" max="100" value="80" aria-label="白噪音主音量">
+            <span class="noiseVal" id="setMasterVolVal">80%</span>
+          </div>
+          <div class="ambPresets noisePresets">
+            <button class="ambPresetBtn" data-preset="rainy">🌧️ 雨夜</button>
+            <button class="ambPresetBtn" data-preset="fire">🔥 壁炉</button>
+            <button class="ambPresetBtn" data-preset="library">📚 书页</button>
+            <button class="ambPresetBtn" data-preset="waves">🌊 海边</button>
+            <button class="ambPresetBtn" data-preset="jungle">🌿 林间</button>
+          </div>
+          <div class="ambMixer" id="setTrackList"></div>
+        </div>
+      </div>
+
     </div>
 
-    <!-- Tab 4: 目标与待办（目标倒计时 / 今日待办）
-         日期显示已移到「🎨 外观」页；这里目标倒计时与今日待办各占整宽一行。 -->
+    <!-- Tab 4: 目标与待办
+         上半部分：左「目标倒计时」/ 右「待办设置」；下半部分整宽「待办内容」。
+         待办内容左右两栏、中间一条淡分割线：左栏对应主界面左侧待办，右栏对应右侧。 -->
     <div class="sTabPane bento even" id="tab-date-todo">
-      <div class="sGroup wide" id="countdownGroup">
+      <div class="sGroup" id="countdownGroup">
         <div class="sLabel">目标倒计时</div>
         <div class="toggles">
           <div class="toggleRow">
@@ -469,8 +522,8 @@
                 <div class="numStepper sm">
                   <input type="number" id="dpYearInput" min="2020" max="2099" class="nsInput sm" style="width:48px" aria-label="目标年份">
                   <div class="nsBtns">
-                    <button type="button" class="nsArrow nsUp" id="dpYearUp" title="下一年" aria-label="下一年">▲</button>
-                    <button type="button" class="nsArrow nsDown" id="dpYearDown" title="上一年" aria-label="上一年">▼</button>
+                    <button type="button" class="nsArrow nsUp" id="dpYearUp" title="下一年" aria-label="下一年"><span data-ic="up"></span></button>
+                    <button type="button" class="nsArrow nsDown" id="dpYearDown" title="上一年" aria-label="上一年"><span data-ic="down"></span></button>
                   </div>
                 </div>
                 <span class="dateUnit">年</span>
@@ -480,8 +533,8 @@
                 <div class="numStepper sm">
                   <input type="number" id="dpMonthInput" min="1" max="12" class="nsInput sm" style="width:32px" aria-label="目标月份">
                   <div class="nsBtns">
-                    <button type="button" class="nsArrow nsUp" id="dpMonthUp" title="下一月" aria-label="下一月">▲</button>
-                    <button type="button" class="nsArrow nsDown" id="dpMonthDown" title="上一月" aria-label="上一月">▼</button>
+                    <button type="button" class="nsArrow nsUp" id="dpMonthUp" title="下一月" aria-label="下一月"><span data-ic="up"></span></button>
+                    <button type="button" class="nsArrow nsDown" id="dpMonthDown" title="上一月" aria-label="上一月"><span data-ic="down"></span></button>
                   </div>
                 </div>
                 <span class="dateUnit">月</span>
@@ -491,8 +544,8 @@
                 <div class="numStepper sm">
                   <input type="number" id="dpDayInput" min="1" max="31" class="nsInput sm" style="width:32px" aria-label="目标日期">
                   <div class="nsBtns">
-                    <button type="button" class="nsArrow nsUp" id="dpDayUp" title="下一天" aria-label="下一天">▲</button>
-                    <button type="button" class="nsArrow nsDown" id="dpDayDown" title="上一天" aria-label="上一天">▼</button>
+                    <button type="button" class="nsArrow nsUp" id="dpDayUp" title="下一天" aria-label="下一天"><span data-ic="up"></span></button>
+                    <button type="button" class="nsArrow nsDown" id="dpDayDown" title="上一天" aria-label="上一天"><span data-ic="down"></span></button>
                   </div>
                 </div>
                 <span class="dateUnit">日</span>
@@ -504,28 +557,36 @@
               </div>
             </div>
           </div>
+          <div class="sGroup" id="countdownSizeGroup">
+            <div class="sLabel sizeLbl">倒计时字号 <span class="val" id="countdownSizeVal">22</span></div>
+            <div class="sizeRow">
+              <input type="range" id="countdownSizeRange" min="12" max="40" step="1" value="22" aria-label="倒计时字号">
+            </div>
+          </div>
+          <!-- v2.3.0：两套布局方案 —— A 放在日期上方（目标优先，且不占流内高度）；
+               B 放在时间与名言之间（信息流更均衡，但会把名言往下推一档） -->
+          <div class="toggleRow cdPosRow">
+            <div><div class="tName">倒计时位置</div></div>
+            <div class="sideOpts" id="countdownPosOpts">
+              <button type="button" class="sideOpt" data-cd-pos="above">日期上方</button>
+              <button type="button" class="sideOpt" data-cd-pos="below">时间下方</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 左：待办设置（半宽后滑块自动缩短）；右：待办内容 -->
+      <!-- 右上：待办设置（只放字体大小 / 透明度，左右侧在下面的内容区里选） -->
       <div class="sGroup" id="todoGroup">
         <div class="sLabel">待办设置</div>
         <div class="toggles">
-          <div class="toggleRow">
-            <div><div class="tName">显示区域</div></div>
-            <div class="sideOpts" id="todoSideOpts">
-              <button class="sideOpt" data-side="L">左侧</button>
-              <button class="sideOpt" data-side="R">右侧</button>
-            </div>
-          </div>
           <div class="sGroup" id="todoSizeGroup">
-            <div class="sLabel">字体大小 <span class="val" id="todoSizeVal">14</span></div>
+            <div class="sLabel sizeLbl">字体大小 <span class="val" id="todoSizeVal">14</span></div>
             <div class="sizeRow">
               <input type="range" id="todoSizeRange" min="10" max="26" step="1" value="14" aria-label="待办字体大小">
             </div>
           </div>
           <div class="sGroup" id="todoOpacityGroup">
-            <div class="sLabel">透明度 <span class="val" id="todoOpacityVal">60%</span></div>
+            <div class="sLabel sizeLbl">透明度 <span class="val" id="todoOpacityVal">60%</span></div>
             <div class="sizeRow">
               <input type="range" id="todoOpacityRange" min="20" max="100" step="5" value="60" aria-label="待办文字透明度">
             </div>
@@ -533,14 +594,26 @@
         </div>
       </div>
 
-      <div class="sGroup" id="todoListGroup">
-        <div class="sLabel">待办内容 <span class="val" id="todoCntSet">0 项</span></div>
-        <div class="stTodoList" id="stTodoList"></div>
-        <div class="stTodoAdd">
-          <input type="text" id="stTodoInput" placeholder="输入待办，回车添加" maxlength="60" aria-label="添加待办">
-          <button id="stTodoAddBtn">＋ 添加</button>
+      <!-- 下半部分整宽：待办内容（左 / 右两栏共用一张卡，中间淡分割线）
+           v2.3.0：取消两栏各自的输入框与空状态按钮 —— 只有一个「添加待办」入口，
+           点开统一弹窗（#todoAddBox）再选放左侧还是右侧；空的时候只留一套引导。 -->
+      <div class="sGroup wide" id="todoListGroup">
+        <div class="stTodoHead">
+          <div class="sLabel">待办内容 <span class="val" id="todoCntSet">0 项</span></div>
+          <button type="button" class="stAddOpen" id="stTodoAddOpen"><span data-ic="plus"></span>添加待办</button>
         </div>
-        <div class="stTodoEmpty" id="stTodoEmpty">左侧还没有待办，在上方添加</div>
+        <div class="stTodoCols" id="stTodoCols">
+          <div class="stTodoCol" data-side="L">
+            <div class="stTodoColHead"><span class="stTodoSide">左侧</span><span class="stTodoCnt" id="todoCntSetL">0</span></div>
+            <div class="stTodoList" id="stTodoListL"></div>
+          </div>
+          <div class="stTodoDivider" aria-hidden="true"></div>
+          <div class="stTodoCol" data-side="R">
+            <div class="stTodoColHead"><span class="stTodoSide">右侧</span><span class="stTodoCnt" id="todoCntSetR">0</span></div>
+            <div class="stTodoList" id="stTodoListR"></div>
+          </div>
+        </div>
+        <button type="button" class="stTodoEmpty" id="stTodoEmpty"><span data-ic="plus"></span>还没有待办，点这里添加（可放到左侧或右侧）</button>
       </div>
     </div>
     </div> <!-- /sBody -->
@@ -549,18 +622,42 @@
     </div> <!-- /sContent -->
     </div> <!-- /sMain -->
     <!-- v1.11.4：版本号移到面板左下角，淡显，不占标题行 -->
-    <span class="ver" id="verText">v2.1.0</span>
+    <span class="ver" id="verText">v2.4.0</span>
     <!-- v1.12.2：右下角作者署名，与版本号同款淡显小字 -->
     <span class="credit">由 TRG 制作的自习时钟</span>
   </div> <!-- /settingsBox -->
 </div> <!-- /settings -->
 
+<!-- v2.3.0：统一待办新增弹窗 —— 设置面板与主界面左右面板共用同一个，
+     必须放在 #settings 之外（#settings 关闭时 opacity:0，放里面主界面调出来是看不见的） -->
+<div id="todoAddBox" role="dialog" aria-modal="true" aria-label="添加待办" aria-hidden="true">
+  <div class="taPanel">
+    <div class="taHead">
+      <span class="taTitle">添加待办</span>
+      <button type="button" class="taClose" id="todoAddClose" aria-label="关闭"><span data-ic="close"></span></button>
+    </div>
+    <input type="text" id="todoAddInput" maxlength="60" placeholder="写一件要做的具体事" aria-label="待办内容">
+    <div class="taSideRow">
+      <span class="taSideLbl">放到</span>
+      <div class="taSideOpts" id="todoAddSideOpts">
+        <button type="button" class="sideOpt" data-todo-side="L">左侧</button>
+        <button type="button" class="sideOpt" data-todo-side="R">右侧</button>
+      </div>
+      <span class="taSideHint">下次默认放这里</span>
+    </div>
+    <div class="taBtns">
+      <button type="button" class="taCancel" id="todoAddCancel">取消</button>
+      <button type="button" class="taOk" id="todoAddOk"><span data-ic="plus"></span>添加</button>
+    </div>
+  </div>
+</div>
+
 <!-- 暗黑主题目标日期弹出日历全局浮窗 -->
 <div class="datePickerPopover" id="datePickerPopover" role="dialog" aria-label="选择目标日期">
   <div class="dpHead">
-    <button type="button" class="dpNavBtn" id="dpPrevMonth" title="上个月" aria-label="上个月">‹</button>
+    <button type="button" class="dpNavBtn" id="dpPrevMonth" title="上个月" aria-label="上个月"><span data-ic="chevL"></span></button>
     <div class="dpTitle" id="dpMonthTitle">—</div>
-    <button type="button" class="dpNavBtn" id="dpNextMonth" title="下个月" aria-label="下个月">›</button>
+    <button type="button" class="dpNavBtn" id="dpNextMonth" title="下个月" aria-label="下个月"><span data-ic="chev"></span></button>
   </div>
   <div class="dpShortcuts">
     <button type="button" class="dpPill" data-days="7">+7天</button>
@@ -674,10 +771,10 @@
   </svg>
 </button>
 
-<div id="ambientPanel" role="region" aria-label="氛围白噪音混音台">
+<div id="ambientPanel" role="region" aria-label="白噪音">
   <div class="ambHeader">
-    <h3>🎧 氛围白噪音混音台</h3>
-    <label class="switch"><input type="checkbox" id="ambMasterToggle" aria-label="白噪音总开关"><span class="slider"></span></label>
+    <h3>白噪音</h3>
+    <label class="switch"><input type="checkbox" id="ambMasterToggle" aria-label="白噪音播放开关"><span class="slider"></span></label>
   </div>
   <div class="ambMasterVolRow">
     <span>主音量</span>
@@ -685,28 +782,60 @@
     <span id="ambMasterVolVal">80%</span>
   </div>
   <div class="ambPresets">
-    <button class="ambPresetBtn" data-preset="rain">🌧️ 窗外细雨</button>
-    <button class="ambPresetBtn" data-preset="fire">🔥 温暖壁炉</button>
-    <button class="ambPresetBtn" data-preset="library">📖 深夜自习</button>
-    <button class="ambPresetBtn" data-preset="waves">🌊 宁静海潮</button>
+    <button class="ambPresetBtn" data-preset="rainy">🌧️ 雨夜</button>
+    <button class="ambPresetBtn" data-preset="fire">🔥 壁炉</button>
+    <button class="ambPresetBtn" data-preset="library">📚 书页</button>
+    <button class="ambPresetBtn" data-preset="waves">🌊 海边</button>
+    <button class="ambPresetBtn" data-preset="jungle">🌿 林间</button>
   </div>
-  <div class="ambTrackList" id="ambTrackList"></div>
-  <div style="font-size:11px;color:rgba(255,255,255,.4);text-align:center;margin-top:6px">Web Audio 原生合成 · 100% 离线可用</div>
+  <div class="ambMixer" id="ambTrackList"></div>
 </div>
 
-<button id="fsBtn" title="全屏显示">全屏显示</button>
+<button id="fsBtn">全屏显示</button>
 <input type="file" id="fileInput" accept="image/*" aria-label="上传自定义壁纸">
 
+<!-- v2.3.0：点击微光脉冲层（pulse.js）——整层只画不吃事件，圆心与半径由 JS 按视口安全边距算 -->
+<div id="pulseLayer" aria-hidden="true"></div>
+
+<!-- v2.2.0：进入主界面后的功能提示（coach.js）——
+     一圈会呼吸的高亮框 + 一只会滑过去点一下的指针，逐条指出设置入口 / 模式栏 / 待办 / 白噪音 / 全屏
+     v2.4.0：每一步都是「先演一遍，再交给你」——指针从屏幕角落滑进来、点一下、演完就淡出；
+             待办拆成左右两个子步，悬停是真的；白噪音点开后框才放大到浮窗 -->
+<div id="coach" aria-hidden="true">
+  <div class="coachSpot" id="coachSpot" aria-hidden="true"></div>
+  <!-- 引导指针：还是原来那只「点一下」的指引手（v2.4.0 换回来），
+       会滑到目标上按下去，按下去时打一圈点击微光 -->
+  <div class="coachCursor" id="coachCursor" aria-hidden="true"></div>
+  <div class="coachTip" id="coachTip" role="dialog" aria-label="功能提示">
+    <div class="coachHead">
+      <span class="coachStep" id="coachStep">1 / 5</span>
+    </div>
+    <h4 class="coachTitle" id="coachTitle"></h4>
+    <p class="coachText" id="coachText"></p>
+    <div class="coachBtns">
+      <button type="button" class="coachSkip" id="coachSkip">跳过</button>
+      <button type="button" class="coachNext" id="coachNext">下一步</button>
+    </div>
+  </div>
+</div>
+
+<!-- 引导用的小高亮框（白噪音浮窗里给几种场景各圈一下）。
+     必须放在 #coach 之外：浮窗 z-index 15 高于引导层 12，放里面会被压住 -->
+<div id="coachChips" aria-hidden="true"></div>
+
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.1.0"></script>
-<script src="db.js?v=2.1.0"></script>
-<script src="sound.js?v=2.1.0"></script>
-<script src="ambient.js?v=2.1.0"></script>
-<script src="particles.js?v=2.1.0"></script>
-<script src="window-rain.js?v=2.1.0"></script>
-<script src="intro.js?v=2.1.0"></script>
-<script src="tour.js?v=2.1.0"></script>
-<script src="app.js?v=2.1.0"></script>
+<script src="util.js?v=2.4.0"></script>
+<script src="db.js?v=2.4.0"></script>
+<script src="sound.js?v=2.4.0"></script>
+<script src="ambient.js?v=2.4.0"></script>
+<script src="particles.js?v=2.4.0"></script>
+<script src="window-rain.js?v=2.4.0"></script>
+<script src="intro.js?v=2.4.0"></script>
+<script src="tour.js?v=2.4.0"></script>
+<script src="pulse.js?v=2.4.0"></script>
+<script src="tips.js?v=2.4.0"></script>
+<script src="coach.js?v=2.4.0"></script>
+<script src="app.js?v=2.4.0"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

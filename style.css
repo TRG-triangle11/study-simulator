@@ -68,9 +68,11 @@
 
   /* 颜色 */
   --color-bg: #0d1117;
-  --color-bg-dark: #0a0c10;
   --color-text: #eaeef2;
   --color-accent: #4caf7d;
+
+  /* 圆角对勾（复选框用）：stroke-linecap/linejoin 全 round */
+  --checkMask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6 6.4 12 13 4.6' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --color-accent-glow: rgba(76, 175, 125, .4);
   --color-accent-bg: rgba(76, 175, 125, .12);
   --color-accent-bg-hover: rgba(76, 175, 125, .14);
@@ -109,7 +111,16 @@
   --panel-border: var(--white-14);
   --panel-radius: 20px;
   --panel-shadow: 0 20px 60px rgba(0, 0, 0, .6);
-  --panel-blur: blur(20px);
+
+  /* v2.2.0：液态玻璃配方。
+     白噪音浮窗与「设置」主面板共用这一套：斜向高光渐变 + 强模糊 + 顶/底内高光边。
+     只有底色密度分两档——浮窗小、字也大，可以透一些；设置面板字多且密，
+     多留一成底，避免浅色壁纸透上来把正文压成灰的。 */
+  --glass-sheen: linear-gradient(158deg, rgba(255, 255, 255, .22) 0%, rgba(255, 255, 255, .04) 46%, rgba(255, 255, 255, .10) 100%);
+  --glass-tint: rgba(15, 20, 28, .44);
+  --glass-tint-panel: rgba(15, 20, 28, .62);
+  --glass-blur: blur(34px) saturate(200%);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 -1px 0 rgba(255, 255, 255, .05);
 
   /* 过渡 */
   --ease-out: cubic-bezier(.22, 1, .36, 1);
@@ -185,16 +196,16 @@ html.standalone #splash.gone {
 /* App 模式默认已全屏：隐藏右下角圆形全屏按钮（浏览器网页版保留） */
 html.standalone #fsRoundBtn { display: none !important; }
 
-
 /* ===== 主时钟 ===== */
 #clockWrap {
   position: fixed; inset: 0; z-index: 2;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   /* 容器整体居中时，日期压在时钟上方、名句与提示挂在时钟下方，
-     大时钟数字的视觉中心会比屏幕中线低约 21px，看起来「整体偏下」。
-     底部留出 2 倍内边距，flex 居中会把整组内容上移 1 倍（21px），
-     让时钟正好落在中线。想再微调上下，只改 :root 的 --clock-lift 即可。 */
-  padding-bottom: calc(var(--clock-lift, 21px) * 2);
+     大时钟数字的视觉中心会比屏幕中线低，看起来「整体偏下」。
+     底部留出 2 倍内边距，flex 居中会把整组内容上移 1 倍，让时钟正好落在中线。
+     v2.2.0：日期 / 倒计时改成零高度溢出（#clockHead）后，时钟上方不再有流内高度，
+     整块上下对称、天然居中，所以这里默认值归 0；想再微调上下只改 --clock-lift 即可。 */
+  padding-bottom: calc(var(--clock-lift, 0px) * 2);
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -213,7 +224,7 @@ html.standalone #fsRoundBtn { display: none !important; }
   text-shadow: 2px 2px 0 rgba(0,0,0,.55), 3px 3px 7px rgba(0,0,0,.5);
   -webkit-text-shadow: 2px 2px 0 rgba(0,0,0,.55), 3px 3px 7px rgba(0,0,0,.5);
 }
-#date .dateWd { margin-left: .17em }
+#date .dateWd { margin-left: calc(var(--date-sp, .22em) * .8) }
 /* v1.9.0 / v1.9.3：时间字体粗细——CSS 变量统一驱动亮段/暗段/秒数/冒号，天然同步不错位；
    font-synthesis: none 禁止浏览器伪造加粗（数码管等固定字重字体糊掉的根因）。
    v1.9.3：font-variation-settings 是「可变字体专用」属性，给 HarmonyOS 等静态字体也带上时，
@@ -289,7 +300,6 @@ html.pomo-idle #time .pqArr { display: flex }
 /* 只有真可变字体（Outfit）才启用 wght 轴；由 applyFont 在 html 上打 font-variable 标记。
    静态字体带此属性会在 iPad Safari 上被判定为不匹配而回退系统字体。 */
 html.font-variable #time,
-html.font-variable .secPreview,
 html.font-variable .clockPreview {
   font-variation-settings: 'wght' var(--clock-weight, 700);
 }
@@ -327,6 +337,13 @@ html.font-variable .clockPreview {
 /* 名句关闭时，提示回到时钟正下方的历史位置 */
 #clock.motto-off .hint { bottom: -34px }
 #clock.segFont.motto-off .hint { bottom: -34px }
+/* 倒计时挂在时钟下方（方案 B）时，名句整行被 --cd-gap 推下去一段，
+   提示得跟着让同样一段，否则正好压在名句上。倒计时在日期上方时位置不动。
+   （--cd-gap 只在方案 B 且倒计时开着时才有值，body.cd-below 也是同一条件） */
+body.cd-below #clock .hint { bottom: calc(-60px - var(--cd-gap, 40px)) }
+body.cd-below #clock.segFont .hint { bottom: calc(-72px - var(--cd-gap, 40px)) }
+body.cd-below #clock.motto-off .hint { bottom: calc(-34px - var(--cd-gap, 40px)) }
+body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap, 40px)) }
 
 /* 翻页时钟小方框（可选）——v1.11.3 起挂在 .tCell（数字列容器）上，
    这样 ▲▼ 三角可以落在框内的上下留白里，而不是浮在框外。 */
@@ -410,41 +427,45 @@ html.font-variable .clockPreview {
 }
 .todoItem .ck:hover { border-color: #fff; background: var(--white-12) }
 .todoItem .ck.done { background: var(--color-accent); border-color: var(--color-accent) }
+/* v2.2.0：勾号改用圆头 SVG 蒙版。以前是 left + bottom 两条边框转 -45°，
+   拐角与笔端都是硬切的直角，放大看一脸棱角。 */
 .todoItem .ck.done::after {
-  content: ""; width: 9px; height: 5px;
-  border-left: 2px solid #fff; border-bottom: 2px solid #fff;
-  transform: rotate(-45deg) translateY(-1px);
+  content: ""; width: 11px; height: 11px; background-color: #fff;
+  -webkit-mask: var(--checkMask) center / 100% 100% no-repeat;
+  mask: var(--checkMask) center / 100% 100% no-repeat;
 }
 .todoItem .txt { flex: 1; font-size: 14px; color: var(--white-92); line-height: 1.4; word-break: break-word }
 .todoItem .txt.done { text-decoration: line-through; color: var(--white-42) }
 .todoItem .del {
   flex: 0 0 auto; width: 22px; height: 22px; border: none; background: none;
+  display: inline-flex; align-items: center; justify-content: center;
   color: var(--white-45); font-size: 16px; cursor: pointer; border-radius: 6px;
   line-height: 1; transition: all .2s;
 }
+.todoItem .del .ic { width: .82em; height: .82em }
 .todoItem .del:hover { color: var(--color-danger); background: var(--color-danger-bg) }
 .addTodo { display: flex; gap: 8px; align-items: center }
 .addBtn {
   flex: 1; height: 36px; border: 1px dashed var(--white-35); border-radius: 9px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
   background: rgba(255,255,255,.06); color: var(--white-85); font-size: 13px;
   letter-spacing: .08em; cursor: pointer; transition: all .2s;
 }
 .addBtn:hover { background: var(--white-14); border-color: var(--white-60) }
-.addInput {
-  flex: 1; height: 36px; border: none; outline: none; border-radius: 9px;
-  padding: 0 12px; background: var(--white-10); color: #fff; font-size: 14px;
-  font-family: inherit; display: none;
-}
-.addInput::placeholder { color: var(--white-40) }
-.addGo {
-  width: 36px; height: 36px; border: none; border-radius: 9px;
-  background: var(--color-accent); color: #fff; font-size: 18px;
-  cursor: pointer; display: none; transition: all .2s;
-}
-.addGo:hover { filter: brightness(1.1) }
 .emptyTip { font-size: 12px; color: var(--white-40); text-align: center; padding: 12px 0 }
-/* 设置页待办的空提示：放在添加框下方，靠卡片底部 */
-.stTodoEmpty { margin-top: 10px; font-size: 12px; color: var(--white-35); text-align: center; letter-spacing: .03em }
+/* 设置页待办的空状态（v2.3.0）：只有一套入口，横跨整张卡；
+   两栏都空时它替掉两栏，有内容就收起来（不再每栏各挂一个） */
+.stTodoEmpty {
+  display: none; align-items: center; justify-content: center; gap: 7px;
+  width: 100%; min-height: 84px; margin: 0;
+  border: 1px dashed var(--white-16); border-radius: 10px;
+  background: transparent; color: var(--white-35);
+  font-size: 12px; font-family: inherit; letter-spacing: .03em; cursor: pointer;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.stTodoEmpty.show { display: inline-flex }
+.stTodoEmpty .ic { width: 12px; height: 12px }
+.stTodoEmpty:hover { color: var(--white-75); border-color: var(--white-30); background: var(--white-05) }
 
 /* ===== 设置浮窗 ===== */
 #settings {
@@ -467,9 +488,10 @@ html.font-variable .clockPreview {
   height: min(calc(100vh - 32px), 740px);
   height: min(calc(100dvh - 32px), 740px);
   max-height: none;
-  background: var(--panel-bg); backdrop-filter: var(--panel-blur); -webkit-backdrop-filter: var(--panel-blur);
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
-  padding: 22px 26px; box-shadow: var(--panel-shadow);
+  padding: 22px 26px; box-shadow: var(--panel-shadow), var(--glass-edge);
   transform: translateY(14px) scale(.98);
   transition: transform .28s var(--ease-out), opacity .2s ease;
   overflow: hidden;
@@ -492,6 +514,7 @@ html.font-variable .clockPreview {
 .sHeader h2 { font-size: 20px; font-weight: 600; letter-spacing: .1em; line-height: 1.15; }
 .sClose {
   width: 34px; height: 34px; border: none; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
   background: var(--white-08); color: #fff; font-size: 17px;
   cursor: pointer; transition: background .2s;
 }
@@ -511,6 +534,11 @@ html.font-variable .clockPreview {
 }
 /* 数值只显示在标题行右侧（与时间字体的 dHead 一致），滑块下一行独占 */
 .sLabel .val { color: var(--white-85); font-weight: 500; margin-left: auto }
+/* v2.6.0：滑块标题不再用 13px 灰字 —— 灰字看着像禁用项，和「正文」差得太远。
+   现在与 .tName 同号同色（浅色主题下 --white-90 自动翻成深墨），
+   数值紧跟标题、只留一个空格的距离，不再甩到行尾。 */
+.sLabel.sizeLbl { font-size: 14px; color: var(--white-90); letter-spacing: .02em }
+.sLabel.sizeLbl .val { margin-left: 0; color: var(--white-90); font-weight: 500 }
 
 /* 字体入口 */
 .fontEntry {
@@ -528,13 +556,14 @@ html.font-variable .clockPreview {
   display: none; position: fixed; inset: 0; z-index: 12;
   align-items: center; justify-content: center; background: rgba(0,0,0,.5);
 }
-html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
 #fontDetail.show { display: flex }
 #fontDetailBox {
   width: 640px; max-width: 92vw;
-  background: var(--panel-bg-deep); backdrop-filter: var(--panel-blur);
+  /* v2.2.0：跟设置面板 / 白噪音浮窗共用同一套液态玻璃（sheen + tint + blur + 内描边） */
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
-  padding: 24px 26px; box-shadow: var(--panel-shadow);
+  padding: 24px 26px; box-shadow: var(--panel-shadow), var(--glass-edge);
   max-height: 88vh; overflow-y: auto; scrollbar-width: none;
 }
 #fontDetailBox::-webkit-scrollbar { width: 0; height: 0; display: none }
@@ -584,12 +613,14 @@ html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
 #bgDetail.show { display: flex }
 #bgDetailBox {
   width: 640px; max-width: 92vw;
-  /* 内容型浮窗用实色：原来的玻璃面板会把背后壁纸透到缩略图之间的缝隙里，
-     看起来像每张预览图四周包了一圈光晕（壁纸越亮越明显）。 */
-  background: #0e131b;
+  /* v2.2.0：也换成液态玻璃。原先这里用实色 #0e131b，是因为玻璃底会把背后壁纸
+     透到缩略图之间的缝隙里、像每张图包了一圈光晕；现在叠在 rgba(6,10,14,.52) 的
+     遮罩之上、tint 又够厚，缝隙里只剩一层很淡的冷灰，不会再发亮。 */
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
   /* 底部收窄：「返回」按钮改为悬浮，不再占一整行 */
-  padding: 24px 26px 12px; box-shadow: var(--panel-shadow);
+  padding: 24px 26px 12px; box-shadow: var(--panel-shadow), var(--glass-edge);
   /* 只有中间的壁纸列表滚动；position 让悬浮按钮相对浮窗定位 */
   position: relative;
   display: flex; flex-direction: column;
@@ -626,9 +657,10 @@ html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
 #cropModal.show { display: flex }
 #cropBox {
   width: min(760px, 92vw); max-height: 90vh; overflow-y: auto;
-  background: var(--panel-bg-deep); backdrop-filter: var(--panel-blur);
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--panel-border); border-radius: var(--panel-radius);
-  padding: 24px 26px; box-shadow: var(--panel-shadow); scrollbar-width: none;
+  padding: 24px 26px; box-shadow: var(--panel-shadow), var(--glass-edge); scrollbar-width: none;
 }
 #cropBox::-webkit-scrollbar { width: 0; height: 0; display: none }
 #cropBox .fdLabel { font-size: 13px; letter-spacing: .08em; color: var(--white-60); margin-bottom: 8px }
@@ -693,15 +725,16 @@ html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
 /* v1.11.1：字号 / 粗细合并为左右两栏，各占一半 */
 .dualSliders { display: flex; gap: 20px; margin-top: 14px }
 .dualSliders .dSlider { flex: 1 1 50%; min-width: 0 }
+/* v2.6.0：字号 / 粗细的标题同样回到正文字号与颜色，数值紧跟标题而不是分居两端 */
 .dHead {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  font-size: 12px; color: var(--white-55); margin-bottom: 9px; letter-spacing: .05em;
+  display: flex; align-items: baseline; justify-content: flex-start; gap: 7px;
+  font-size: 14px; color: var(--white-90); margin-bottom: 9px; letter-spacing: .02em;
 }
-.dHead .dVal { color: var(--white-85); font-variant-numeric: tabular-nums }
+.dHead .dVal { color: var(--white-90); font-weight: 500; font-variant-numeric: tabular-nums }
 .dSlider input[type=range] { width: 100% }
 .dSlider.is-disabled { opacity: .38 }
 /* 禁用时轨道退回中性灰，避免残留的填充色被误认为仍可拖动 */
-.dSlider.is-disabled input[type=range] { background: rgba(255,255,255,.16) }
+.dSlider.is-disabled input[type=range] { background-image: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.16)) }
 .dSlider.is-disabled .dHead { color: var(--white-35) }
 .dSlider.is-disabled .dHead .dVal { color: var(--white-45) }
 @media (max-width: 420px) {
@@ -709,12 +742,20 @@ html[data-theme="light"] #settings { background: rgba(18, 34, 50, .30) }
   .dHead { font-size: 11px }
 }
 /* v1.11.1：iOS 风格滑块——细轨道 + 已滑过部分填色 + 白色圆点 */
+/* v2.3.0：**控件本体必须留出圆点的高度**。原来 height 只有 4px（等于轨道粗细），
+   Chrome 会把 18px 的圆点裁进这 4px 的盒子 —— 圆点只剩上面半个，看着像被切掉的
+   D 形（实测截图确认，滑块在 0% 时最明显）。现在轨道改由 background-image 画、
+   限高 4px 垂直居中，控件本体给 20px，圆点上下都有余量，任何位置都是完整的圆。 */
 input[type=range] {
-  -webkit-appearance: none; appearance: none; flex: 1; height: 4px;
-  border-radius: 2px; outline: none; cursor: pointer;
-  background: linear-gradient(to right,
+  -webkit-appearance: none; appearance: none; flex: 1; height: 20px;
+  border-radius: 0; outline: none; cursor: pointer;
+  background-color: transparent;
+  background-image: linear-gradient(to right,
     var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
     rgba(255,255,255,.16) var(--fill, 50%), rgba(255,255,255,.16) 100%);
+  background-size: 100% 4px;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 input[type=range]::-webkit-slider-thumb {
   -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
@@ -819,15 +860,17 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .toggles { display: flex; flex-direction: column; gap: 10px }
 .toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 16px }
 .toggleRow .tName { font-size: 14px; color: var(--white-90) }
+/* 开关下面的一行说明（v2.3.0 触控反馈用）：比标题小一档，不抢层级 */
+.toggleRow .tSub { margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: var(--white-55) }
 .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer }
 .switch input { opacity: 0; width: 0; height: 0 }
 .switch .slider {
   position: absolute; inset: 0; background: var(--white-22);
-  border-radius: 24px; transition: background .25s;
+  border-radius: 24px; transition: background .16s;
 }
 .switch .slider::before {
   content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
-  background: #fff; border-radius: 50%; transition: transform .25s;
+  background: #fff; border-radius: 50%; transition: transform .16s var(--ease-out);
   box-shadow: 0 1px 4px rgba(0,0,0,.3);
 }
 .switch input:checked + .slider { background: var(--color-accent) }
@@ -1302,6 +1345,20 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   display: flex; align-items: center; justify-content: center; gap: 12px;
   margin-top: 24px; pointer-events: auto;
 }
+/* ===== 圆角图标（v2.2.0）=====
+   所有图形统一走内联 SVG：三角形靠「粗描边 + 圆角连接」磨圆三个角，
+   线条靠 stroke-linecap: round。1em 即图标尺寸，跟着所在按钮的字号缩放。
+   这一层只管盒子与对齐，颜色一律 currentColor（悬停 / 按下变色照旧）。 */
+.ic {
+  display: inline-block; width: 1em; height: 1em; flex: 0 0 auto;
+  vertical-align: -.14em; overflow: visible; pointer-events: none;
+}
+/* 上下小三角是扁的（12×8），别用正方形盒子撑高。
+   类名由 U.icon() 拼成 'ic ic-up' / 'ic ic-down'，源码里搜不到字面量。 */
+.ic-up, .ic-down { width: 1.05em; height: .7em; vertical-align: -.02em }
+/* 空占位（还没填 SVG 时）不占位，避免首帧多出一截 */
+[data-ic]:empty { display: none }
+
 .timerBtn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 40px; padding: 0 20px; border-radius: 20px;
@@ -1364,8 +1421,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   border: none; background: transparent; color: var(--white-55);
   font-size: 13px; font-weight: 500; font-family: inherit;
   padding: 7px 12px; border-radius: 9px; cursor: pointer;
-  transition: all .2s; white-space: nowrap;
+  /* v2.2.0：反馈提速到 120ms，按下立刻缩一点 —— 原来 .2s + 无按下态，
+     点完要等色块慢慢淡过来，手感发飘 */
+  transition: color .12s, background-color .12s;
+  white-space: nowrap;
 }
+.sTabBtn:active { transform: scale(.97) }
 .sTabBtn:hover { color: #fff; background: var(--white-08); }
 .sTabBtn.active { color: #fff; background: var(--white-14); font-weight: 600; }
 /* 竖屏 / 窄屏的标签样式统一写在文件靠后的移动端媒体查询里（那条更晚、会覆盖这里） */
@@ -1376,9 +1437,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   min-height: 0;   /* 父容器受 max-height 限制时，内容区才能正确内部滚动 */
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, .18) transparent;
+  padding-right: 0;
+  /* v2.2.0：不显示滚动条。原来留一条 5px 细条，内容一超高它就占走 5px 宽度，
+     整排卡片跟着左移一小段、切换分类时框子会「跳」一下；这里彻底隐掉，
+     内容宽度恒定，滚轮 / 触摸照样能滑。 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 /* v1.11.1：Bento 网格布局——每个分组是一块卡片，两列排布，
    需要整幅宽度的分组加 .wide 跨两列。窄屏回落单列。 */
@@ -1391,6 +1455,57 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   min-width: 0;
 }
 .sBody > .sTabPane > .sGroup.wide { grid-column: 1 / -1 }
+
+/* ===== 专注页：子栏目小标题 + 白噪音展开体 ===== */
+/* 一个 Tab 里两个子栏目时，用一条细分隔线把「番茄钟 / 白噪音」的名字
+   与各自内容分开；标题本身不加粗太多，避免和三栏主标题抢层级。 */
+.sectHead {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 10px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--white-08);
+}
+.sectHead .sectName,
+.sectHead .tName {
+  font-size: 13px; font-weight: 600; letter-spacing: .10em;
+  color: var(--white-85);
+}
+/* 白噪音：关掉时整块内容收起，只留标题与开关（与「秒数样式 / 屏幕效果」同一套交互） */
+.noiseBody {
+  overflow: hidden; max-height: 560px;
+  transition: max-height .2s ease, opacity .14s ease, margin-top .2s ease;
+}
+.noiseBody.collapsed { max-height: 0; opacity: 0; pointer-events: none; }
+/* v2.2.0：白噪音关闭时，标题行下面的分隔线与 12px 间距一起收掉，
+   卡片只剩「白噪音 + 开关」一行 —— 以前会留一条线和半行空白。 */
+#noiseGroup.off .sectHead {
+  border-bottom-color: transparent;
+  padding-bottom: 0; margin-bottom: 0;
+}
+.noiseTop { display: flex; align-items: center; gap: 10px; margin-bottom: 14px }
+.noisePlay {
+  flex: 0 0 auto; height: 30px; padding: 0 14px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--white-16); background: var(--white-06);
+  color: var(--white-85); font-size: 12.5px; font-family: inherit; cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s;
+}
+.noisePlay:hover { background: var(--white-12); border-color: var(--white-22) }
+.noisePlay.on {
+  border-color: var(--color-accent); background: var(--color-accent-bg);
+  color: var(--color-accent);
+}
+.noiseTop input[type=range] { flex: 1 1 auto; min-width: 80px }
+.noiseCap { font-size: 12px; color: var(--white-72); white-space: nowrap }
+.noiseVal {
+  width: 38px; text-align: right; font-size: 12px; color: var(--white-75);
+  font-variant-numeric: tabular-nums;
+}
+.noisePresets { margin-bottom: 12px }
+.noiseBody .ambMixer { margin-bottom: 0 }
+.noiseBody .ambTrack .trLbl { width: 96px }
+.noiseBody .ambTrack input[type=range] { max-width: 360px }
+/* 白噪音功能关闭时，左下角的音量小按钮不占位 */
+#ambientBtn.is-off { display: none }
 
 /* v1.11.1：常驻时钟预览（从秒数样式里提出，单独成块）
    这张卡片本身就是预览：去掉标题与说明，黑色块铺满整块，没有外圈留白。 */
@@ -1421,18 +1536,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   background: rgba(12,16,22,.40); border: 1px solid var(--white-16);
   border-radius: .12em; padding: .14em .12em;
 }
+/* v2.2.0：滚动条整条隐藏（宽度归零），换分类不再因为滚动条占位而左移 */
 .sBody::-webkit-scrollbar {
-  width: 5px;
-}
-.sBody::-webkit-scrollbar-track {
-  background: transparent;
-}
-.sBody::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, .18);
-  border-radius: 4px;
-}
-.sBody::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, .32);
+  width: 0; height: 0; display: none;
 }
 
 /* v1.11.1：激活的面板以 Bento 网格排布（统计页保持原来的块级排版） */
@@ -1464,6 +1570,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 只做几像素的微调拉伸：右侧两行总高比壁纸卡自然高度多 2px，
    stretch 后底边精确对齐，卡内不会出现明显留白 */
 #tab-backdrop > #bgGroup { grid-column: 1; grid-row: 1 / span 2; align-self: stretch }
+/* 左壁纸 / 右名句 + 暗化模糊；屏幕效果在日期栏下面。 */
 #tab-backdrop > #mottoGroup { grid-column: 2 / -1; grid-row: 1; padding: 6px 14px }
 /* 右侧两行自行收紧内边距 / 间距，压到与左侧壁纸卡自然高度齐平 */
 #tab-backdrop > #dimGroup, #tab-backdrop > #blurGroup { padding: 8px 10px }
@@ -1471,23 +1578,36 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 #dimGroup .vOut, #blurGroup .vOut { font-size: 11px; line-height: 1.2 }
 #tab-backdrop > #dimGroup  { grid-column: 2; grid-row: 2 }
 #tab-backdrop > #blurGroup { grid-column: 3; grid-row: 2 }
-#tab-backdrop > #fxGroup   { grid-column: 1 / -1; grid-row: 3 }
-/* 屏幕效果下方：日期显示整宽单栏（两张卡都没有标题，只留内容） */
-#tab-backdrop > #dateShowGroup { grid-column: 1 / -1; grid-row: 4 }
+#tab-backdrop > #fxGroup   { grid-column: 1 / -1; grid-row: 4 }
+/* v2.3.0：触控反馈排在「屏幕动态效果」下面，同样是整宽一条 */
+#tab-backdrop > #tapGroup  { grid-column: 1 / -1; grid-row: 5; padding: 8px 14px }
+/* 日期栏整宽单栏；屏幕动态效果排在它下面（v2.2.0 顺序调整） */
+#tab-backdrop > #dateShowGroup { grid-column: 1 / -1; grid-row: 3 }
 /* 去掉标题后不再需要标题下方的 8px 间距。
-   日期卡内最后一行是滑块：内边距必须回到其它卡片的默认 12/14/13，
-   否则滑块圆点会贴着下框线（只有约 4px），跟别的进度条不一致。 */
+   日期卡内最后一行是滑块；内边距要比其它卡片的 13px 再多 5px，
+   让圆点到下框线的距离与「时间字体 → 粗细」那条滑块一致
+   （实测：13px 时轨道距底 13.7px，粗细那条是 17.7px），
+   否则滑块圆点看起来贴着框线。 */
 #tab-backdrop > #fxGroup { padding: 8px 14px }
-#tab-backdrop > #dateShowGroup { padding: 12px 14px 13px }
-/* 日期字号 / 字间距：标题与滑块拉开到 20px（面板伸长后不再挤在一起） */
-#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 20px }
+#tab-backdrop > #dateShowGroup { padding: 12px 14px 18px }
+/* 日期字号 / 字间距：标题与滑块之间 9px —— 原来是 20px，标题贴着上一行的子开关、
+   滑块却隔着一大截，看着像两块不相干的东西 */
+#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 9px }
 /* 三个子开关等宽横排；滑块收窄，免得在整宽卡片里拉成一条长线 */
 #dateShowGroup .dateSub { flex-wrap: nowrap }
 #dateShowGroup .subToggle { flex: 1 1 0; min-width: 0; padding: 7px 10px }
 #dateShowGroup .subToggle span { font-size: 13px }
 #dateShowGroup .sizeRow input[type=range] { max-width: 260px }
+/* v2.2.0：日期栏关闭时，三个子开关 + 两条滑块整块收起（与屏幕动态效果同一套动画），
+   卡片只剩「显示日期栏」一行，不留残余间距。 */
+.dateBody {
+  overflow: hidden; max-height: 320px;
+  transition: max-height .28s ease, opacity .2s ease, margin-top .28s ease;
+}
+.dateBody.collapsed { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }
+/* v2.2.0：深浅模式整宽一条：左标题、右三个选项，不换行也不挤 */
 /* 日期字号 / 字间距并排一行：左字号、右字间距 */
-.dateSliderRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 7px }
+.dateSliderRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
 .toggles .dateSliderRow > .sGroup { margin-top: 0 !important; min-width: 0 }
 /* 壁纸预览固定 16:9，不跟着行高拉伸，比例才不会被压扁 */
 #tab-backdrop > #bgGroup { display: flex; flex-direction: column }
@@ -1581,7 +1701,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   width: 122px; height: 40px; flex: none;
   border-radius: 20px;
   transform: translate(-50%, -50%) rotate(-90deg);
-  background: linear-gradient(to right,
+  /* 这一枚是「整条填充」的竖条，轨道就是整个盒子，所以尺寸要写满 */
+  background-size: 100% 100%;
+  background-image: linear-gradient(to right,
     var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
     rgba(255,255,255,.10) var(--fill, 50%), rgba(255,255,255,.10) 100%);
   box-shadow: inset 0 0 0 1px var(--white-12);
@@ -1614,7 +1736,15 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   #tab-backdrop { grid-template-columns: minmax(0, 1fr); }
   #tab-backdrop > #bgGroup, #tab-backdrop > #dimGroup,
   #tab-backdrop > #blurGroup, #tab-backdrop > #fxGroup,
-  #tab-backdrop > #dateShowGroup, #tab-backdrop > #mottoGroup { grid-column: 1; grid-row: auto; }
+  #tab-backdrop > #dateShowGroup, #tab-backdrop > #mottoGroup,
+  #tab-backdrop > #tapGroup { grid-column: 1; grid-row: auto; }
+  /* 目标与待办：窄屏同样单列堆叠（目标 / 设置 / 内容） */
+  #tab-date-todo { grid-template-columns: minmax(0, 1fr); }
+  #tab-date-todo > #countdownGroup,
+  #tab-date-todo > #todoGroup,
+  #tab-date-todo > #todoListGroup { grid-column: 1; grid-row: auto; }
+  .stTodoCols { column-gap: 12px; }
+  .stTodoCol { min-height: 132px; }
   /* 单列时宽度够用：标题回到卡内横排、胶囊改回横向细轨道 */
   #tab-backdrop > #dimGroup, #tab-backdrop > #blurGroup { display: block }
   #tab-backdrop > #dimGroup > .sLabel,
@@ -1630,8 +1760,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   .vRange { height: auto; min-height: 30px; width: 100% }
   .vRange input[type=range] {
     position: static; transform: none; width: 100%; flex: 1 1 auto;
-    height: 4px; border-radius: 2px;
-    background: linear-gradient(to right,
+    height: 20px; border-radius: 0;
+    background-size: 100% 4px;
+    background-image: linear-gradient(to right,
       var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
       rgba(255,255,255,.16) var(--fill, 50%), rgba(255,255,255,.16) 100%);
   }
@@ -1644,60 +1775,6 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   }
   .vOut { margin-top: 9px }
 }
-
-/* 统计卡片网格 */
-.statGrid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;
-}
-.statCard {
-  background: var(--white-05); border: 1px solid var(--white-10);
-  border-radius: 12px; padding: 12px 10px; text-align: center;
-}
-.statVal {
-  font-size: 22px; font-weight: 700; color: var(--color-accent);
-  font-variant-numeric: tabular-nums; line-height: 1.1; margin-bottom: 4px;
-}
-.statLbl {
-  font-size: 11px; color: var(--white-55); letter-spacing: .05em;
-}
-.statList {
-  max-height: 125px; overflow-y: auto; background: var(--white-05);
-  border: 1px solid var(--white-08); border-radius: 10px; padding: 6px 12px;
-}
-.statItem {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 6px 0; border-bottom: 1px solid var(--white-05); font-size: 12px;
-}
-.statItem:last-child { border-bottom: none; }
-.statItem .stTime { color: var(--white-50); font-size: 11px; }
-.statItem .stDur { color: var(--color-accent); font-weight: 600; }
-
-/* ===== 自习热力图 (GitHub Heatmap 风格) ===== */
-.heatmapContainer {
-  background: var(--white-05); border: 1px solid var(--white-08);
-  border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
-}
-.heatmapHeader {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 8px; font-size: 11px; color: var(--white-60);
-}
-.heatmapGrid {
-  display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;
-}
-.heatmapGrid::-webkit-scrollbar { display: none; }
-.heatmapCol {
-  display: flex; flex-direction: column; gap: 4px;
-}
-.heatmapCell {
-  width: 13px; height: 13px; border-radius: 3px;
-  background: rgba(255, 255, 255, .06); transition: transform .15s ease, filter .15s ease;
-  position: relative; cursor: pointer;
-}
-.heatmapCell:hover { transform: scale(1.25); z-index: 2; filter: brightness(1.2); }
-.heatmapCell[data-level="1"] { background: rgba(76, 175, 125, .32); }
-.heatmapCell[data-level="2"] { background: rgba(76, 175, 125, .60); }
-.heatmapCell[data-level="3"] { background: #4caf7d; }
-.heatmapCell[data-level="4"] { background: #66bb6a; box-shadow: 0 0 6px rgba(102, 187, 106, .6); }
 
 /* ===== 氛围白噪音浮动入口（v1.7.2：移至左下角，半透明圆形 + 声音图标） ===== */
 #ambientBtn {
@@ -1716,7 +1793,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 #ambientBtn:hover {
   opacity: 1; background: rgba(12, 16, 22, .8); color: #fff; transform: translateY(-1px);
 }
-/* v2.3.0：播放态原来把整个按钮提亮到 opacity 1 + 双层高亮辉光，
+/* v2.2.0：播放态原来把整个按钮提亮到 opacity 1 + 双层高亮辉光，
    夜里看着像个小灯泡。改成「图标略微提亮 + 一圈收敛的淡光」，
    状态仍然一眼看得出，但不再抢时钟的视线。 */
 #ambientBtn.playing {
@@ -1754,60 +1831,165 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   #fsRoundBtn.on { opacity: .95; border-color: var(--color-accent); color: #fff; }
 }
 
-/* 混音抽屉浮窗 */
+/* 白噪音浮窗（v2.2.0）：液态玻璃——半透底 + 强模糊 + 顶部一道高光边。
+   宽度按「四个预设排成一行」定：436px 时四颗等宽胶囊刚好不折行，
+   所以纵向只用一行，整体比原来 320px 两行版更矮。 */
 #ambientPanel {
   position: fixed; left: 28px; bottom: 70px; z-index: 15;
-  width: 320px; max-width: 90vw; background: rgba(15, 20, 28, .94);
-  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  width: 436px; max-width: 92vw;
+  background: var(--glass-sheen), var(--glass-tint);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--panel-border); border-radius: 18px;
-  padding: 20px; box-shadow: var(--panel-shadow);
+  padding: 16px 20px 14px;
+  box-shadow: var(--panel-shadow), var(--glass-edge);
   opacity: 0; pointer-events: none; transform: translateY(14px) scale(.98);
-  transition: opacity .25s ease, transform .28s var(--ease-out);
+  transition: opacity .16s ease, transform .2s var(--ease-out);
+  /* 矮屏（横屏手机）兜底：内容再多也不顶出视口，滚动条不显示 */
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: none; -ms-overflow-style: none;
 }
+#ambientPanel::-webkit-scrollbar { width: 0; display: none }
 #ambientPanel.show {
   opacity: 1; pointer-events: auto; transform: translateY(0) scale(1);
 }
 .ambHeader {
-  display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
 }
 .ambHeader h3 {
   font-size: 15px; font-weight: 600; letter-spacing: .08em; color: var(--white-92);
 }
 .ambPresets {
-  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px;
+}
+/* 浮窗里五个预设固定一行（设置页那张卡片窄，仍走上面的折行规则） */
+#ambientPanel .ambPresets {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px; margin-bottom: 10px;
+}
+#ambientPanel .ambPresetBtn {
+  font-size: 11.5px; padding: 7px 1px; text-align: center; white-space: nowrap;
 }
 .ambPresetBtn {
   font-size: 11px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--white-12);
-  background: var(--white-05); color: var(--white-75); cursor: pointer; transition: all .2s;
+  background: var(--white-05); color: var(--white-85); cursor: pointer;
+  transition: color .12s, background-color .12s, border-color .12s;
 }
 .ambPresetBtn:hover {
   background: var(--white-14); color: #fff;
 }
-.ambTrackList {
-  display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;
+.ambPresetBtn:active { transform: scale(.96); background: var(--white-18) }
+
+/* v2.2.0：设置页那五个预设（雨夜/壁炉/书页/海边/林间）自适应宽度均分满一行；
+   浮窗里的 .ambPresets 不带 noisePresets，仍按上面的 grid 固定一行。 */
+.ambPresets.noisePresets {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px;
 }
+.noisePresets .ambPresetBtn {
+  padding: 6px 2px; text-align: center; white-space: nowrap;
+}
+
+/* v2.2.0：分类改成左侧竖排（标签栈），列表在右，设置页与浮窗共用同一套结构。
+   左侧与右侧等高：5 个标签均分高度，短分类页（场所只有 2 条）也不会悬在半空。 */
+.ambMixer {
+  display: grid; grid-template-columns: 56px minmax(0, 1fr);
+  gap: 16px; align-items: stretch;
+}
+.ambCats {
+  display: grid; grid-auto-rows: 1fr; gap: 3px;
+  padding: 3px; border-radius: 11px;
+  background: var(--white-08); border: 1px solid var(--white-12);
+}
+.ambCat {
+  display: flex; align-items: center; justify-content: center;
+  font-family: inherit; font-size: 11.5px; line-height: 1.1; padding: 4px 0;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--white-75); cursor: pointer; white-space: nowrap;
+  transition: color .12s, background-color .12s;
+}
+.ambCat:hover { color: var(--white-85); background: var(--white-06) }
+/* 选中态用主题色：左侧栏一列里必须一眼看出「现在看的是哪一页」 */
+.ambCat.active {
+  color: var(--color-accent); background: var(--color-accent-bg); font-weight: 600;
+}
+.ambRows {
+  display: flex; flex-direction: column; gap: 9px;
+  /* 短分类（场所 2 条）在竖排分类栏旁边会「上重下空」，内容比容器矮时居中更平衡；
+     内容一旦撑满就回落到顶部（safe 关键字），滚动时不会被裁掉首行 */
+  justify-content: center; justify-content: safe center;
+  min-height: 132px;
+  max-height: clamp(96px, calc(100dvh - 320px), 292px);
+  overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.ambRows::-webkit-scrollbar { width: 0; display: none }
+.ambItem { display: flex; flex-direction: column; gap: 7px; }
 .ambTrack {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .ambTrack .trLbl {
-  font-size: 12px; color: var(--white-85); width: 85px; flex-shrink: 0;
-  display: flex; align-items: center; gap: 6px;
+  font-family: inherit; font-size: 12px; color: var(--white-85); width: 88px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  background: none; border: 0; padding: 0; text-align: left; cursor: pointer;
+  transition: color .12s;
+}
+.ambTrack .trLbl:hover { color: #fff }
+.trIcon { width: 16px; flex-shrink: 0; text-align: center; font-size: 12.5px }
+/* 载入中：名字右侧一粒呼吸的小点（不再常驻文字说明） */
+.trDot {
+  width: 5px; height: 5px; border-radius: 50%; margin-left: auto;
+  background: var(--color-accent); opacity: 0; flex-shrink: 0;
+}
+.ambTrack[data-state="loading"] .trDot { opacity: .9; animation: ambPulse 1s ease-in-out infinite }
+.ambTrack[data-state="failed"] .trDot { background: #e08a7a; opacity: .85; animation: none }
+@keyframes ambPulse { 0%, 100% { opacity: .2 } 50% { opacity: 1 } }
+/* 音量百分比：不要写死白字（浅色面板上会消失），统一走会翻转的变量 */
+.ambTrack .trVal {
+  width: 34px; flex-shrink: 0; text-align: right;
+  font-size: 11px; color: var(--white-72); font-variant-numeric: tabular-nums;
 }
 .ambTrack input[type=range] {
-  flex: 1; height: 4px;
+  flex: 1; min-width: 0; height: 20px;
+}
+/* 子选项（雨声 / 行走）：一行小胶囊，单选 */
+.ambVars {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px;
+  padding-left: 22px;
+}
+/* 只有两个选项时别硬挤五格，两枚宽一点的胶囊更像一排按钮 */
+.ambVars[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 56% }
+/* 音量为 0 的轨淡一档：一眼能分出「开着」和「没开」 */
+.ambTrack[data-on="0"] .trLbl,
+.ambTrack[data-on="0"] .trVal { opacity: .68 }
+.ambVar {
+  font-family: inherit; font-size: 11px; line-height: 1; padding: 6px 0;
+  border-radius: 7px; border: 1px solid var(--white-14);
+  background: var(--white-05); color: var(--white-80); cursor: pointer;
+  transition: color .12s, border-color .12s, background-color .12s;
+}
+.ambVar:hover { color: var(--white-90); background: var(--white-08) }
+.ambVar.active {
+  border-color: var(--color-accent); background: var(--color-accent-bg);
+  color: var(--color-accent);
 }
 
-/* v1.7.3：触摸设备上混音台加大字号与间距，避免拥挤（桌面端不变） */
+/* v1.7.3：触摸设备上混音台加大字号与间距，避免拥挤（桌面端不变）
+   v2.2.0：预设仍固定一行 —— 靠挤掉两侧留白 + 字号略降，换来更矮的浮窗 */
 @media (hover: none) {
-  #ambientPanel { width: 344px; padding: 24px; }
+  #ambientPanel { width: 436px; padding: 16px 16px 14px; }
   .ambHeader h3 { font-size: 16.5px; }
-  .ambPresets { gap: 10px; margin-bottom: 22px; }
-  .ambPresetBtn { font-size: 13px; padding: 11px 14px; min-height: 42px; }
-  .ambTrackList { gap: 18px; margin-bottom: 22px; }
+  #ambientPanel .ambPresets { gap: 5px; margin-bottom: 12px; }
+  #ambientPanel .ambPresetBtn { font-size: 12px; padding: 9px 1px; min-height: 40px; }
+  .ambRows { gap: 14px; margin-bottom: 4px; }
   .ambTrack { padding: 2px 0; }
-  .ambTrack .trLbl { font-size: 13.5px; width: 100px; }
-  .ambTrack input[type=range] { height: 7px; }
-  .ambMasterVolRow { font-size: 13.5px; gap: 12px; margin-bottom: 16px; }
+  /* 竖排标签占掉一列宽度，名字栏跟着收一档，滑块才不会被挤没 */
+  .ambTrack .trLbl { font-size: 13.5px; width: 88px; }
+  .ambTrack input[type=range] { height: 24px; background-size: 100% 7px; }
+  /* 竖排标签栈在触摸端也要紧凑：5 项叠起来会顶高浮窗，靠缩 padding 找回来 */
+  .ambCats { gap: 4px }
+  .ambCat { font-size: 12.5px; padding: 6px 0; }
+  .ambVar { font-size: 12px; padding: 9px 0; }
+  .ambMasterVolRow { font-size: 13.5px; gap: 12px; margin-bottom: 14px; }
   .ambMasterVolRow span:last-child { width: 42px; }
 }
 
@@ -1837,6 +2019,64 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .sideOpt.active {
   border-color: var(--color-accent); background: var(--color-accent-bg); color: #fff; font-weight: 600;
 }
+/* ===== v2.4.1：目标与待办改成上下三段 =====
+   上：目标倒计时整宽，占满上半部分（内容最多）；
+   中：待办设置整宽一条，两条滑块左右分居；
+   下：待办内容整宽一张卡，内部左右两栏，中间一条淡分割线。 */
+#tab-date-todo { grid-template-columns: minmax(0, 1fr); }
+#tab-date-todo > #countdownGroup { grid-column: 1; grid-row: 1; }
+#tab-date-todo > #todoGroup { grid-column: 1; grid-row: 2; }
+#tab-date-todo > #todoListGroup { grid-column: 1; grid-row: 3; }
+/* 整宽后「目标日期」一行放得下，恢复「标签 + 3 个步进器 + 日历」同一行 */
+#countdownGroup .dateSettingRow { flex-direction: row; align-items: center; gap: 10px }
+#countdownGroup .dateAdjustRow { width: auto; flex: 0 1 auto; }
+/* 倒计时字号：整宽卡片里不必拉满，限个宽度免得滑块长得离谱 */
+#countdownSizeGroup .sizeRow { max-width: 340px }
+/* 待办设置：两条滑块左右分居，各占一半 */
+#todoGroup { display: block; }
+#todoGroup .toggles {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 26px; align-items: start;
+}
+#todoGroup .toggles .sGroup { margin-top: 0 !important; min-width: 0; }
+
+/* 卡片标题行：左「待办内容 / N 项」，右一枚统一的「＋ 添加待办」（v2.3.0） */
+.stTodoHead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px }
+.stTodoHead .sLabel { margin-bottom: 0; flex: 1 1 auto; min-width: 0 }
+.stAddOpen {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 12px; border-radius: 9px;
+  border: 1px solid var(--color-accent); background: var(--color-accent-bg);
+  color: #fff; font-size: 12px; font-family: inherit; cursor: pointer;
+  transition: background-color .16s, transform .12s;
+}
+.stAddOpen .ic { width: 11px; height: 11px }
+.stAddOpen:hover { background: var(--color-accent) }
+.stAddOpen:active { transform: scale(.96) }
+
+.stTodoCols {
+  display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  column-gap: 18px; align-items: stretch;
+}
+/* 两栏都空：整块让位给那一条虚线入口，不画两列空壳 */
+.stTodoCols.is-empty { display: none }
+.stTodoCol { display: flex; flex-direction: column; min-width: 0; min-height: 132px; }
+.stTodoColHead {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 8px; font-size: 12px; letter-spacing: .08em; color: var(--white-55);
+}
+.stTodoColHead .stTodoSide { font-weight: 600; color: var(--white-70) }
+.stTodoCnt {
+  margin-left: auto; font-size: 11px; color: var(--white-35);
+  font-variant-numeric: tabular-nums;
+}
+/* 分割线：两侧都有待办时才显出来；都空时是一整块空白 + 两个添加入口 */
+.stTodoDivider {
+  width: 1px; background: var(--white-10);
+  opacity: 0; transition: opacity .24s ease;
+}
+.stTodoCols.hasItems .stTodoDivider { opacity: 1; }
+.stTodoCol .stTodoList { flex: 1 1 auto; overflow-y: auto; max-height: 176px; }
 .stTodoList { display: flex; flex-direction: column; gap: 6px; }
 .stTodoItem {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px;
@@ -1854,19 +2094,16 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   font-size: 13px; cursor: pointer; padding: 2px 6px; border-radius: 6px; font-family: inherit;
 }
 .stTodoItem .del:hover { color: #ff8a80; background: var(--white-05); }
-.stTodoAdd { display: flex; gap: 8px; margin-top: 10px; }
-.stTodoAdd input {
-  flex: 1; min-width: 0; padding: 8px 12px; border-radius: 10px;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16);
-  color: #fff; font-size: 13px; font-family: inherit; outline: none;
+/* 迁移箭头：默认半透明，行悬停才实起来 —— 每行两个按钮已经够多，别都抢眼 */
+.stTodoItem .mv {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; padding: 0; border-radius: 7px;
+  border: none; background: transparent; color: var(--white-35);
+  cursor: pointer; opacity: .55; transition: opacity .16s, color .16s, background-color .16s;
 }
-.stTodoAdd input:focus { border-color: var(--color-accent); }
-.stTodoAdd button {
-  flex: 0 0 auto; padding: 8px 14px; border-radius: 10px;
-  border: 1px solid var(--panel-border); background: var(--white-08);
-  color: #fff; font-size: 12px; cursor: pointer; transition: all .2s; font-family: inherit;
-}
-.stTodoAdd button:hover { background: var(--color-accent-bg); border-color: var(--color-accent); }
+.stTodoItem .mv .ic { width: 12px; height: 12px }
+.stTodoItem:hover .mv { opacity: 1 }
+.stTodoItem .mv:hover { color: var(--color-accent); background: var(--color-accent-bg) }
 
 /* ==========================================================
    v1.3 覆盖层：可访问性 / 触摸设备 / 新增控件 / 显示口径
@@ -1950,12 +2187,24 @@ input, textarea {
 }
 
 /* ===== 目标倒计时：与日期同排的一行文字（v1.3.3 起所有模式常驻，时钟不再被隐藏） ===== */
+/* v2.2.0：日期 + 目标倒数合成一组「零高度、向上溢出」的头顶文字。
+   以前倒计时是流内元素，一打开就把整块撑高一行半，flex 居中再把数字往下顶约半个行高；
+   现在这组高度恒为 0，内容用 flex-end 从时钟数字顶端往上堆 ——
+   开不开倒计时，大时钟数字的位置一个像素都不动。
+   顺带好处：换字体时日期间距变化也不再影响时钟中心，body.segFont 的补偿量可以退役。 */
+#clockHead {
+  display: flex; flex-direction: column; align-items: center;
+  height: 0; overflow: visible; justify-content: flex-end;
+}
 #countdownLine {
   font-weight: 400;
   letter-spacing: .22em;
   color: var(--white-86);
   font-size: 22px;
-  margin-bottom: 34px;
+  /* 字号可调（设置里的滑块）：宁可整行按比例缩，也不要折成两行 */
+  white-space: nowrap;
+  /* 倒计时自己只留一点点下边距：它和数字之间不需要再撑出一个空行 */
+  margin-bottom: 10px;
   text-shadow: 2px 2px 5px rgba(0,0,0,.55);
   line-height: 1.5;
 }
@@ -1965,7 +2214,7 @@ input, textarea {
 #clock.segFont #date { margin-bottom: 20px; }
 #clock.segFont #mottoWrap { margin-top: 12px; }
 @media (max-width: 768px) {
-  #countdownLine { font-size: 16px; margin-bottom: 20px; }
+  #countdownLine { font-size: 16px; margin-bottom: 8px; }
   #clock #date { margin-bottom: 10px; }
   #clock.segFont #date { margin-bottom: 18px; }
   #clock.segFont #mottoWrap { margin-top: 10px; }
@@ -2056,9 +2305,10 @@ html.seg-font .segOnly { display: flex; }
   transition: width .26s var(--ease-out), padding .26s var(--ease-out),
               border-radius .26s var(--ease-out), background .2s ease, border-color .2s ease;
 }
-/* 展开态：桌面宽度 232，标题在正中、右侧按钮贴右，三者互不重叠 */
+/* 展开态：桌面宽度 176 —— 面板内容宽 528、标题「设置」居中在 264 附近，
+   原来 232 会一直伸到标题边上（只差 9px），缩短后留出约 70px 的呼吸位。 */
 .sSearch.expanded {
-  width: 232px; padding: 0 8px 0 5px; justify-content: flex-start;
+  width: 176px; padding: 0 8px 0 5px; justify-content: flex-start;
   border-color: var(--panel-border); border-radius: 10px;
   background: rgba(255,255,255,.06);
 }
@@ -2177,6 +2427,9 @@ html.seg-font .segOnly { display: flex; }
   .sSearchIcon { width: 15px; height: 15px; }
   .sLink { padding: 0 11px; font-size: 13px; }
   .srPath { display: none; }
+  /* 窄卡片里五个预设排一行，避免「4 + 1」那种落单的换行 */
+  .noisePresets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px }
+  .noisePresets .ambPresetBtn { font-size: 11px; padding: 7px 0 }
 }
 
 /* 秒数选项与预览：左侧一列两档按钮，右侧预览；关闭秒针时整块收起 */
@@ -2196,30 +2449,10 @@ html.seg-font .segOnly { display: flex; }
   display: flex; align-items: center; justify-content: center;
 }
 
-/* 秒数样式实时预览：v1.11.1 起预览已独立为「时钟预览」块，此处样式保留备用 */
-.secPreview {
-  flex: 1 1 auto; min-width: 0;
-  display: flex; align-items: center; justify-content: center;
-  padding: 12px 10px; border-radius: 10px;
-  background: rgba(0, 0, 0, .28); border: 1px solid var(--white-08);
-  font-family: var(--font-clock);
-  font-weight: var(--clock-weight, 700);
-  font-synthesis: none;
-  line-height: 1;
-  font-size: 40px; color: #fff; letter-spacing: .02em;
-  font-variant-numeric: tabular-nums; overflow: hidden;
-}
-/* 基线与大数字对齐：秒号自然坐在右下方 */
-.pvInner { display: flex; align-items: baseline; line-height: 1; }
-.secPreview .pvMain { line-height: 1; }
-.secPreview .pvSec { font-size: .42em; opacity: .72; margin: 0 0 0 .12em; }
-.secPreview.eq .pvSec { font-size: 1em; opacity: 1; margin: 0 0 0 .05em; }
 @media (max-width: 560px) {
   .secBody { gap: 8px; }
   .secBody .posOpts { flex-basis: 96px; }
-  .secPreview { font-size: 30px; padding: 10px 8px; }
 }
-
 
 /* ===== v1.5.0：移动端排版 / 安全区 / PWA ===== */
 :root {
@@ -2228,10 +2461,10 @@ html.seg-font .segOnly { display: flex; }
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   /* 界面视觉重心相对屏幕中线上移量（以大时钟为基准），改这一个数即可微调 */
-  --clock-lift: 21px;
+  --clock-lift: 0px;
 }
-/* v1.11.0：数码管下日期间距多占 8px，会让时钟中心低 4px；这里把上移量补回来 */
-body.segFont { --clock-lift: 25px; }
+/* v2.2.0：日期/倒计时改成零高度溢出后，时钟上方不再有「流内高度」，
+   整块内容上下对称、天然居中，原先为数码管多出的 8px 日期间距补的 4px 也用不上了。 */
 
 /* 刘海与 Home 指示条：靠边元素统一让位，避免被遮住或被系统手势误触 */
 #modeBar { top: calc(18px + var(--safe-top)); }
@@ -2250,7 +2483,7 @@ body.segFont { --clock-lift: 25px; }
 }
 #clockWrap {
   padding: var(--safe-top) var(--safe-right)
-           calc(var(--safe-bottom) + var(--clock-lift, 21px) * 2)
+           calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)
            var(--safe-left);
 }
 
@@ -2298,6 +2531,9 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
     width: auto; max-width: none;
     padding: 16px;
   }
+  /* 手机上四个预设依然要一行：留白再挤一档，别让「🌧️ 窗外细雨」溢出胶囊 */
+  #ambientPanel .ambPresets { gap: 4px }
+  #ambientPanel .ambPresetBtn { font-size: 11px; padding: 7px 0 }
   /* 设置分类标签：四个标签强制一行并居中；safe center 保证小屏溢出时不裁掉第一个 */
   .sTabs {
     display: flex; flex-wrap: nowrap; gap: 3px;
@@ -2307,12 +2543,12 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
   .sTabBtn { flex: 0 0 auto; padding: 6px 5px; font-size: 12px; letter-spacing: -.01em; }
   .sHeader { gap: 10px; }
   #date { margin-bottom: 14px; }
-  #countdownLine { margin-bottom: 18px; }
-  .sBody { padding-right: 2px; }
+  /* 倒计时贴在数字上方，窄屏也只需 8px（字号由设置里的滑块决定） */
+  #countdownLine { margin-bottom: 8px; }
+  .sBody { padding-right: 0; }
   /* 触屏上按钮最小点击面积 */
   .posOpt, .particleOpt, .dpPill { min-height: 38px; }
 }
-
 
 /* 横屏矮屏：压缩纵向留白，保证时钟与设置都能放下 */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -2347,198 +2583,6 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
   opacity: 0; transition: opacity .7s ease;
 }
 #rainDropFx.on { opacity: 1; }
-
-/* ==========================================================
-   v2.3.0：深浅色适配（跟随系统，不提供手动开关）
-   ----------------------------------------------------------
-   思路：面板与控件全部走 CSS 变量，切主题时把 --white-XX 整族
-   翻成「深色墨的透明度」，边框 / 次要文字 / 分隔线就自动跟着变，
-   不用逐个改选择器。少数写死深色底或白字的组件在此单独覆盖。
-   ========================================================== */
-html[data-theme="light"] {
-  --color-bg: #eef3f8;
-  --color-bg-dark: #e2eaf2;
-  --color-text: #17222e;
-
-  --white-05: rgba(16, 28, 40, .045);
-  --white-08: rgba(16, 28, 40, .07);
-  --white-10: rgba(16, 28, 40, .09);
-  --white-12: rgba(16, 28, 40, .11);
-  --white-14: rgba(16, 28, 40, .13);
-  --white-16: rgba(16, 28, 40, .15);
-  --white-18: rgba(16, 28, 40, .17);
-  --white-22: rgba(16, 28, 40, .21);
-  --white-30: rgba(16, 28, 40, .30);
-  --white-35: rgba(16, 28, 40, .36);
-  --white-40: rgba(16, 28, 40, .42);
-  --white-42: rgba(16, 28, 40, .45);
-  --white-45: rgba(16, 28, 40, .48);
-  --white-50: rgba(16, 28, 40, .52);
-  --white-55: rgba(16, 28, 40, .56);
-  --white-60: rgba(16, 28, 40, .62);
-  --white-62: rgba(16, 28, 40, .64);
-  --white-72: rgba(16, 28, 40, .74);
-  --white-75: rgba(16, 28, 40, .78);
-  --white-80: rgba(16, 28, 40, .82);
-  --white-85: rgba(16, 28, 40, .88);
-  --white-86: rgba(16, 28, 40, .89);
-  --white-90: rgba(16, 28, 40, .93);
-  --white-92: rgba(16, 28, 40, .95);
-
-  /* 浅色也要有毛玻璃：底色只留五成多的白，靠 backdrop-filter 把壁纸化开，
-     过强的白会把整个面板压成一块塑料板，和深色版的质感对不上。 */
-  --panel-bg: rgba(255, 255, 255, .78);
-  --panel-bg-deep: rgba(255, 255, 255, .84);
-  --panel-border: rgba(16, 28, 40, .12);
-  --panel-shadow: 0 22px 60px rgba(23, 42, 62, .18);
-  --panel-blur: blur(30px) saturate(190%);
-}
-
-/* ---- 二级浮窗 / 弹出层：换成实色浅底，不再透出壁纸 ---- */
-html[data-theme="light"] #bgDetailBox {
-  background: rgba(255, 255, 255, .82);
-  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-}
-html[data-theme="light"] #fontDetailBox,
-html[data-theme="light"] #cropBox {
-  background: rgba(255, 255, 255, .82);
-  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-}
-html[data-theme="light"] #settingsSearchResults,
-html[data-theme="light"] .sSearchResults {
-  background: rgba(253, 254, 255, .98);
-  box-shadow: 0 20px 46px rgba(23, 42, 62, .18);
-}
-html[data-theme="light"] .datePickerPopover {
-  background: rgba(253, 254, 255, .98);
-  border-color: rgba(16, 28, 40, .12);
-  box-shadow: 0 20px 50px rgba(23, 42, 62, .18), 0 0 0 1px rgba(16, 28, 40, .04);
-}
-html[data-theme="light"] #ambientPanel { background: rgba(253, 254, 255, .97); }
-html[data-theme="light"] .todoPanel {
-  background: rgba(253, 254, 255, .92);
-  box-shadow: 0 12px 40px rgba(23, 42, 62, .16);
-}
-html[data-theme="light"] .sSearch.expanded { background: #fff; }
-
-/* ---- 悬在壁纸上的浮动控件：浅玻璃 + 深色图标 ---- */
-html[data-theme="light"] #modeBar {
-  background: rgba(255, 255, 255, .72);
-  box-shadow: 0 4px 20px rgba(23, 42, 62, .14);
-}
-html[data-theme="light"] .modeBtn { color: rgba(20, 34, 48, .82) }
-html[data-theme="light"] .modeBtn:hover { color: #101922 }
-html[data-theme="light"] .timerBtn {
-  background: rgba(255, 255, 255, .70); color: #16222e;
-  border-color: rgba(16, 28, 40, .14);
-  box-shadow: 0 2px 10px rgba(23, 42, 62, .10);
-}
-html[data-theme="light"] .timerBtn:hover { background: rgba(255, 255, 255, .92) }
-/* 左下角音量键不参与浅色适配（见 #ambientBtn 本体注释），只翻全屏圆钮 */
-html[data-theme="light"] #fsRoundBtn {
-  background: rgba(255, 255, 255, .55); color: rgba(20, 34, 48, .74);
-  border-color: rgba(16, 28, 40, .14);
-}
-html[data-theme="light"] #fsRoundBtn:hover {
-  background: rgba(255, 255, 255, .92); color: #16222e;
-}
-html[data-theme="light"] #fsBtn {
-  background: rgba(255, 255, 255, .62); color: rgba(20, 34, 48, .78);
-  border-color: rgba(16, 28, 40, .16);
-}
-html[data-theme="light"] #fsBtn:hover { background: rgba(255, 255, 255, .94); color: #16222e }
-
-/* ---- 白色文字在浅底上不可见：这些组件统一改深色墨 ---- */
-html[data-theme="light"] .sClose,
-html[data-theme="light"] .sLink,
-html[data-theme="light"] .fontEntry,
-html[data-theme="light"] .compactEntry .feCur b,
-html[data-theme="light"] .fdBtn.back,
-html[data-theme="light"] .fdCard .fdPre,
-html[data-theme="light"] .sizeRow output,
-html[data-theme="light"] .nsInput,
-html[data-theme="light"] .calPopBtn,
-html[data-theme="light"] .dpTitle,
-html[data-theme="light"] .dpNavBtn,
-html[data-theme="light"] .dpDay,
-html[data-theme="light"] .particleOpt,
-html[data-theme="light"] .sideOpt,
-html[data-theme="light"] .stTodoItem .txt,
-html[data-theme="light"] .stTodoAdd button,
-html[data-theme="light"] .sSearchToggle,
-html[data-theme="light"] .addInput,
-html[data-theme="light"] .ambPresetBtn,
-html[data-theme="light"] .chimeBtn,
-html[data-theme="light"] .secPreview,
-html[data-theme="light"] .bgScrollArrow { color: #1a2733 }
-
-html[data-theme="light"] .sTabBtn:hover,
-html[data-theme="light"] .sTabBtn.active,
-html[data-theme="light"] .particleOpt:hover,
-html[data-theme="light"] .sideOpt:hover,
-html[data-theme="light"] .ambPresetBtn:hover,
-html[data-theme="light"] .dpDay:hover,
-html[data-theme="light"] .chimeBtn:hover,
-html[data-theme="light"] .sSearchToggle:hover,
-html[data-theme="light"] .sSearch.expanded .sSearchToggle,
-html[data-theme="light"] .sSearchClear:hover,
-html[data-theme="light"] .bgCard.upload:hover,
-html[data-theme="light"] .fdBtn.back:hover { color: #101922 }
-
-html[data-theme="light"] .sSearch input { color: #1a2733 }
-html[data-theme="light"] .sSearch input::placeholder { color: var(--white-40) }
-html[data-theme="light"] .stTodoAdd input { background: var(--white-08); border-color: var(--white-16); color: #1a2733 }
-html[data-theme="light"] .addInput { background: var(--white-10); color: #1a2733 }
-html[data-theme="light"] .fdCard { background: var(--white-05) }
-html[data-theme="light"] .fontEntry { background: var(--white-05) }
-html[data-theme="light"] .numStepper { background: var(--white-08); border-color: var(--white-18) }
-html[data-theme="light"] .numStepper:hover,
-html[data-theme="light"] .numStepper:focus-within { background: var(--white-12) }
-html[data-theme="light"] .numStepper.sm { background: var(--white-06, rgba(16, 28, 40, .05)) }
-html[data-theme="light"] .nsBtns { border-left-color: var(--white-12) }
-html[data-theme="light"] .nsArrow { background: var(--white-05); color: var(--white-72) }
-html[data-theme="light"] .calPopBtn { background: var(--white-08); border-color: var(--white-18) }
-html[data-theme="light"] .bgScrollArrow { background: rgba(255, 255, 255, .9); border-color: var(--white-16) }
-html[data-theme="light"] .bgScrollArrow:hover { background: #fff }
-html[data-theme="light"] .bgCard.upload { background: var(--white-05) }
-html[data-theme="light"] .bgEmpty { background: var(--white-04, rgba(16, 28, 40, .035)) }
-html[data-theme="light"] .todoItem .ck:hover { border-color: var(--white-60) }
-html[data-theme="light"] .fdbtns .fdBtn.back { background: var(--white-08) }
-
-/* 滑块：轨道底色与白色圆点在浅底上都要留出对比 */
-html[data-theme="light"] input[type=range] {
-  background: linear-gradient(to right,
-    var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
-    rgba(16, 28, 40, .14) var(--fill, 50%), rgba(16, 28, 40, .14) 100%);
-}
-html[data-theme="light"] input[type=range]::-webkit-slider-thumb {
-  background: #fff; box-shadow: 0 1px 4px rgba(23, 42, 62, .32), 0 0 0 1px rgba(16, 28, 40, .08);
-}
-html[data-theme="light"] .vRange input[type=range] {
-  background: linear-gradient(to right,
-    var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
-    rgba(16, 28, 40, .12) var(--fill, 50%), rgba(16, 28, 40, .12) 100%);
-  box-shadow: inset 0 0 0 1px var(--white-12);
-}
-html[data-theme="light"] #tab-backdrop > #dimGroup > .sLabel::after,
-html[data-theme="light"] #tab-backdrop > #blurGroup > .sLabel::after {
-  color: rgba(20, 34, 48, .46);
-  text-shadow: 0 0 2px rgba(255, 255, 255, .7), 0 1px 3px rgba(255, 255, 255, .5);
-}
-html[data-theme="light"] .dSlider.is-disabled input[type=range] { background: var(--white-16) }
-
-/* ---- 压在壁纸上的文字：不跟随面板翻转，始终留浅色 + 投影 ---- */
-html[data-theme="light"] #date { color: rgba(255, 255, 255, .90) }
-html[data-theme="light"] #mottoText { color: rgba(255, 255, 255, .88) }
-html[data-theme="light"] #mottoWrap:hover #mottoText { color: #fff }
-html[data-theme="light"] #targetTitle { color: rgba(255, 255, 255, .92) }
-html[data-theme="light"] .pqArr { color: rgba(255, 255, 255, .62) }
-html[data-theme="light"] .pqArr:hover { color: #fff }
-html[data-theme="light"] .todoRemind .rmLabel { color: rgba(255, 255, 255, .74) }
-html[data-theme="light"] .todoRemind .rmLine.done { color: rgba(255, 255, 255, .34) }
-html[data-theme="light"] .ver,
-html[data-theme="light"] .credit { color: rgba(255, 255, 255, .45) }
-
 /* ---- 引导页：深色底 + 浅蓝线稿 ---- */
 html[data-theme="dark"] #onboard {
   background: radial-gradient(ellipse at 50% 38%, #131d27 0%, #0c141c 46%, #070b10 100%);
@@ -2576,12 +2620,18 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
 #onboard.obInstant { transition: none !important }
 
 /* ==========================================================
-   v2.3.0：二级界面 —— 一级退到后面、二级弹入
+   v2.2.0：二级界面 —— 一级退到后面、二级弹入
    ========================================================== */
-#settingsBox { transition: transform .34s var(--ease-out), opacity .26s ease, filter .34s ease; }
+/* v2.2.0：一级面板「退后」时不再动 filter。
+   #settingsBox 自己就带 backdrop-filter（blur 34px saturate 200%），
+   再叠一层动画中的 filter: blur() —— 每一帧都要把整块面板重新光栅化、
+   再重新采样背后的壁纸，实测打开二级浮窗时会掉 280~316ms 的帧（用户说的卡顿就是这个）。
+   只动 transform / opacity 是合成器就能做的，改完同场景回到满帧、最长帧 17ms。
+   模糊没了，就把缩小与变淡各加一点，层级关系照样一眼看出来。 */
+#settingsBox { transition: transform .34s var(--ease-out), opacity .26s ease; }
 #settings.secondary #settingsBox {
-  transform: translateY(8px) scale(.965);
-  opacity: .34; filter: blur(1.2px); pointer-events: none;
+  transform: translateY(10px) scale(.955);
+  opacity: .28; pointer-events: none;
 }
 /* 浮窗改成常驻渲染 + 透明度过渡：display:none ↔ flex 是不可能有过渡的 */
 #fontDetail, #bgDetail, #cropModal {
@@ -2621,7 +2671,7 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   z-index: 1; pointer-events: none; opacity: 0;
 }
 
-/* v2.3.0 触摸设备不应该有 hover 残留：
+/* v2.2.0 触摸设备不应该有 hover 残留：
    iPad / 手机上点一下会一直停留在 :hover，名句外面就挂着一个擦不掉的框。
    这些规则只重置「悬停才出现」的装饰，不影响按下态。 */
 @media (hover: none) {
@@ -2636,105 +2686,376 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   .calPopBtn:hover { transform: none; box-shadow: none }
   #fsRoundBtn:hover, #fsBtn:hover, #clock:hover { transform: none }
 }
-/* 触摸端的图标色 / 底也要按主题落地（上面那条只清掉了会「粘住」的装饰）。
-   音量键例外：它恒深色，hover 底色固定为深玻璃，不跟主题走。 */
-html[data-theme="light"] #ambientBtn:hover,
 html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); color: #fff }
-html[data-theme="light"] #mottoWrap:hover #mottoText { color: rgba(255, 255, 255, .88) }
 
-/* v2.3.0 补：浅色下仍写死白字/深底的几处 */
-html[data-theme="light"] .posOpt { color: #1a2733 }
-html[data-theme="light"] .posOpt.active { color: #14202c }
-html[data-theme="light"] .targetNameInput {
-  background: var(--white-08); border-color: var(--white-16); color: #1a2733;
+/* ===== 统一按下反馈（v2.2.0）=====
+   原来多数按钮只有 hover 变色、没有按下态：点下去要等 200ms 的色块淡入，
+   看着像「没反应 → 突然变」。这里给主要控件补一个立刻缩 3% 的按下态，
+   过渡压到 40ms（按下瞬间到位），松手再按各自的 hover 规则回弹。 */
+.sTabBtn:active,
+.sideOpt:active,
+.posOpt:active,
+.particleOpt:active,
+.dpPill:active,
+.ambPresetBtn:active,
+.noisePlay:active,
+.modeBtn:active,
+.timerBtn:active,
+.chimeBtn:active,
+#ambientBtn:active,
+#fsBtn:active,
+#fsRoundBtn:active,
+.fdBtn:active {
+  transform: scale(.97);
+  transition-duration: .04s;
 }
-html[data-theme="light"] .targetNameInput::placeholder { color: var(--white-45) }
-/* 时钟预览块：深色模式下是「黑玻璃」，浅色下改成浅灰纸 + 深色数字 */
-html[data-theme="light"] .clockPreview {
-  background: rgba(16, 28, 40, .06); color: #14202c;
+/* 底部全屏按钮靠 translateX(-50%) 居中：按下态只写 scale(.97) 会把这条居中
+   覆盖掉，按钮瞬间右移半个宽度（点下去就「卡一下」，click 也跟着落空）。
+   这里把居中一起带上。 */
+#fsBtn:active {
+  transform: translateX(-50%) scale(.97);
 }
-html[data-theme="light"] .clockPreview.flip .cpSeg,
-html[data-theme="light"] .clockPreview.flip .cpSec {
-  background: rgba(16, 28, 40, .07); border-color: var(--white-14);
-}
-/* 竖向胶囊里的「暗化 / 模糊」：浅色下要压暗一点才在两档轨道上都清楚 */
-html[data-theme="light"] #tab-backdrop > #dimGroup > .sLabel::after,
-html[data-theme="light"] #tab-backdrop > #blurGroup > .sLabel::after {
-  color: rgba(20, 34, 48, .55);
-  text-shadow: 0 0 2px rgba(255, 255, 255, .9), 0 1px 3px rgba(255, 255, 255, .7);
-}
-
-/* 图片下沿的名称条：底永远是半透明黑，所以文字也必须一直是浅色，
-   不能跟着 --white-XX 翻成深色（浅色主题下会变成「黑底黑字」） */
-html[data-theme="light"] .fdCard .fdName,
-html[data-theme="light"] .bgCard .tag {
-  color: rgba(255, 255, 255, .88);
-}
-html[data-theme="light"] .bgCard.upload .upLabel,
-html[data-theme="light"] .bgCard.upload .upPlus { color: var(--white-72) }
-
-/* 浅绿底 + 白字在浅色主题下会「消失」：选中态统一改成深绿字 */
-html[data-theme="light"] .cropRatioBtn.active,
-html[data-theme="light"] .sideOpt.active,
-html[data-theme="light"] .particleOpt.active { color: #10301f }
-html[data-theme="light"] .cropRatioBtn.active { background: rgba(76, 175, 125, .16) }
-/* 裁剪浮窗底部按钮条与面板同色：半透明下滚动时不会留一道更白的条 */
-html[data-theme="light"] #cropBox .fdBtns { background: transparent }
-
 
 /* ==========================================================
-   纯白壁纸：白底白字等于什么都看不见，整组文字翻成深墨
+   v2.2.0：进入主界面后的功能提示（coach.js）
    ----------------------------------------------------------
-   只改压在壁纸上的那几个元素（时钟 / 日期 / 倒计时 / 名句 /
-   目标 / 角落小字），面板自己有主题色，不受影响。
+   一圈会呼吸的高亮框 + 一只「点一下」的指引手，提示卡用与设置面板同一套
+   液态玻璃；整层拦住点击，只有「跳过 / 下一步 / 试听」可点。
+   v2.3.0：原来贴着高亮框飘的三颗萤火删掉了 —— 游离的光点会和真正的点击
+   反馈抢注意力；现在只有「指引手」按节拍点一下，点击反馈交给 pulse.js。
    ========================================================== */
-html[data-wall="white"] { --color-text: #14202c; }
-/* 时钟数字是写死的白（压在壁纸上），纯白底上必须单独翻成黑 */
-html[data-wall="white"] #time { color: #14202c; }
-html[data-wall="white"] #timeGhost { color: rgba(20, 32, 44, .07); }
-html[data-wall="white"] #time.flip .tCell {
-  background: rgba(20, 32, 44, .045);
-  border-color: rgba(20, 32, 44, .13);
-  box-shadow: 0 .03em .14em rgba(23, 42, 62, .10);
+#coach {
+  position: fixed; inset: 0; z-index: 12;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .28s ease, visibility 0s linear .28s;
 }
-html[data-wall="white"] #time.segment.flip .tCell {
-  box-shadow: 0 .06em .06em rgba(23, 42, 62, .10), 0 .14em .34em rgba(23, 42, 62, .12);
-  border-color: rgba(20, 32, 44, .18);
+#coach.show {
+  /* 只做视觉，不拦点击：用户可以自己点时钟 / 模式栏 / 待办边看边试。
+     只有提示卡自己收事件（见下面的 .coachTip）。 */
+  opacity: 1; visibility: visible; pointer-events: none;
+  transition: opacity .28s ease;
 }
-html[data-wall="white"] #time.flip .tCell::after { background: rgba(20, 32, 44, .13) }
-html[data-wall="white"] #time.flip .tCell::before { background: rgba(20, 32, 44, .05) }
-html[data-wall="white"] #date,
-html[data-wall="white"] #countdownLine,
-html[data-wall="white"] #mottoText,
-html[data-wall="white"] #targetTitle,
-html[data-wall="white"] .todoRemind .rmLabel,
-html[data-wall="white"] .ver,
-html[data-wall="white"] .credit {
-  color: rgba(20, 32, 44, .62);
-  text-shadow: none;
-  -webkit-text-shadow: none;
+/* 引导期间模式栏 / 全屏按钮强制常显：它们平时跟着鼠标隐显，圈不住 */
+html[data-coach="1"] #modeBar,
+html[data-coach="1"] #fsBtn {
+  opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
 }
-html[data-wall="white"] #mottoWrap:hover #mottoText { color: #14202c }
-html[data-wall="white"] .pqArr { color: rgba(20, 32, 44, .40) }
-html[data-wall="white"] .pqArr:hover { color: rgba(20, 32, 44, .85) }
-html[data-wall="white"] #clock { text-shadow: none }
-html[data-wall="white"] .todoRemind .rmLine.done { color: rgba(20, 32, 44, .30) }
-/* 浮在壁纸上的按钮：白底上用浅灰玻璃 + 深色图标 */
-html[data-wall="white"] #modeBar {
-  background: rgba(20, 32, 44, .05);
-  box-shadow: 0 4px 18px rgba(23, 42, 62, .10), inset 0 0 0 1px rgba(23, 42, 62, .06);
+html[data-coach="1"] #modeBar { transform: translateX(-50%) translateY(0) !important }
+/* 这一步开始时「滑进来」：用独立的 translate 属性做，不去碰 transform
+   （上面那条 transform 带 !important，动画覆盖不了它） */
+@keyframes coachDropIn { from { translate: 0 -130%; opacity: 0 } to { translate: 0 0; opacity: 1 } }
+@keyframes coachRiseIn { from { translate: 0 130%; opacity: 0 } to { translate: 0 0; opacity: 1 } }
+html[data-coach="1"] #modeBar.coachDrop { animation: coachDropIn .46s var(--ease-out) both }
+html[data-coach="1"] #fsBtn.coachDrop { animation: coachRiseIn .46s var(--ease-out) both }
+.coachSpot {
+  position: fixed; left: 0; top: 0; width: 0; height: 0;
+  border-radius: 16px; pointer-events: none;
+  /* 一个巨大的外阴影就是「挖洞」的遮罩，目标控件本身保持原样可读 */
+  box-shadow: 0 0 0 9999px rgba(4, 8, 12, .58);
+  transition: left .34s var(--ease-out), top .34s var(--ease-out),
+              width .34s var(--ease-out), height .34s var(--ease-out),
+              border-radius .34s var(--ease-out);
 }
-html[data-wall="white"] .modeBtn { color: rgba(20, 34, 48, .62) }
-html[data-wall="white"] .modeBtn.active,
-html[data-wall="white"] .modeBtn:hover { color: #101922 }
-html[data-wall="white"] .timerBtn {
-  background: rgba(255, 255, 255, .78); color: #16222e;
-  border-color: rgba(16, 28, 40, .14);
-  box-shadow: 0 2px 10px rgba(23, 42, 62, .10);
+.coachSpot::after {
+  /* v2.6.0：描边从 -7px 收到 -3px —— 目标贴着屏幕边缘时，框被夹进视口后
+     这圈线还能整条留在屏幕里，不会只剩三条边（贴着边缘等于看不见） */
+  content: ''; position: absolute; inset: -3px; border-radius: inherit;
+  border: 1.5px solid rgba(150, 212, 255, .55);
+  animation: coachPulse 2.6s ease-in-out infinite;
 }
-/* 纯白壁纸同理：右下角两枚按钮改深色，左下角音量键本来就是深玻璃 */
-html[data-wall="white"] #fsRoundBtn,
-html[data-wall="white"] #fsBtn {
-  background: rgba(255, 255, 255, .66); color: rgba(20, 34, 48, .72);
-  border-color: rgba(16, 28, 40, .14);
+@keyframes coachPulse {
+  0%, 100% { opacity: .30; transform: scale(.995) }
+  50% { opacity: .95; transform: scale(1.012) }
+}
+
+/* 指引手（v2.6.0 从箭头换回原来那只手）：从当前位置滑到目标、停一下、按下去。
+   按下时复用 pulse.js 打一圈微光，和真实点击是同一套反馈。
+   负外边距把「指尖」对到 translate 的落点上：手是 26px，指尖在图形里约 (12, 3)。 */
+.coachCursor {
+  position: fixed; left: 0; top: 0; z-index: 2;
+  width: 26px; height: 26px; margin: -3px 0 0 -12px;
+  pointer-events: none; opacity: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .55));
+  transition: transform .58s cubic-bezier(.22, .8, .3, 1), opacity .3s ease;
+  will-change: transform;
+}
+.coachCursor.show { opacity: 1 }
+.coachCursor .ic { display: block; width: 26px; height: 26px; transform-origin: 12px 3px }
+/* v2.7.0：按下去的缩放做得更明显一点（原来 340ms、只缩到 .80，几乎看不出） */
+.coachCursor.tap .ic { animation: coachTap .42s cubic-bezier(.3, .9, .4, 1) }
+@keyframes coachTap {
+  0% { transform: scale(1) }
+  30% { transform: scale(.70) }
+  62% { transform: scale(1.07) }
+  100% { transform: scale(1) }
+}
+
+/* 小高亮框：白噪音浮窗里给几个预设各圈一下，介绍有哪几种场景。
+   和聚光框同一套淡蓝描边，但更细、更弱，不跟主框抢 */
+#coachChips {
+  position: fixed; inset: 0; z-index: 16;
+  pointer-events: none; opacity: 0; transition: opacity .3s ease;
+}
+#coachChips.show { opacity: 1 }
+.coachChip {
+  position: absolute; border-radius: 11px;
+  border: 1.5px solid rgba(150, 212, 255, .5);
+  background: rgba(150, 212, 255, .07);
+  box-shadow: 0 0 0 3px rgba(150, 212, 255, .07), 0 0 16px rgba(150, 212, 255, .16);
+  animation: chipIn .42s var(--ease-out) both;
+}
+@keyframes chipIn {
+  from { opacity: 0; transform: scale(.9) }
+  to { opacity: 1; transform: none }
+}
+
+/* 步骤号那一行（原来的「演示中」小标签已按用户要求删掉，不留多余说明） */
+.coachHead { display: flex; align-items: center; gap: 8px; margin-bottom: 6px }
+
+.coachTip {
+  position: fixed; width: 296px; max-width: calc(100vw - 28px);
+  padding: 15px 18px 13px; border-radius: 16px;
+  pointer-events: auto;   /* 整层不拦点击，只有这张卡收事件 */
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--panel-shadow), var(--glass-edge);
+  transition: left .3s var(--ease-out), top .3s var(--ease-out);
+}
+.coachStep {
+  font-size: 11px; letter-spacing: .14em; color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+.coachTitle {
+  margin: 0 0 6px; font-size: 15.5px; font-weight: 600;
+  color: #fff; letter-spacing: .02em; line-height: 1.35;
+}
+.coachText {
+  margin: 0; font-size: 12.5px; line-height: 1.68;
+  color: var(--white-70); letter-spacing: .01em;
+}
+.coachBtns { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 13px }
+.coachSkip {
+  border: none; background: transparent; color: var(--white-45);
+  font-size: 12px; font-family: inherit; cursor: pointer;
+  padding: 6px 9px; border-radius: 8px; transition: color .2s, background .2s;
+}
+.coachSkip:hover { color: #fff; background: var(--white-08) }
+.coachNext {
+  padding: 7px 16px; border-radius: 9px;
+  border: 1px solid var(--color-accent); background: var(--color-accent-bg);
+  color: #fff; font-size: 12.5px; font-family: inherit; cursor: pointer;
+  transition: background .2s, transform .12s;
+}
+.coachNext:hover { background: var(--color-accent) }
+.coachNext:active { transform: scale(.96) }
+@media (max-width: 560px) {
+  .coachTip { width: 260px; padding: 13px 15px 12px }
+  .coachTitle { font-size: 14.5px }
+  .coachText { font-size: 12px }
+}
+
+/* ==========================================================
+   v2.3.0：点击微光脉冲（pulse.js）
+   ----------------------------------------------------------
+   一次点击在落点扩散一圈光：内层亮核很快亮起又收回，外层光环放大淡出。
+   整层 pointer-events:none，只画不吃事件；尺寸与圆心由 JS 按「视口安全边距」
+   算好（贴边点击时圆心内移、半径压到最近边），所以这里不做任何裁切相关的事，
+   只负责动。用 transform / opacity 动，合成器就能跑。
+   ========================================================== */
+#pulseLayer {
+  position: fixed; inset: 0; z-index: 30;
+  pointer-events: none; overflow: hidden;
+  contain: strict;
+}
+.tapPulse {
+  position: absolute; border-radius: 50%;
+  pointer-events: none; will-change: transform, opacity;
+  /* 光环本体：中心亮、往外淡掉的软光斑，边缘不描硬线（描了就像个空心圆圈） */
+  background:
+    radial-gradient(circle at 50% 50%,
+      rgba(232, 248, 255, .40) 0%,
+      rgba(198, 232, 255, .22) 34%,
+      rgba(170, 215, 255, .06) 60%,
+      rgba(170, 215, 255, 0) 74%);
+  box-shadow:
+    0 0 16px 4px rgba(150, 210, 255, .20),
+    inset 0 0 14px 2px rgba(230, 248, 255, .16);
+  animation: tapPulse .62s cubic-bezier(.16, .84, .30, 1) forwards;
+}
+/* 内层亮核：一小粒白光，先亮后收 —— 这是「点到了」的即时信号 */
+.tapPulse::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 22%; height: 22%; margin: -11% 0 0 -11%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255, 255, 255, .92) 0%, rgba(214, 240, 255, .55) 45%, rgba(200, 232, 255, 0) 72%);
+  animation: tapPulseCore .62s ease-out forwards;
+}
+@keyframes tapPulse {
+  0% { transform: scale(.28); opacity: 0 }
+  14% { opacity: .95 }
+  60% { opacity: .55 }
+  100% { transform: scale(1); opacity: 0 }
+}
+@keyframes tapPulseCore {
+  0% { transform: scale(.4); opacity: 0 }
+  16% { transform: scale(1.15); opacity: .95 }
+  100% { transform: scale(.9); opacity: 0 }
+}
+/* 系统开了「减少动态效果」：不放大，只亮一下 */
+.tapPulse.calm { animation: tapPulseCalm .30s ease-out forwards }
+.tapPulse.calm::after { animation: tapPulseCalm .30s ease-out forwards }
+@keyframes tapPulseCalm {
+  0% { opacity: 0 }
+  30% { opacity: .9 }
+  100% { opacity: 0 }
+}
+
+/* ==========================================================
+   v2.3.0：倒计时两套布局（方案 A 日期上方 / 方案 B 时间与名言之间）
+   ----------------------------------------------------------
+   A 仍在 #clockHead 里（零高度、向上溢出）；B 把同一行挂到 #cdSlot，
+   绝对定位在时钟下沿，名句按 --cd-gap 往下让位 —— 两种都不占流内高度，
+   所以「开关倒计时 / 换方案」都不会把时钟数字顶走。
+   ========================================================== */
+#cdSlot { display: block; }
+#cdSlot:empty { display: none }
+body.cd-below #cdSlot {
+  position: absolute; top: 100%; left: 0; right: 0;
+  display: flex; justify-content: center;
+  pointer-events: none;
+}
+body.cd-below #countdownLine { margin: 0 }
+body.cd-below #mottoWrap { top: calc(100% + var(--cd-gap, 40px)) }
+
+/* ==========================================================
+   v2.3.0：统一待办新增弹窗（设置页与主界面共用）
+   ========================================================== */
+#todoAddBox {
+  position: fixed; inset: 0; z-index: 11;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  background-color: rgba(4, 8, 12, 0);
+  transition: opacity .22s ease, background-color .22s ease, visibility 0s linear .22s;
+}
+#todoAddBox.show {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  background-color: rgba(4, 8, 12, .46);
+  transition: opacity .22s ease, background-color .22s ease;
+}
+.taPanel {
+  width: min(400px, calc(100vw - 40px));
+  padding: 16px 18px 15px; border-radius: 16px;
+  background: var(--glass-sheen), var(--glass-tint-panel);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--panel-shadow), var(--glass-edge);
+  transform: translateY(10px) scale(.975);
+  transition: transform .26s var(--ease-out);
+}
+#todoAddBox.show .taPanel { transform: none }
+.taHead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px }
+.taTitle { flex: 1 1 auto; font-size: 14.5px; font-weight: 600; color: #fff; letter-spacing: .02em }
+.taClose {
+  flex: 0 0 auto; width: 26px; height: 26px; border: none; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; color: var(--white-55); cursor: pointer;
+  transition: color .16s, background-color .16s;
+}
+.taClose .ic { width: 12px; height: 12px }
+.taClose:hover { color: #fff; background: var(--white-08) }
+#todoAddInput {
+  width: 100%; box-sizing: border-box; padding: 10px 13px; border-radius: 10px;
+  background: var(--white-08); border: 1px solid var(--white-16);
+  color: #fff; font-size: 13.5px; font-family: inherit; outline: none;
+  transition: border-color .18s, background-color .18s;
+}
+#todoAddInput::placeholder { color: var(--white-40) }
+#todoAddInput:focus { border-color: var(--color-accent); background: var(--white-05) }
+.taSideRow { display: flex; align-items: center; gap: 10px; margin-top: 13px }
+.taSideLbl { font-size: 12px; color: var(--white-55); letter-spacing: .06em; flex: 0 0 auto }
+.taSideOpts { display: inline-flex; gap: 6px; flex: 0 0 auto }
+.taSideOpts .sideOpt { padding: 6px 14px; font-size: 12px }
+.taSideHint { margin-left: auto; font-size: 10.5px; color: var(--white-35); letter-spacing: .02em }
+.taBtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px }
+.taCancel {
+  padding: 7px 15px; border-radius: 9px; font-size: 12.5px; font-family: inherit;
+  border: 1px solid var(--panel-border); background: transparent; color: var(--white-65);
+  cursor: pointer; transition: color .16s, background-color .16s;
+}
+.taCancel:hover { color: #fff; background: var(--white-05) }
+.taOk {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 16px; border-radius: 9px; font-size: 12.5px; font-family: inherit;
+  border: 1px solid var(--color-accent); background: var(--color-accent-bg);
+  color: #fff; cursor: pointer; transition: background-color .16s, transform .12s;
+}
+.taOk .ic { width: 11px; height: 11px }
+.taOk:hover { background: var(--color-accent) }
+.taOk:active { transform: scale(.96) }
+
+@media (max-width: 560px) {
+  .taPanel { width: calc(100vw - 32px); padding: 14px 15px 13px }
+  .taSideHint { display: none }
+  .stTodoHead { gap: 8px }
+  .stAddOpen { padding: 6px 10px }
+}
+
+/* v2.6.0：倒计时位置这一行回到「标题在左、两个胶囊在右」。
+   原来是半宽卡片，横排放不下才改成上下两行；目标与待办整宽之后（v2.5.0）
+   再竖排就白占一行高度，两个选项本来就该跟在标题右边。 */
+#countdownGroup .cdPosRow { flex-direction: row; align-items: center; gap: 14px }
+#countdownGroup .cdPosRow > div:first-child { flex: 0 0 auto }
+#countdownGroup .cdPosRow .sideOpts { margin-left: auto; flex-wrap: nowrap }
+#countdownGroup .cdPosRow .sideOpt { white-space: nowrap; padding: 7px 14px }
+
+/* ==========================================================
+   v2.4.1：自定义提示气泡（tips.js）
+   ----------------------------------------------------------
+   接管原生 title。浏览器自己画的那个是直角矩形 + 系统字体 + 约 1 秒延迟，
+   和整套液态玻璃界面完全不搭；这里换成圆角气泡，深浅色各一套。
+   触控端不接管（没有 hover），所以这一层只可能在桌面端出现。
+   ========================================================== */
+#tipBubble {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: calc(100vw - 16px);
+  padding: 6px 11px; border-radius: 9px;
+  background: rgba(18, 24, 32, .95);
+  color: #f2f6fa; font-size: 12px; line-height: 1.45;
+  letter-spacing: .01em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .42), 0 0 0 1px rgba(255, 255, 255, .07);
+  pointer-events: none; opacity: 0; transform: translateY(3px) scale(.98);
+  transition: opacity .14s ease, transform .14s ease;
+}
+#tipBubble.show { opacity: 1; transform: none }
+/* 小尖角：旋转 45° 的小方块，颜色跟着气泡走 */
+#tipBubble::after {
+  content: ''; position: absolute; left: var(--tip-arrow, 50%);
+  top: -3px; width: 7px; height: 7px; margin-left: -3.5px;
+  background: inherit; border-radius: 1.5px;
+  transform: rotate(45deg);
+}
+#tipBubble[data-below="1"]::after { top: auto; bottom: -3px }
+
+/* v2.3.0：窄屏单列复位。
+   这一条必须放在文件末尾 —— 上面那些 `#tab-backdrop > #xxx { grid-column: 2 }`
+   是 ID 选择器，权重和媒体查询里早先写的那份复位相同，写在后面才会生效。
+   不补这一段的话，手机上「目标与待办」会保留两列：左边目标卡被挤成
+   「目/标/名/称」一列一个字，右边的滑块直接顶出卡片。 */
+@media (max-width: 560px) {
+  #tab-backdrop { grid-template-columns: minmax(0, 1fr); }
+  #tab-backdrop > #bgGroup,
+  #tab-backdrop > #mottoGroup,
+  #tab-backdrop > #dimGroup,
+  #tab-backdrop > #blurGroup,
+  #tab-backdrop > #dateShowGroup,
+  #tab-backdrop > #fxGroup,
+  #tab-backdrop > #tapGroup { grid-column: 1; grid-row: auto; }
+  #tab-date-todo { grid-template-columns: minmax(0, 1fr); }
+  #tab-date-todo > #countdownGroup,
+  #tab-date-todo > #todoGroup,
+  #tab-date-todo > #todoListGroup { grid-column: 1; grid-row: auto; }
 }

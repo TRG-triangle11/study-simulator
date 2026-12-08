@@ -68,19 +68,8 @@
       fk: 0.62, shadow: 'rgba(0, 0, 0, .55)'
     }
   };
-  var P = PAL.light;
+  var P = PAL.dark;
 
-  /* 跟随系统深浅色：优先读 <html data-theme>（index.html 头部就写好了，不会闪），
-     读不到再问 matchMedia。 */
-  function prefDark() {
-    var de = document.documentElement;
-    var t = de && de.getAttribute ? de.getAttribute('data-theme') : null;
-    if (t === 'dark') return true;
-    if (t === 'light') return false;
-    try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
-    catch (e) { return false; }
-  }
-  function usePalette() { P = prefDark() ? PAL.dark : PAL.light; }
   function mix(hex, a) {
     var r = parseInt(hex.slice(1, 3), 16), g2 = parseInt(hex.slice(3, 5), 16), b2 = parseInt(hex.slice(5, 7), 16);
     return 'rgba(' + r + ',' + g2 + ',' + b2 + ',' + a + ')';
@@ -211,10 +200,12 @@
 
   var POOL = { cn: CN, en: EN, jp: JP, kr: KR };
 
-  /* 每条带的基准字号节奏：相邻带平滑过渡、偶发一条大字带当锚点，
-     避免「一片小字」和「小字直接跳到巨字」两种都难看的极端 */
-  var SEQ = [0.06, 0.13, 0.24, 0.40, 0.26, 0.15, 0.09, 0.20, 0.34,
-             0.60, 0.92, 0.62, 0.30, 0.17, 0.10, 0.22, 0.46, 0.74];
+  /* 每条带的基准字号节奏。
+     原来是一串固定值循环，相邻几条常常都落在 0.06~0.24（一整片小字），
+     又可能连着 0.60 / 0.92 / 0.62（一整片大字）—— 屏幕上就是一块一块的。
+     改成「六档轮转 + 抖动」：相邻两条必定换档，整体仍覆盖 0.05~0.92，
+     小字打底、大字当锚点，但不会连成片。 */
+  var TIERS = [0.62, 0.18, 0.40, 0.10, 0.78, 0.30];
   /* 语言节奏：中文为骨，英 / 日 / 韩点缀（日韩更少）。
      **按词挑语言，不按带挑** —— 早先一条带一种语言，一眼就能看出「这行全英文、
      那行全日文」，像表格不像词云。现在同一条带里中 / 英 / 日 / 韩随机相邻。 */
@@ -233,9 +224,21 @@
   var P_COLLAPSE = 850;  // 球收成一粒光点
   var P_BRIDGE = 750;    // 光点浮起、熄灭 → 交接给功能介绍页
                          // （原来这里是「展开成静物」—— 和结尾欢迎页同一幅画，重复了）
-  /* v2.1.0：欢迎页不再有「开始专注自习」按钮，定格后停留 3 秒自动进主界面。
-     （用户要求，界面上不写倒计时） */
-  var HOLD_MS = 3000;
+  /* 欢迎页不再有「开始专注自习」按钮，定格后自动进主界面（用户要求，界面上不写倒计时）。
+     v2.6.0：不再死等 3 秒 —— 这一屏其实是「正在进入自习世界」的加载过渡。
+     最短停 1.5 秒（再快会显得闪一下），之后每 120ms 自检一次：字体加载完、
+     页面资源到位就走；最晚 3 秒兜底。本地打开通常 1.5 秒进，网页首次打开
+     常常要 2 秒出头（壁纸 / 字体还在下）。 */
+  var HOLD_MIN = 1500, HOLD_MAX = 3000, HOLD_STEP = 120;
+
+  /* 自检：字体还在加载、或页面还有资源没到位，就再等一拍 */
+  function readyToEnter() {
+    try {
+      if (document.fonts && document.fonts.status === 'loading') return false;
+      if (document.readyState !== 'complete') return false;
+    } catch (e) { return true; }
+    return true;
+  }
 
   var cv = null, ctx = null, dpr = 1, W = 0, H = 0, cx = 0, cy = 0, scale = 1;
   var cloudDpr = 1, bands = [], dots = [];
@@ -309,7 +312,6 @@
 
   /* ---------- 画布与尺寸 ---------- */
   function sizeOf() {
-    usePalette();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = Math.max(320, window.innerWidth || 1280);
     H = Math.max(400, window.innerHeight || 800);
@@ -457,7 +459,7 @@
           「第一行第三行对齐、第二行整体偏出去一截」的错位要靠三行带才看得出 */
     var maxV = 0;
     for (i = 0; i < st.items.length; i++) maxV = Math.max(maxV, st.items[i].h / 2);
-    var lineGap = base * 1.45;
+    var lineGap = base * 1.42;
     var rows = (maxV > lineGap * 0.55) ? 2 : 1;
     if (bi % 5 === 2) rows = 3;
 
@@ -477,11 +479,61 @@
     st.fits = fits; st.mark = mark; st.push = push;
     st.famOf = famOf; st.weightOf = weightOf;
 
+    /* v2.6.0：收尾补洞。随机排版偶尔会留出「一大片空白」—— 某个词太长被
+       一路缩到下限还是放不下、或者避让重试把行游标推得太远，那一段就空着；
+       带子一滚动，空白也跟着横穿屏幕。这里在排版结束后扫一遍网格，
+       把宽度够塞一个词的空白用**小字 / 中字**填上（用户的要求：空白就补小字），
+       大字一个都不动，视觉节奏不会被拉平。 */
+    st.fillGaps = function () {
+      var end = bw - 2;
+      for (var li = 0; li < st.yLevels.length; li++) {
+        var ly = st.yLevels[li];
+        var size = base * rand(0.44, 0.68);
+        var wt = weightOf('cn'), fm = famOf('cn');
+        var mv = fontMetric(size, wt, fm);
+        var th = mv.asc + mv.desc;
+        var y0 = Math.max(0, Math.floor((ly - th / 2 + ORIGIN) / CELL));
+        var y1 = Math.min(GH - 1, Math.floor((ly + th / 2 + ORIGIN) / CELL));
+        if (y1 < y0) continue;
+        function freeCol(cx) {
+          for (var yy = y0; yy <= y1; yy++) if (grid[yy * gw + cx]) return false;
+          return true;
+        }
+        var run = 0, runX = 0;
+        for (var cx = 0; cx <= gw; cx++) {
+          if (cx < gw && freeCol(cx)) {
+            if (!run) runX = cx;
+            run++;
+            continue;
+          }
+          /* 一段空白够宽才补（太窄塞进去反而更挤） */
+          var gapW = run * CELL, px = runX * CELL + gapW / 2;
+          run = 0;
+          if (gapW < base * 1.7 || px - gapW / 2 < 2 || px + gapW / 2 > end) continue;
+          var wd = takeWord('cn', st.used, false, 2) || takeWord('cn', {}, false, 2);
+          if (!wd) continue;
+          var txt = wd[0], s2 = size, tw = measure(txt, s2, wt, fm);
+          var room = gapW - 6;
+          if (tw > room) {
+            s2 = Math.max(base * 0.32, s2 * room / tw);
+            tw = measure(txt, s2, wt, fm);
+            if (tw > room) continue;
+          }
+          if (!fits(px, ly, tw + 2, th)) continue;
+          mark(px, ly, tw + 2, th);
+          st.used[txt] = 1;
+          push(txt, s2, wt, fm, false, px, ly);
+          st.minY = Math.min(st.minY, ly - th / 2);
+          st.maxY = Math.max(st.maxY, ly + th / 2);
+        }
+      }
+    };
+
     /* 行游标：第 1、3 行从同一个起点铺（滚动时完全同步），第 2 行整体偏出一截 */
     st.beginRow = function () {
       if (st.li >= st.yLevels.length) return false;
       st.ly = st.yLevels[st.li];
-      st.lineScale = (Math.random() < 0.16) ? rand(1.16, 1.42) : 1;
+      st.lineScale = (Math.random() < 0.10) ? rand(1.10, 1.24) : 1;
       st.x = (st.li % 2 === 1) ? Math.max(pad * 0.2, st.rowStart + st.rowShift) : st.rowStart;
       st.guard = 0;
       return true;
@@ -510,8 +562,8 @@
       var baseSize = base * st.lineScale * (lg === 'en' ? rand(0.9, 1.24) : rand(0.88, 1.12));
       var tw0 = measure(text, baseSize, wt3, f3);
       /* 目标段宽：给了随机节奏，字数多的大词自然被排小、短词排大 */
-      var target = base * st.lineScale * rand(1.7, 3.9) * (lg === 'en' ? 1.75 : 1);
-      var size = baseSize * clamp(target / Math.max(1, tw0), 0.72, 1.58);
+      var target = base * st.lineScale * rand(1.9, 4.4) * (lg === 'en' ? 1.75 : 1);
+      var size = baseSize * clamp(target / Math.max(1, tw0), 0.62, 1.72);
       var avail = end - st.x;
       var tw = measure(text, size, wt3, f3);
       if (tw > avail) {
@@ -530,7 +582,7 @@
       st.push(text, size, wt3, f3, false, st.x + tw / 2, jy);
       st.minY = Math.min(st.minY, jy - th / 2);
       st.maxY = Math.max(st.maxY, jy + th / 2);
-      st.x += tw + size * rand(0.14, 0.42);
+      st.x += tw + size * rand(0.16, 0.30);
     }
     return st.li >= st.yLevels.length;
   }
@@ -540,9 +592,10 @@
     var base = st.base, bw = st.bw;
     if (!st.items.length) return null;
 
-    /* 带内上下留白与纵向漂移都跟着字高走，手机上才不会挤成一条线 */
-    var GAP = 1.2 + base * 0.055;
-    var amp = 0.8 + base * 0.04 + Math.random() * 1.7;
+    /* 带内上下留白与纵向漂移都跟着字高走，手机上才不会挤成一条线。
+       原来 amp 能随机到 2.5px 以上，字小的带子上下就空出一截，整屏看着发稀。 */
+    var GAP = 1.2 + base * 0.05;
+    var amp = 0.6 + base * 0.03 + Math.random() * 0.9;
     var ch = st.maxY - st.minY;
     var h = ch + (GAP + amp) * 2;
     var mid = GAP + amp - st.minY;   // 内容中线在带内的位置
@@ -624,15 +677,18 @@
       }
       if (j.build) {
         if (bandStep(j.build, 6)) {
+          if (j.build.fillGaps) j.build.fillGaps();
           var bb = bandFinish(j.build);
           j.build = null;
           if (bb) { bands.push(bb); j.cur = bb; j.y += bb.h; }
-          else j.y += j.pbase * 1.3;
+          /* 一个词都没排下的带子不占高度 —— 原来按 pbase*1.3 推进，等于凭空留一块白 */
+          else j.y += 2;
         }
         continue;
       }
       if (j.y >= H + 2 || j.bi >= 90) { cloudFinish(j); cloudJob = null; return true; }
-      var c = SEQ[j.bi % SEQ.length];
+      /* 字号：六档轮转 + 小抖动，相邻带必换档（见 TIERS 注释） */
+      var c = clamp(TIERS[j.bi % TIERS.length] + rand(-0.07, 0.07), 0.05, 0.92);
       var base = (15.5 + 13 * c) * scale;
       var lang = LANG_SEQ[j.bi % LANG_SEQ.length];
       j.pbase = base;
@@ -1579,10 +1635,17 @@
       if (timer) clearInterval(timer);
       timer = setInterval(drawStatic, 1000);
       if (holdTimer) clearTimeout(holdTimer);
-      holdTimer = setTimeout(function () {
-        holdTimer = null;
-        document.dispatchEvent(new CustomEvent('study:welcome-done'));
-      }, HOLD_MS);
+      /* 先等够最短停留，再按自检结果走；超过上限无条件放行 */
+      var holdT0 = performance.now();
+      (function waitReady() {
+        var el = performance.now() - holdT0;
+        if (el >= HOLD_MAX || (el >= HOLD_MIN && readyToEnter())) {
+          holdTimer = null;
+          document.dispatchEvent(new CustomEvent('study:welcome-done'));
+          return;
+        }
+        holdTimer = setTimeout(waitReady, HOLD_STEP);
+      })();
     }
     raf = requestAnimationFrame(step);
   }
@@ -1656,12 +1719,7 @@
   }
   /* 系统在深浅色之间切换：线稿与墨色要跟着翻。
      动画进行中不重建（只有几秒，重建反而会闪），定格后直接重画。 */
-  function onTheme() {
-    usePalette();
-    if (!root || !root.classList.contains('show')) return;
-    if (root.classList.contains('touring')) return;
-    if (finished) { sizeOf(); drawStatic(); }
-  }
+
 
   function init() {
     cv = document.getElementById('obCanvas');
@@ -1671,7 +1729,6 @@
     cv.addEventListener('click', finish);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
-    document.addEventListener('study:theme', onTheme);
     /* 首次访问才预热字体，老用户不白下这 300KB */
     setTimeout(function () {
       if (root && root.classList.contains('show') && !finished) warmFonts();

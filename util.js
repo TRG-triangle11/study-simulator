@@ -15,9 +15,68 @@
 })(typeof window !== 'undefined' ? window : null, function () {
   'use strict';
 
-  var VERSION = '2.1.0';
+  var VERSION = '2.4.0';
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  /* ===== 圆角图标（v2.2.0）=====
+     以前这些图形都是字符：▶ ✕ ＋ › ▲ ▼ ↺ ⏭。字符的笔画是实心三角与直角端点，
+     放大看全是尖角，跟界面上的圆角胶囊放在一起很扎眼。这里一律换成内联 SVG：
+       · 实心三角：三角形 + 同色粗描边 + stroke-linejoin: round，三个角被磨圆；
+       · 线条：stroke-linecap: round，端点与拐角都是圆的。
+     viewBox 按图形本身填满（12 格或 12×8），所以 1em 字号 ≈ 图形实际尺寸，
+     换字号时不用改图标。 */
+  var ICONS = {
+    /* 三角一律按正三角（高 ≈ 宽 ÷ 0.866）取形：v2.2.0 之前的老三角 8.2 宽 × 7.2 高再各加 2.4 描边，
+       渲染成 10.6×9.6 —— 横向多出整整一格，所以看着扁。现在把高抬起来、宽收窄，
+       加完描边正好 8.9×10.3，是等边三角形。 */
+    play: { vb: '0 0 12 12', d: '<path d="M2.85 1.96 9.55 6 2.85 10.04Z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>' },
+    /* 暂停两条竖也与 play 同高（同一个按钮在 play / pause 之间切）；间距 ≈ 一条竖的 0.8，太挤会糊成方块 */
+    pause: { vb: '0 0 12 12', d: '<path d="M4.05 2.2V9.8M8.15 2.2V9.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>' },
+    /* 跳段：三角与 play 同高（休息结束那个按钮会在 play/skip 之间切换，大小要一致），右侧竖条留 1 格空隙 */
+    skip: { vb: '0 0 12 12', d: '<path d="M1.2 2.1 7.6 6 1.2 9.9Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10.55 2.6V9.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+    /* 重置：用户指定的 icons8 重启图标（圆环 + 折角箭头）。
+       加工两处，走向与角度不动：① 加 1.4 同色描边 + 圆角连接，环厚 4→5.4 且转角变圆；
+       ② 原图箭头右上那个 90° 直角（16,4）本是硬角，换成半径 2 的二次曲线，
+          和其它端点的 R2 圆头对齐。 */
+    reset: { vb: '1 1 48 48', d: '<path d="M25 2a2 2 0 1 0 0 4c10.52 0 19 8.48 19 19s-8.48 19-19 19S6 35.52 6 25c0-5.48 2.31-10.39 6-13.86V15a2 2 0 1 0 4 0V6.2Q16 4 13.8 4H5a2 2 0 1 0 0 4h4.53C4.91 12.21 2 18.27 2 25c0 12.68 10.32 23 23 23s23-10.32 23-23S37.68 2 25 2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>' },
+    close: { vb: '0 0 12 12', d: '<path d="M2.4 2.4 9.6 9.6M9.6 2.4 2.4 9.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+    plus: { vb: '0 0 12 12', d: '<path d="M6 1.9V10.1M1.9 6H10.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>' },
+    chev: { vb: '0 0 12 12', d: '<path d="M4.2 2.6 8.4 6 4.2 9.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
+    chevL: { vb: '0 0 12 12', d: '<path d="M7.8 2.6 3.6 6 7.8 9.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
+    up: { vb: '0 0 12 8', d: '<path d="M2.6 6.5 6 2.6 9.4 6.5Z" fill="currentColor" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/>' },
+    down: { vb: '0 0 12 8', d: '<path d="M2.6 1.5 6 5.4 9.4 1.5Z" fill="currentColor" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/>' },
+    /* v2.3.0 新增：
+       hand —— 指引手（食指朝上、三指并拢 + 拇指），只描边，放大看也是圆头；
+       arrowR / arrowL —— 待办跨区迁移的箭头，与 chev 同一套笔画粗细。 */
+    hand: { vb: '0 0 24 24', d:
+      '<path d="M9.4 12.2V4.9a1.9 1.9 0 0 1 3.8 0v6.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M13.2 11.4V9.3a1.8 1.8 0 0 1 3.6 0v2.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M16.8 11.6a1.8 1.8 0 0 1 3.6 0v3.5c0 3.4-2.8 6.2-6.2 6.2h-1.9c-1.5 0-2.9-.6-4-1.7l-3.1-3.4a1.85 1.85 0 0 1 2.7-2.5l1.5 1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+    arrowR: { vb: '0 0 12 12', d: '<path d="M1.9 6h7.6M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+    arrowL: { vb: '0 0 12 12', d: '<path d="M10.1 6H2.5M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' }
+  };
+
+  /** 取一枚圆角图标的 SVG 字符串；颜色一律 currentColor，跟着文字走 */
+  function icon(name, extraClass) {
+    var it = ICONS[name];
+    if (!it) return '';
+    return '<svg class="ic ic-' + name + (extraClass ? ' ' + extraClass : '') + '"'
+      + ' viewBox="' + it.vb + '" aria-hidden="true" focusable="false">' + it.d + '</svg>';
+  }
+
+  /** 把 HTML 里 <span data-ic="play"> 之类的一次性填成 SVG（静态按钮用，免得到处贴长串 path） */
+  function mountIcons(root) {
+    var scope = root || (typeof document !== 'undefined' ? document : null);
+    if (!scope || !scope.querySelectorAll) return;
+    var list = scope.querySelectorAll('[data-ic]');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (el.getAttribute('data-ic-done') === '1') continue;
+      el.innerHTML = icon(el.getAttribute('data-ic'));
+      el.setAttribute('data-ic-done', '1');
+    }
+  }
 
   /** 本地时区 YYYY-MM-DD；绝不使用 UTC 的 toISOString().slice(0,10) */
   function localDateKey(date) {
@@ -144,13 +203,15 @@
   }
 
   var _audioCtx = null;
-  function getAudioContext() {
+  /* v2.2.0：allowResume=false 用于「只建缓冲、不出声」的预热场景
+     （打开设置时顺手把噪声算好），不要因为算数据就音频会话常驻 */
+  function getAudioContext(allowResume) {
     if (!_audioCtx) {
       var Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
       if (!Ctx) return null;
       try { _audioCtx = new Ctx(); } catch (e) { return null; }
     }
-    if (_audioCtx.state === 'suspended') {
+    if (_audioCtx.state === 'suspended' && allowResume !== false) {
       // 浏览器自动播放策略：仅在用户手势调用链中 resume 才会生效
       try { _audioCtx.resume(); } catch (e) {}
     }
@@ -172,6 +233,8 @@
     recordSeconds: recordSeconds,
     toPinyin: toPinyin,
     toPinyinInitials: toPinyinInitials,
-    getAudioContext: getAudioContext
+    getAudioContext: getAudioContext,
+    icon: icon,
+    mountIcons: mountIcons
   };
 });

@@ -11,5 +11,5 @@ desktop.ini
 node_modules/
 
 # 说明：
-# assets/ 与 history/1.2/ 是项目交付资源，需要纳入版本管理，故不忽略。
-# 后续版本使用 git tag 标记，不再复制物理快照目录。
+# assets/ 是项目交付资源，需要纳入版本管理，故不忽略。
+# 历史版本用 git tag 标记，不再复制物理快照目录（v2.4.0 已删除 history/1.2，代码仍在 git 历史里）。

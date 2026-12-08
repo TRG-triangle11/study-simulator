@@ -1,5 +1,5 @@
 /**
- * sw.js — 自习模拟器 Service Worker (v2.1.0)
+ * sw.js — 自习模拟器 Service Worker (v2.4.0)
  *
  * 目标：装到手机主屏后离线也能打开、断网不白屏。
  * 策略：
@@ -7,15 +7,19 @@
  *   - 页面导航：网络优先（有网就拿到最新版），失败回落缓存
  *   - 其它同源资源：缓存优先（`?v=` 带版本号，内容不变），命中不到再走网络并顺手缓存
  *   - 壁纸等大图不预缓存，按需缓存，避免首次安装就下载十几 MB
- *   - assets/vendor/raindrop-fx.min.js（180KB，仅窗户雨滴用到）同样按需缓存：
- *     不启用窗户雨滴的用户不会被这笔下载拖慢首装，用过之后离线依然可用。
+ *   - 窗户雨滴的第三方库 assets/vendor/raindrop-fx.min.js **不进外壳**：
+ *     只有开了这个特效的人才会按需下载（180KB），下载后由「其它资源」那条
+ *     规则缓存进版本缓存，之后离线可用。v2.4.0 起雨滴改回这套 WebGL2 实现。
+ *   - v2.2.0 新增 coach.js（进主界面后的功能提示），已加入外壳清单；
+ *     录音仍不进外壳，按需缓存到跨版本持久的媒体缓存里。
+ *   - v2.3.0 新增 pulse.js（点击微光反馈），已加入外壳清单。
  *
  * 注意：File 协议（双击 index.html）下浏览器不注册 Service Worker，
  * 页面里已做协议判断，不会报错。
  */
 'use strict';
 
-const VERSION = '2.1.0';
+const VERSION = '2.4.0';
 const CACHE = 'study-sim-' + VERSION;
 /* v1.7.3：壁纸等图片放独立媒体缓存，跨版本持久——
    版本更新只重建外壳缓存，不再把几十 MB 的壁纸一起清掉重新下载 */
@@ -28,16 +32,19 @@ const FONT_CACHE = 'study-sim-fonts';
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=2.1.0',
-  './util.js?v=2.1.0',
-  './db.js?v=2.1.0',
-  './sound.js?v=2.1.0',
-  './ambient.js?v=2.1.0',
-  './particles.js?v=2.1.0',
-  './window-rain.js?v=2.1.0',
-  './intro.js?v=2.1.0',
-  './tour.js?v=2.1.0',
-  './app.js?v=2.1.0',
+  './style.css?v=2.4.0',
+  './util.js?v=2.4.0',
+  './db.js?v=2.4.0',
+  './sound.js?v=2.4.0',
+  './ambient.js?v=2.4.0',
+  './particles.js?v=2.4.0',
+  './window-rain.js?v=2.4.0',
+  './intro.js?v=2.4.0',
+  './tour.js?v=2.4.0',
+  './pulse.js?v=2.4.0',
+  './tips.js?v=2.4.0',
+  './coach.js?v=2.4.0',
+  './app.js?v=2.4.0',
   './manifest.webmanifest',
   './assets/icons/app-icon-192.png',
   './assets/icons/app-icon-512.png',
@@ -126,6 +133,25 @@ self.addEventListener('fetch', (event) => {
       } catch (err) {
         const cached = await caches.match('./index.html');
         return cached || Response.error();
+      }
+    })());
+    return;
+  }
+
+  // 音频（白噪音录音）：缓存优先，并且**忽略 Range**。
+  // 媒体元素会先发分段请求去读时长/元数据，Service Worker 回整段 200 最稳；
+  // 这些文件都在 3MB 以内，整段读并不亏，而且第二次起完全离线可用。
+  if (req.destination === 'audio' || /\.(mp3|ogg|m4a)$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(MEDIA_CACHE);
+      const hit = await cache.match(url.pathname, { ignoreSearch: true });
+      if (hit) return hit;
+      try {
+        const res = await fetch(new Request(url.href, { mode: 'same-origin', credentials: 'same-origin' }));
+        if (res && res.status === 200) cache.put(url.pathname, res.clone());
+        return res;
+      } catch (err) {
+        return Response.error();
       }
     })());
     return;

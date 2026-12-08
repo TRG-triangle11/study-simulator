@@ -24,7 +24,7 @@
      原图只在选中作为主背景时才下载，避免打开浮窗就拉 6.4 MB 大图。 */
   const DEFAULT_BGS = [
     { id: 'black',             name: '默认·纯黑',      url: 'black',             group: 'default' },
-    { id: 'white',             name: '默认·纯白',      url: 'white',             group: 'default' },
+    { id: 'aurora',            name: '默认·彩色',      url: 'aurora',            group: 'default' },
     { id: 'desk_city_night2',  name: '高楼夜景',       url: 'assets/desk_city_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night2.jpg', group: 'vibe' },
     { id: 'desk_city_night1',  name: '沿江高楼',       url: 'assets/city_moon_night_real.jpg', thumb: 'assets/walls/thumbs/v_desk_city_night1.jpg', group: 'vibe' },
     { id: 'desk_window_dusk',  name: '高楼黄昏',       url: 'assets/desk_city_dusk_real.jpg',  thumb: 'assets/walls/thumbs/v_desk_window_dusk.jpg', group: 'vibe' },
@@ -233,7 +233,16 @@
     showSec: true, secStyle: 'equal',
     showDate: true, dateSize: 22, dateSpacing: 0.22,
     showYear: true, showMonthDay: true, showWeekday: true,
-    todoSize: 14, todoOpacity: 0.6, todoSide: 'L', showMotto: true, showCountdown: false,
+    todoSize: 14, todoOpacity: 0.6, showMotto: true, showCountdown: false,
+    /* v2.3.0：倒计时位置 —— above = 日期上方（方案 A）；below = 时间与名言之间（方案 B）。
+       默认 A：目标信息优先级更高，且不占流内高度、不会把时钟顶下去。 */
+    countdownPos: 'above',
+    /* v2.3.0：触控反馈（点击微光脉冲）—— 总开关 + 光晕大小 */
+    tapFx: true, tapSize: 46,
+    /* v2.3.0：待办新增弹窗记住上次放的位置，下次预选同一侧 */
+    todoDefaultSide: 'L',
+    /* 倒计时字号：桌面默认 22、窄屏 16（与旧样式表一致），之后由滑块接管 */
+    countdownSize: (typeof window !== 'undefined' && window.innerWidth < 768) ? 16 : 22,
     soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
     targetTitle: '目标', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
@@ -353,6 +362,13 @@
 
   /* ===== DOM 元素 ===== */
   const $ = (s) => document.querySelector(s);
+
+  /* v2.2.0：按钮文案 = 圆角图标 + 文字。以前直接写 '▶ 暂停' 这类字符，
+     ▶ ⏸ 的笔画是实心三角与直角块，跟圆角界面不搭。 */
+  function btnLabel(el, ic, text) {
+    if (!el) return;
+    el.innerHTML = U.icon(ic) + '<span>' + text + '</span>';
+  }
   const elBg = $('#bg'), elVignette = $('#vignette'),
         elClock = $('#clock'), elDate = $('#date'),
         elTH = $('#tH'), elTM = $('#tM'), elTS = $('#tS'),
@@ -390,11 +406,23 @@
     setTimeout(() => { try { sp.remove(); } catch (e) { /* 忽略 */ } }, 600);
   }
 
-    /* v1.8.0：壁纸改版——只保留真正在用的壁纸；
-       待做的图片单独记在「待做壁纸清单.md」，不再放进列表占位 */
-  /* 纯色壁纸（纯黑 / 纯白）：不走图片加载，直接给底色；
-     纯白还要把时钟数字翻成深墨，否则白底白字什么都看不见。 */
-  function isSolidBg(url) { return url === 'black' || url === 'white'; }
+    /* v1.8.0：壁纸改版——只保留真正在用的壁纸，未做的图不再放进列表占位 */
+  /* 程序画的壁纸（纯黑 / 彩色渐变）：不走图片加载，直接写 background-image。
+     彩色那款是四角彩色光晕 + 一条深底渐变，纯渐变、没有图案。 */
+  const AURORA_BG = [
+    'radial-gradient(120% 100% at 12% 6%, #7c5cff 0%, rgba(124, 92, 255, 0) 55%)',
+    'radial-gradient(110% 100% at 88% 4%, #33a7ff 0%, rgba(51, 167, 255, 0) 58%)',
+    'radial-gradient(120% 110% at 84% 96%, #ff6f9c 0%, rgba(255, 111, 156, 0) 58%)',
+    'radial-gradient(110% 110% at 8% 92%, #2fd6b4 0%, rgba(47, 214, 180, 0) 56%)',
+    'linear-gradient(160deg, #241a4d 0%, #1d2a55 40%, #2a1f45 100%)'
+  ].join(', ');
+
+  function isSolidBg(url) { return url === 'black' || url === 'aurora'; }
+  /* 纯色壁纸的底色与背景图（渐变壁纸的图是一串 linear/radial-gradient） */
+  function solidBgStyle(url) {
+    if (url === 'aurora') return { image: AURORA_BG, color: '#1d2a55' };
+    return { image: 'none', color: '#0a0c10' };
+  }
 
   function resolveBg(bgId) {
     const c = state.customBgs || [];
@@ -493,8 +521,9 @@
     if (!url || isSolidBg(url)) {
       if (t.dataset.url !== url) {
         t.dataset.url = url;
-        t.style.backgroundImage = 'none';
-        t.style.backgroundColor = url === 'white' ? '#fff' : '#0a0c10';
+        const sg = solidBgStyle(url);
+        t.style.backgroundImage = sg.image;
+        t.style.backgroundColor = sg.color;
       }
       applyCropStyle(t, url, null);
       return;
@@ -570,8 +599,8 @@
     const url = resolveBg(state.settings.bg);
     applyBgBlur();
     var dimV = U.clamp(state.settings.dim, 0, 1, 0.62);
-    /* 纯白底上压暗会整片发灰，就不叫纯白了 —— 这一档直接关掉暗化 */
-    elVignette.style.opacity = resolveBg(state.settings.bg) === 'white' ? 0 : dimV;
+    /* 程序画的壁纸（纯黑 / 彩色）本身没有细节要压，压暗只会把彩色压成灰 */
+    elVignette.style.opacity = isSolidBg(resolveBg(state.settings.bg)) ? 0 : dimV;
     syncWindowRainBackdrop();
     renderBgThumb();
     /* 参数化裁剪：即使壁纸没换（url === _appliedBg）也要重算，改完裁剪框立即生效 */
@@ -580,13 +609,11 @@
 
     const gen = ++_bgGen;
 
-    /* 纯白壁纸：数字要翻成深墨（CSS 走 html[data-wall="white"]） */
-    document.documentElement.setAttribute('data-wall', url === 'white' ? 'white' : '');
-
     if (isSolidBg(url)) {
       bgCrossfade();
-      elBg.style.backgroundImage = 'none';
-      elBg.style.backgroundColor = url === 'white' ? '#ffffff' : '#0a0c10';
+      const sg = solidBgStyle(url);
+      elBg.style.backgroundImage = sg.image;
+      elBg.style.backgroundColor = sg.color;
       _appliedBg = url;
       dismissSplash();
       return;
@@ -687,11 +714,10 @@
       div.className = 'bgCard' + (b.id === state.settings.bg ? ' active' : '');
       /* 卡片只显示 360px 缩略图，选为壁纸后主背景才去下载原图 */
       const cardUrl = b.thumb || b.url;
-      if (b.url === 'black') {
-        div.style.backgroundColor = '#0a0c10';
-      } else if (b.url === 'white') {
-        div.style.backgroundColor = '#ffffff';
-        div.style.borderColor = 'rgba(16, 28, 40, .16)';
+      if (isSolidBg(b.url)) {
+        const sg = solidBgStyle(b.url);
+        div.style.backgroundColor = sg.color;
+        div.style.backgroundImage = sg.image;
       } else if (cardUrl) {
         if (lazyObserver) { div.dataset.bgUrl = cardUrl; lazyObserver.observe(div); }
         else div.style.backgroundImage = `url("${cardUrl}")`;
@@ -727,7 +753,7 @@
       }
 
       if (b.custom) {
-        div.innerHTML = '<span class="tag">自定义</span><button class="rm" title="删除此背景" aria-label="删除此自定义壁纸">✕</button>';
+        div.innerHTML = '<span class="tag">自定义</span><button class="rm" title="删除此背景" aria-label="删除此自定义壁纸">' + U.icon('close') + '</button>';
         div.onclick = (e) => {
           if (e.target.classList.contains('rm')) return;
           if (longFired) { longFired = false; return; }
@@ -777,7 +803,7 @@
         upCard.className = 'bgCard upload';
         upCard.id = 'bgUpload';
         upCard.title = '上传自定义壁纸（压缩后保存在本地数据库）';
-        upCard.innerHTML = '<span class="upPlus">＋</span><span class="upLabel">自定义壁纸</span>';
+        upCard.innerHTML = '<span class="upPlus">' + U.icon('plus') + '</span><span class="upLabel">自定义壁纸</span>';
         upCard.onclick = () => { if (fileInput) fileInput.click(); };
         row.appendChild(upCard);
       }
@@ -1493,6 +1519,9 @@
     else if (m === 'stopwatch') { timerBadge.className = ''; timerBadge.textContent = '正向专注计时'; }
     updateTimerControls();
     applyClockSize();
+    /* 倒计时在方案 B 里是绝对定位挂在时钟下方的，名句要给它让位 ——
+       每次文字 / 字号 / 显隐变了都重新量一遍高度，写进 --cd-gap */
+    syncCdGap();
   }
 
   function setMode(mode, silent) {
@@ -1682,14 +1711,15 @@
   function updateTimerControls() {
     const m = state.settings.mode;
     if (m === 'pomodoro') {
-      timerToggleBtn.textContent = state.pomodoro.isRunning ? '⏸ 暂停' : '▶ 开始专注';
+      btnLabel(timerToggleBtn, state.pomodoro.isRunning ? 'pause' : 'play',
+        state.pomodoro.isRunning ? '暂停' : '开始专注');
       timerToggleBtn.classList.toggle('primary', !state.pomodoro.isRunning);
       /* 跳过按钮按当前阶段改名：专注中＝立刻休息，休息中＝继续专注 */
-      timerSkipBtn.textContent = state.pomodoro.status === 'break' ? '▶ 继续专注' : '⏭ 立刻休息';
+      btnLabel(timerSkipBtn, state.pomodoro.status === 'break' ? 'play' : 'skip',
+        state.pomodoro.status === 'break' ? '继续专注' : '立刻休息');
     } else if (m === 'stopwatch') {
-      timerToggleBtn.textContent = state.stopwatch.isRunning
-        ? '⏸ 暂停'
-        : (state.stopwatch.autoPaused ? '▶ 继续计时' : '▶ 开始计时');
+      btnLabel(timerToggleBtn, state.stopwatch.isRunning ? 'pause' : 'play',
+        state.stopwatch.isRunning ? '暂停' : (state.stopwatch.autoPaused ? '继续计时' : '开始计时'));
       timerToggleBtn.classList.toggle('primary', !state.stopwatch.isRunning);
     }
     updatePomoQuick();
@@ -1788,23 +1818,104 @@
   }
 
   /* ===== 日期与格式配置 ===== */
+  /* 日期字距（v2.3.0）：拖动时的即时预览与存盘后的重绘必须用同一个函数 ——
+     原来 input 里直接写原始值、applyDate 里又夹一道「窄屏最多 0.1em」，
+     手机上拖着拖着就横向溢出，松手才跳回来。现在两边都走这里。 */
+  function dateSpacingEff(v) {
+    const sp = v === undefined
+      ? (state.settings.dateSpacing === undefined ? 0.22 : state.settings.dateSpacing)
+      : v;
+    return window.innerWidth < 560 ? Math.min(sp, 0.1) : sp;
+  }
+  function paintDateSpacing(sp) {
+    const eff = dateSpacingEff(sp);
+    if (!elDate || !elDate.style) return;
+    elDate.style.letterSpacing = eff + 'em';
+    /* 星期几前面那道额外间距（.dateWd 的 margin-left）跟着字距一起缩放，
+       否则调大字距后「年 月 日」之间的空隙变大、星期几反而贴得更紧 */
+    if (typeof elDate.style.setProperty === 'function') {
+      elDate.style.setProperty('--date-sp', eff + 'em');
+    }
+  }
+
   function applyDate() {
     const dateBase = state.settings.dateSize || 22;
     fitToWidth(elDate, dateBase, 11);
     $('#dateSizeVal').textContent = state.settings.dateSize || 22;
-    let sp = state.settings.dateSpacing;
-    if (sp === undefined) sp = 0.22;
-    // 窄屏收紧字距，否则一行日期会横向溢出
-    const spEff = window.innerWidth < 560 ? Math.min(sp, 0.1) : sp;
-    elDate.style.letterSpacing = spEff + 'em';
-    $('#dateSpacingRange').value = Math.round(sp * 100);
-    $('#dateSubRow').style.display = state.settings.showDate ? '' : 'none';
-    $('#dateSizeGroup').style.display = state.settings.showDate ? '' : 'none';
-    $('#dateSpacingGroup').style.display = state.settings.showDate ? '' : 'none';
+    paintDateSpacing();
+    $('#dateSpacingRange').value = Math.round((state.settings.dateSpacing === undefined ? 0.22 : state.settings.dateSpacing) * 100);
+    /* v2.2.0：日期栏关闭时整块（三个子开关 + 两条滑块）一起收起，
+       卡片只剩「显示日期栏」一行 —— 原来逐个 display:none 会留下网格间距与空白 */
+    const dateBody = $('#dateBody');
+    if (dateBody) dateBody.classList.toggle('collapsed', !state.settings.showDate);
+    applyCountdownSize();
     if (!state.settings.showDate) elDate.textContent = '';
     updateVisibility();
     renderCurrentMode();
   }
+
+  /* 目标倒计时字号（v2.2.0）：用户可调，超出屏宽时按比例回落，不横向溢出 */
+  function applyCountdownSize() {
+    const base = U.clamp(state.settings.countdownSize, 12, 40, 22);
+    fitToWidth(countdownLine, base, 11);
+    if ($('#countdownSizeVal')) $('#countdownSizeVal').textContent = Math.round(base);
+    if ($('#countdownSizeRange')) $('#countdownSizeRange').value = base;
+  }
+
+  /* 倒计时位置（v2.3.0）：两套方案共用同一个 #countdownLine，只是挂到不同的容器里。
+     A（above）= 日期上方，仍在 #clockHead 的「零高度、向上溢出」组里，不顶动数字；
+     B（below）= 时间与名言之间，绝对定位在时钟下沿，名句按 --cd-gap 往下让位 ——
+     同样不占流内高度，所以切方案、开关倒计时都不会把时钟数字顶走。 */
+  function syncCdGap() {
+    if (!countdownLine) return;
+    const below = state.settings.countdownPos === 'below';
+    const on = state.settings.showCountdown !== false;
+    document.body.classList.toggle('cd-below', below && on);
+    let gap = 0;
+    if (below && on) {
+      const h = countdownLine.offsetHeight || 0;
+      gap = h ? h + 16 : 0;
+    }
+    const bodyStyle = document.body && document.body.style;
+    if (bodyStyle && typeof bodyStyle.setProperty === 'function') {
+      bodyStyle.setProperty('--cd-gap', gap + 'px');
+    }
+  }
+
+  function applyCountdownPos() {
+    const pos = state.settings.countdownPos === 'below' ? 'below' : 'above';
+    const head = $('#clockHead'), slot = $('#cdSlot');
+    if (!head || !slot || !countdownLine) return;
+    if (pos === 'below') {
+      if (countdownLine.parentNode !== slot) slot.appendChild(countdownLine);
+    } else if (elDate && elDate.parentNode === head) {
+      /* 日期上方：插到日期前面（徽标仍在最上面）。
+         注意不能只在「换过容器」时才插 —— 初始 DOM 里它本来就在 #clockHead 内、
+         但在日期后面，判断 parentNode 会漏掉这次排序 */
+      head.insertBefore(countdownLine, elDate);
+    } else if (countdownLine.parentNode !== head) {
+      head.appendChild(countdownLine);
+    }
+    document.querySelectorAll('#countdownPosOpts .sideOpt').forEach((b) => {
+      b.classList.toggle('active', b.dataset.cdPos === pos);
+    });
+    applyCountdownSize();
+    syncCdGap();
+  }
+
+  /* 触控反馈（v2.3.0）：把设置同步给 pulse.js（它自己带一层兜底默认值，
+     即使这里没跑到，点击也照常出光）；关掉时整块参数收起，只剩一行开关。 */
+  function applyTapFx() {
+    const on = state.settings.tapFx !== false;
+    const size = U.clamp(state.settings.tapSize, 24, 90, 46);
+    if (window.TapPulse) { window.TapPulse.setEnabled(on); window.TapPulse.setSize(size); }
+    const sw = $('#swTapFx'); if (sw) sw.checked = on;
+    const body = $('#tapBody'); if (body) body.classList.toggle('collapsed', !on);
+    const range = $('#tapSizeRange');
+    if (range) { range.value = size; paintRange(range); }
+    if ($('#tapSizeVal')) $('#tapSizeVal').textContent = Math.round(size);
+  }
+
   function applySecStyle() {
     const segment = isSegmentFont();
     const showSec = state.settings.showSec !== false;
@@ -2219,6 +2330,9 @@
     $('#dateSpacingRange').value = Math.round((state.settings.dateSpacing || 0.22) * 100);
     $('#todoSizeRange').value = state.settings.todoSize || 14;
     $('#todoSizeVal').textContent = state.settings.todoSize || 14;
+    applyTapFx();
+    applyCountdownPos();
+    if (paintAllRanges) paintAllRanges();
 
     const to = state.settings.todoOpacity !== undefined ? state.settings.todoOpacity : 0.6;
     $('#todoOpacityRange').value = Math.round(to * 100);
@@ -2240,6 +2354,14 @@
     paintAllRanges();
     const swFx = $('#swScreenFx');
     if (swFx) swFx.checked = !!state.settings.screenFx;
+    /* 白噪音功能开关：状态在 StudyAmbient 里（localStorage 键独立），
+       打开设置时同步一次，避免面板重建后与真实状态脱节 */
+    const swNoise = $('#swNoiseFeature');
+    if (swNoise && window.StudyAmbient) {
+      swNoise.checked = !!window.StudyAmbient.getState().uiEnabled;
+    }
+    /* 面板重建后混音台也要对齐（分类 / 子选项 / 载入态都在这一份状态里） */
+    if (ambientSync) ambientSync();
     renderRemind('L'); renderRemind('R');
     applyDate(); applyMottoSetting(); updateVisibility(); updateDbHint();
     applyScreenFx();
@@ -2250,7 +2372,14 @@
 
   function openSettings() {
     refreshSettings();
-    /* 番茄钟 / 正计时下打开设置直接进「番茄钟」板块（要调的就是时长）；
+    /* 白噪音浮窗层级高于设置面板，打开设置前先收起，免得两块叠在一起 */
+    const ambPanel = $('#ambientPanel');
+    if (ambPanel) ambPanel.classList.remove('show');
+    /* 打开设置就是个用户手势，顺手把白噪音缓冲在后台建好 */
+    try {
+      if (window.StudyAmbient && StudyAmbient.getState().uiEnabled) StudyAmbient.warmBuffers();
+    } catch (e) { /* 忽略 */ }
+    /* 番茄钟 / 正计时下打开设置直接进「专注」板块（要调的就是时长）；
        时钟模式保持原有行为，不动分类 */
     const m = state.settings.mode;
     if (m === 'pomodoro' || m === 'stopwatch') {
@@ -2274,11 +2403,8 @@
 
   function renderRemind(side) {
     const rem = side === 'L' ? remindL : remindR;
-    /* 显示区域设置：只渲染用户选中的一侧，另一侧彻底清空（触摸与桌面统一生效） */
-    if (side !== (state.settings.todoSide || 'L')) {
-      rem.classList.remove('show'); rem.innerHTML = '';
-      return;
-    }
+    /* v2.2.0：左右两侧各管各的，不再「只显示选中一侧」——
+       左栏对应主界面左侧、右栏对应右侧，两边都有内容就两边都显示 */
     const list = getTodos(side);
     rem.style.fontSize = (state.settings.todoSize || 14) + 'px';
     rem.innerHTML = '';
@@ -2297,64 +2423,178 @@
     rem.classList.add('show');
   }
 
-  /* 设置面板内的待办管理：增删勾选都写回同一份 state.todos */
-  function renderSetTodos() {
-    const box = $('#stTodoList'), cnt = $('#todoCntSet');
-    if (!box) return;
-    const side = state.settings.todoSide || 'L';
-    const list = getTodos(side);
-    if (cnt) cnt.textContent = list.filter((t) => !t.done).length + ' 项';
-    box.innerHTML = '';
-    /* 空提示固定在添加框下方，不占列表顶部 */
-    const emptyEl = $('#stTodoEmpty');
-    if (emptyEl) {
-      emptyEl.style.display = list.length ? 'none' : 'block';
-      emptyEl.textContent = (side === 'R' ? '右侧' : '左侧') + '还没有待办，在上方添加';
-    }
-    list.forEach((t, idx) => {
-      const row = document.createElement('div');
-      row.className = 'stTodoItem' + (t.done ? ' done' : '');
-      const ck = document.createElement('span');
-      ck.className = 'ck' + (t.done ? ' done' : '');
-      ck.onclick = () => { state.todos[side][idx].done = !state.todos[side][idx].done; saveTodos(); renderTodos(); renderSetTodos(); };
-      const tx = document.createElement('span');
-      tx.className = 'txt' + (t.done ? ' done' : '');
-      tx.textContent = t.text;
-      const del = document.createElement('button');
-      del.className = 'del'; del.textContent = '✕'; del.setAttribute('aria-label', '删除这条待办');
-      del.onclick = () => { state.todos[side].splice(idx, 1); saveTodos(); renderTodos(); renderSetTodos(); };
-      row.appendChild(ck); row.appendChild(tx); row.appendChild(del);
-      box.appendChild(row);
+  /* ===== 统一待办新增弹窗（v2.3.0）=====
+     两栏各自的输入框删掉了：一个入口、一个弹窗，位置在弹窗里选。
+     弹窗记着上次放的那一侧（settings.todoDefaultSide），下次预选同一侧。 */
+  let todoAddSide = 'L';
+  function todoSideOf() {
+    if (todoAddSide === 'L' || todoAddSide === 'R') return todoAddSide;
+    return state.settings.todoDefaultSide === 'R' ? 'R' : 'L';
+  }
+  function paintTodoSide() {
+    const side = todoSideOf();
+    document.querySelectorAll('#todoAddSideOpts .sideOpt').forEach((b) => {
+      b.classList.toggle('active', b.dataset.todoSide === side);
     });
+  }
+  function openTodoAdd(side) {
+    const box = $('#todoAddBox');
+    if (!box) return;
+    todoAddSide = (side === 'L' || side === 'R') ? side : todoSideOf();
+    paintTodoSide();
+    box.classList.add('show');
+    box.setAttribute('aria-hidden', 'false');
+    const inp = $('#todoAddInput');
+    if (inp) {
+      inp.value = '';
+      /* 面板刚弹出来时输入框还没完成布局，等一帧再聚焦，iOS 上才弹得出键盘 */
+      setTimeout(() => { try { inp.focus(); } catch (e) {} }, 60);
+    }
+    /* 主界面左上面板是 hover 展开的：弹窗期间别让它收回去 */
+    typingLock.L = true; typingLock.R = true;
+  }
+  function closeTodoAdd() {
+    const box = $('#todoAddBox');
+    if (!box || !box.classList.contains('show')) return;
+    box.classList.remove('show');
+    box.setAttribute('aria-hidden', 'true');
+    typingLock.L = false; typingLock.R = false;
+    /* 主界面：面板恢复「鼠标移开就收起」的行为，指针早就不在了，直接收 */
+    ['L', 'R'].forEach((k) => {
+      const zone = k === 'L' ? zoneL : zoneR;
+      if (zone && !TOUCH) hidePanel(zone);
+    });
+  }
+  function submitTodoAdd() {
+    const inp = $('#todoAddInput');
+    const text = (inp && inp.value || '').trim();
+    if (!text) { if (inp) inp.focus(); return false; }
+    const side = todoSideOf();
+    if (!state.todos[side]) state.todos[side] = [];
+    state.todos[side].push({ text: text, done: false });
+    /* 记住这次的选择 —— 下次打开弹窗就预选这一侧 */
+    state.settings.todoDefaultSide = side;
+    saveTodos(); saveSettings(); renderTodos();
+    /* 统一微光反馈：落在「刚加进去的那一条」上，视线自然跟过去 */
+    if (window.TapPulse) {
+      const landed = document.querySelector(
+        '#stTodoList' + side + ' .stTodoItem:last-child') || $('#stTodoAddOpen');
+      if (landed) window.TapPulse.fireAt(landed);
+    }
+    if (inp) inp.value = '';
+    closeTodoAdd();
+    return true;
+  }
+
+  /* 跨区迁移：一条待办换到另一侧，成功后在它落下的位置亮一下 */
+  function moveTodo(from, idx) {
+    const to = from === 'L' ? 'R' : 'L';
+    const item = state.todos[from] && state.todos[from][idx];
+    if (!item) return;
+    state.todos[from].splice(idx, 1);
+    if (!state.todos[to]) state.todos[to] = [];
+    state.todos[to].push(item);
+    saveTodos(); renderTodos();
+    if (window.TapPulse) {
+      const landed = document.querySelector(
+        '#stTodoList' + to + ' .stTodoItem:last-child') || $('#todoList' + to);
+      if (landed) window.TapPulse.fireAt(landed);
+    }
+  }
+
+  /* 设置面板内的待办管理（v2.3.0）：两栏只负责「看 / 勾 / 删 / 迁移」，
+     新增统一走上面的弹窗；两栏都空的时候整块收起，只留一个空状态入口。 */
+  function renderSetTodos() {
+    const cols = $('#stTodoCols');
+    if (!cols) return;
+    let total = 0;
+    ['L', 'R'].forEach((side) => {
+      const list = getTodos(side);
+      const left = side === 'L';
+      const box = left ? $('#stTodoListL') : $('#stTodoListR');
+      const cnt = left ? $('#todoCntSetL') : $('#todoCntSetR');
+      const undone = list.filter((t) => !t.done).length;
+      total += undone;
+      if (cnt) cnt.textContent = undone;
+      if (!box) return;
+      box.innerHTML = '';
+      list.forEach((t, idx) => {
+        const row = document.createElement('div');
+        row.className = 'stTodoItem' + (t.done ? ' done' : '');
+        const ck = document.createElement('span');
+        ck.className = 'ck' + (t.done ? ' done' : '');
+        ck.onclick = () => {
+          state.todos[side][idx].done = !state.todos[side][idx].done;
+          saveTodos(); renderTodos();
+        };
+        const tx = document.createElement('span');
+        tx.className = 'txt' + (t.done ? ' done' : '');
+        tx.textContent = t.text;
+        /* 迁移：一条箭头，方向就是「会去哪一栏」，不做拖拽（桌面 / 触屏都能点） */
+        const mv = document.createElement('button');
+        mv.className = 'mv';
+        mv.innerHTML = U.icon(side === 'L' ? 'arrowR' : 'arrowL');
+        mv.title = side === 'L' ? '移到右侧' : '移到左侧';
+        mv.setAttribute('aria-label', (side === 'L' ? '把这条移到右侧：' : '把这条移到左侧：') + t.text);
+        mv.onclick = () => moveTodo(side, idx);
+        const del = document.createElement('button');
+        del.className = 'del'; del.innerHTML = U.icon('close');
+        del.setAttribute('aria-label', '删除这条待办');
+        del.onclick = () => {
+          state.todos[side].splice(idx, 1);
+          saveTodos(); renderTodos();
+        };
+        row.appendChild(ck); row.appendChild(tx); row.appendChild(mv); row.appendChild(del);
+        box.appendChild(row);
+      });
+    });
+    const all = getTodos('L').length + getTodos('R').length;
+    if ($('#todoCntSet')) $('#todoCntSet').textContent = total + ' 项';
+    /* 有内容才画中间那条淡分割线；两栏都空时整块收成一条虚线入口 */
+    cols.classList.toggle('hasItems', all > 0);
+    cols.classList.toggle('is-empty', all === 0);
+    const empty = $('#stTodoEmpty');
+    if (empty) empty.classList.toggle('show', all === 0);
+    paintTodoSide();
   }
 
   function initSetTodos() {
-    const inp = $('#stTodoInput'), btn = $('#stTodoAddBtn');
-    const sideOpts = $('#todoSideOpts');
-    if (!inp || !btn || !sideOpts) return;
+    const openBtn = $('#stTodoAddOpen');
+    const emptyBtn = $('#stTodoEmpty');
+    if (openBtn) openBtn.addEventListener('click', () => openTodoAdd());
+    if (emptyBtn) emptyBtn.addEventListener('click', () => openTodoAdd());
 
-    function addFromInput() {
-      const side = state.settings.todoSide || 'L';
-      const text = (inp.value || '').trim();
-      if (!text) return;
-      state.todos[side].push({ text: text, done: false });
-      saveTodos(); renderTodos(); renderSetTodos();
-      inp.value = ''; inp.focus();
+    const box = $('#todoAddBox');
+    if (box && !box.dataset.bound) {
+      box.dataset.bound = '1';
+      const inp = $('#todoAddInput');
+      $('#todoAddOk').addEventListener('click', submitTodoAdd);
+      $('#todoAddCancel').addEventListener('click', closeTodoAdd);
+      $('#todoAddClose').addEventListener('click', closeTodoAdd);
+      /* 点遮罩空白处关闭，点面板内部不关 */
+      box.addEventListener('pointerdown', (e) => { if (e.target === box) closeTodoAdd(); });
+      if (inp) {
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); submitTodoAdd(); }
+        });
+      }
+      const sideOpts = $('#todoAddSideOpts');
+      if (sideOpts) {
+        sideOpts.querySelectorAll('.sideOpt').forEach((b) => {
+          b.addEventListener('click', () => {
+            todoAddSide = b.dataset.todoSide === 'R' ? 'R' : 'L';
+            paintTodoSide();
+            if (inp) inp.focus();
+          });
+        });
+      }
+      /* Esc 关弹窗（比设置面板的层级更靠前，先吃掉这次按键） */
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && box.classList.contains('show')) {
+          e.preventDefault(); e.stopPropagation(); closeTodoAdd();
+        }
+      }, true);
     }
-    btn.addEventListener('click', addFromInput);
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') addFromInput(); });
-
-    sideOpts.querySelectorAll('.sideOpt').forEach((b) => {
-      b.addEventListener('click', function () {
-        state.settings.todoSide = this.dataset.side === 'R' ? 'R' : 'L';
-        saveSettings();
-        sideOpts.querySelectorAll('.sideOpt').forEach((x) =>
-          x.classList.toggle('active', x.dataset.side === state.settings.todoSide));
-        renderTodos(); renderSetTodos();
-      });
-    });
-    sideOpts.querySelectorAll('.sideOpt').forEach((x) =>
-      x.classList.toggle('active', x.dataset.side === (state.settings.todoSide || 'L')));
   }
 
   function renderTodos() {
@@ -2382,7 +2622,7 @@
           tx.className = 'txt' + (t.done ? ' done' : '');
           tx.textContent = t.text;
           const del = document.createElement('button');
-          del.className = 'del'; del.textContent = '✕';
+          del.className = 'del'; del.innerHTML = U.icon('close');
           del.setAttribute('aria-label', '删除待办：' + t.text);
           del.onclick = () => {
             state.todos[z].splice(idx, 1);
@@ -2403,6 +2643,8 @@
     zone.classList.add('hovered');
   }
   function hidePanel(zone) {
+    /* 引导的待办那一步要按住两栏 —— 否则用户鼠标一动，刚滑出来的面板就缩回去了 */
+    if (window.StudyCoach && StudyCoach.isTodoLocked && StudyCoach.isTodoLocked()) return;
     zone.querySelector('.todoPanel').classList.remove('show');
     zone.classList.remove('hovered');
   }
@@ -2424,36 +2666,13 @@
     });
   }
 
+  /* 主界面左右面板的「＋ 添加待办」（v2.3.0）：不再就地展开输入框，
+     统一打开那个带「放到左侧 / 右侧」的弹窗 —— 两处入口、一套逻辑 */
   function bindAdd(zoneKey) {
     const zone = zoneKey === 'L' ? zoneL : zoneR;
-    const btn = zone.querySelector('.addBtn'),
-          inp = zone.querySelector('.addInput'),
-          go = zone.querySelector('.addGo');
-    function openInput() {
-      btn.style.display = 'none'; inp.style.display = 'block'; go.style.display = 'block'; inp.focus();
-    }
-    function commit() {
-      const v = inp.value.trim();
-      if (!v) { reset(); return; }
-      if (!state.todos[zoneKey]) state.todos[zoneKey] = [];
-      state.todos[zoneKey].push({ text: v, done: false });
-      saveTodos(); renderTodos(); reset();
-    }
-    function reset() {
-      inp.value = ''; inp.style.display = 'none'; go.style.display = 'none'; btn.style.display = 'block';
-    }
-    btn.addEventListener('click', openInput);
-    go.addEventListener('click', commit);
-    inp.addEventListener('focus', () => { typingLock[zoneKey] = true; showPanel(zone); });
-    inp.addEventListener('blur', () => {
-      typingLock[zoneKey] = false;
-      if (!getTodos(zoneKey).length) hidePanel(zone);
-      renderRemind(zoneKey);
-    });
-    inp.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') commit();
-      if (e.key === 'Escape') reset();
-    });
+    const btn = zone && zone.querySelector('.addBtn');
+    if (!btn) return;
+    btn.addEventListener('click', () => openTodoAdd(zoneKey));
   }
 
   /* ===== 鼠标悬浮感应（触摸设备跳过） ===== */
@@ -2483,13 +2702,17 @@
   function updateFsBtn() {
     const on = !!document.fullscreenElement;
     fsBtn.textContent = on ? '退出全屏' : '全屏显示';
-    fsBtn.title = on ? '退出全屏' : '全屏显示';
   }
   fsBtn.addEventListener('click', () => {
     if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
   });
-  document.addEventListener('fullscreenchange', updateFsBtn);
+  document.addEventListener('fullscreenchange', () => {
+    updateFsBtn();
+    /* 视口整个换掉了，刚才那圈微光还按旧坐标摆着 —— 会变成按钮旁边
+       一颗孤零零的小点。进出的瞬间直接清场。 */
+    if (window.TapPulse) TapPulse.clear();
+  });
 
   /* ===== 触摸设备交互（v1.7.0 / v1.7.2）=====
    * - 模式栏不常驻：点按屏幕顶部边缘临时唤出，2.6 秒后自动隐藏；
@@ -2544,6 +2767,8 @@
   function showOnboard() {
     const de = document.documentElement;
     const wasBooting = de.classList.contains('booting');
+    /* 重看动画时先把功能提示收掉，免得两层盖在一起 */
+    if (window.StudyCoach) window.StudyCoach.stop();
     /* 时序上「先引导、后主界面」：引导打开期间给 <html> 挂 intro，
        主界面整层不可见（不是被半透明层盖住），撤掉时才一起放出来。 */
     de.classList.add('intro');
@@ -2593,8 +2818,12 @@
     if (reopenBtn) reopenBtn.addEventListener('click', showOnboard);
     document.addEventListener('study:intro-done', openTour);
     document.addEventListener('study:tour-done', showWelcome);
-    /* 欢迎页没有按钮：intro.js 定格 3 秒后派发这个事件，自动进主界面 */
-    document.addEventListener('study:welcome-done', closeOnboard);
+    /* 欢迎页没有按钮：intro.js 定格 3 秒后派发这个事件，自动进主界面。
+       主界面露面后再过 420ms（引导层淡出 320ms）打功能提示，两块不重叠。 */
+    document.addEventListener('study:welcome-done', function () {
+      closeOnboard();
+      if (window.StudyCoach) setTimeout(function () { window.StudyCoach.start(); }, 420);
+    });
     /* 立刻显示：引导自己的纸底就是第一帧，不用再等 400ms 露一下时钟。
        但要等 DOM 解析完 —— app.js 在解析阶段就 init 了，这时 intro.js 还没
        取到画布，太早调用会白跑一次。 */
@@ -2862,11 +3091,67 @@
     });
     const dateSpacingRange = $('#dateSpacingRange');
     dateSpacingRange.addEventListener('input', () => {
-      elDate.style.letterSpacing = (dateSpacingRange.value / 100) + 'em';
+      /* 拖动预览与存盘后的重绘走同一个函数（窄屏自动收窄，不横向溢出） */
+      paintDateSpacing(dateSpacingRange.value / 100);
     });
     dateSpacingRange.addEventListener('change', () => {
       state.settings.dateSpacing = dateSpacingRange.value / 100; saveSettings(); applyDate();
     });
+
+    /* 目标倒计时字号（v2.2.0）：拖动实时看效果，松手写入设置 */
+    const countdownSizeRange = $('#countdownSizeRange');
+    if (countdownSizeRange) {
+      countdownSizeRange.addEventListener('input', () => {
+        const px = parseInt(countdownSizeRange.value, 10);
+        $('#countdownSizeVal').textContent = px;
+        fitToWidth(countdownLine, px, 11);
+        /* 字号一变，方案 B 下名句的让位距离也要跟着重算 */
+        syncCdGap();
+      });
+      countdownSizeRange.addEventListener('change', () => {
+        state.settings.countdownSize = parseInt(countdownSizeRange.value, 10);
+        saveSettings(); applyCountdownSize();
+      });
+    }
+
+    /* 倒计时位置（v2.3.0）：两套布局方案二选一，切换时立刻挪 DOM，不用重开面板 */
+    const cdPosOpts = $('#countdownPosOpts');
+    if (cdPosOpts) {
+      cdPosOpts.querySelectorAll('.sideOpt').forEach((b) => {
+        b.addEventListener('click', function () {
+          state.settings.countdownPos = this.dataset.cdPos === 'below' ? 'below' : 'above';
+          saveSettings();
+          applyCountdownPos();
+          if (window.TapPulse) window.TapPulse.fireAt(this);
+        });
+      });
+    }
+
+    /* 触控反馈（v2.3.0）：开关 + 光晕大小；关掉时参数块整块收起 */
+    const swTap = $('#swTapFx');
+    if (swTap) {
+      swTap.addEventListener('change', function () {
+        state.settings.tapFx = this.checked;
+        saveSettings(); applyTapFx();
+        /* 打开的那一刻自己亮一下，等于当场演示 */
+        if (this.checked && window.TapPulse) window.TapPulse.fireAt(this);
+      });
+    }
+    const tapSizeRange = $('#tapSizeRange');
+    if (tapSizeRange) {
+      tapSizeRange.addEventListener('input', () => {
+        const px = parseInt(tapSizeRange.value, 10);
+        if ($('#tapSizeVal')) $('#tapSizeVal').textContent = px;
+        paintRange(tapSizeRange);
+        if (window.TapPulse) window.TapPulse.setSize(px);
+      });
+      tapSizeRange.addEventListener('change', () => {
+        state.settings.tapSize = parseInt(tapSizeRange.value, 10);
+        saveSettings(); applyTapFx();
+        if (window.TapPulse) window.TapPulse.fire(tapSizeRange.getBoundingClientRect().left +
+          tapSizeRange.getBoundingClientRect().width / 2, window.innerHeight / 2);
+      });
+    }
     const todoSizeRange = $('#todoSizeRange');
     todoSizeRange.addEventListener('input', () => {
       const px = parseInt(todoSizeRange.value, 10);
@@ -2988,99 +3273,304 @@
     bindAdd('L'); bindAdd('R');
   }
 
-  /* ===== 氛围白噪音混音台 ===== */
+  /* ===== 白噪音：功能开关 + 混音台 =====
+     v2.2.0：只剩真实录音，音轨扩到 18 条 / 5 个分类，雨声与行走带子选项。
+     两处 UI（左下浮窗、设置 → 专注）共用同一套构建逻辑与同一份状态。 */
+  let ambientSync = null;
+
+  /* 引导第 4 步会把白噪音浮窗摆出来让用户自己试：那期间功能开关虽然是关的，
+     入口和预设也要能点（否则就是「点了没反应」，v2.6.0 修的就是这个） */
+  function coachDemo() {
+    return !!(window.StudyCoach && StudyCoach.isDemo && StudyCoach.isDemo());
+  }
+
   function initAmbientMixer() {
-    const ambientBtn = $('#ambientBtn'), ambientPanel = $('#ambientPanel'),
-          masterToggle = $('#ambMasterToggle'), trackList = $('#ambTrackList');
-    if (!ambientBtn || !ambientPanel || !window.StudyAmbient) return;
+    const ambientBtn = $('#ambientBtn'), ambientPanel = $('#ambientPanel');
+    const A = window.StudyAmbient;
+    if (!ambientBtn || !ambientPanel || !A) return;
 
-    const ambState = window.StudyAmbient.getState();
-    masterToggle.checked = !!ambState.enabled;
-    ambientBtn.classList.toggle('playing', !!ambState.enabled);
+    const st = A.getState();
+    const featSw = $('#swNoiseFeature');
+    const body = $('#noiseBody');
+    const noiseGroup = $('#noiseGroup');
+    const playBtn = $('#noisePlayBtn');
+    const masterToggle = $('#ambMasterToggle');
 
-    const masterVol = $('#ambMasterVol');
-    if (masterVol) {
-      masterVol.value = ambState.masterVol;
-      $('#ambMasterVolVal').textContent = ambState.masterVol + '%';
-      masterVol.addEventListener('input', function () {
-        const v = parseInt(this.value, 10);
-        window.StudyAmbient.setMasterVolume(v);
-        $('#ambMasterVolVal').textContent = v + '%';
+    /* 当前分类（两处面板同步） */
+    let cat = 'rain';
+    const mixers = [];
+
+    /* 预设：只改各轨音量，不碰「子选项」（雨声还是你上次挑的那种雨） */
+    const PRESETS = {
+      rainy:   { rain: 76, wind: 12, lake: 8 },
+      fire:    { campfire: 80, library: 22 },
+      library: { library: 82, clock: 16 },
+      waves:   { waves: 78, wind: 18 },
+      jungle:  { jungle: 46, field: 34, droplets: 12 }
+    };
+
+    function trackLabelState(row, key) {
+      const s = A.trackStatus ? A.trackStatus(key) : 'idle';
+      row.dataset.state = s;
+    }
+
+    function makeItem(key) {
+      const tr = A.tracks[key];
+      const item = document.createElement('div');
+      item.className = 'ambItem';
+
+      const row = document.createElement('div');
+      row.className = 'ambTrack';
+      row.dataset.track = key;
+
+      /* 名字本身就是开关：点一下 0 ↔ 65，不用先找滑块 */
+      const lbl = document.createElement('button');
+      lbl.type = 'button';
+      lbl.className = 'trLbl';
+      lbl.title = '点击开启 / 关闭';
+      const icon = document.createElement('span');
+      icon.className = 'trIcon';
+      icon.textContent = tr.icon;
+      const name = document.createElement('span');
+      name.textContent = tr.name;
+      const dot = document.createElement('span');
+      dot.className = 'trDot';
+      dot.setAttribute('aria-hidden', 'true');
+      lbl.appendChild(icon); lbl.appendChild(name); lbl.appendChild(dot);
+
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '0'; slider.max = '100'; slider.step = '1';
+      slider.value = st.tracks[key] || 0;
+      slider.setAttribute('aria-label', tr.name + '音量');
+      paintRange(slider);
+
+      const val = document.createElement('span');
+      val.className = 'trVal';
+      val.textContent = (st.tracks[key] || 0) + '%';
+
+      slider.addEventListener('input', function () {
+        const v = parseInt(this.value, 10) || 0;
+        val.textContent = v + '%';
+        A.setTrackVolume(key, v);
+        /* 拖动音轨即视为「想听」：未播放就顺手起播 */
+        if (v > 0 && !st.enabled) A.toggleMasterSound(true);
+        syncAll();
+      });
+
+      lbl.addEventListener('click', function () {
+        const v = st.tracks[key] > 0 ? 0 : 65;
+        A.setTrackVolume(key, v);
+        if (v > 0 && !st.enabled) A.toggleMasterSound(true);
+        syncAll();
+      });
+
+      /* 桌面端悬停 450ms 再下这条录音（只是路过就不浪费流量） */
+      let hoverTimer = 0;
+      row.addEventListener('pointerenter', function () {
+        if (TOUCH) return;
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(function () { A.prefetchTrack(key); }, 450);
+      });
+      row.addEventListener('pointerleave', function () { clearTimeout(hoverTimer); });
+
+      row.appendChild(lbl); row.appendChild(slider); row.appendChild(val);
+      item.appendChild(row);
+
+      /* 子选项：雨声 9 种、行走 2 种 */
+      if (tr.variants) {
+        const vars = document.createElement('div');
+        vars.className = 'ambVars';
+        vars.dataset.count = tr.variants.length;
+        tr.variants.forEach((v) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'ambVar' + (st.variants[key] === v.id ? ' active' : '');
+          b.textContent = v.name;
+          b.dataset.variant = v.id;
+          b.setAttribute('aria-pressed', st.variants[key] === v.id ? 'true' : 'false');
+          b.addEventListener('click', function () {
+            if (A.setVariant(key, v.id)) syncAll();
+          });
+          vars.appendChild(b);
+        });
+        item.appendChild(vars);
+      }
+      return item;
+    }
+
+    function renderRows(mixer) {
+      mixer.rows.innerHTML = '';
+      Object.keys(A.tracks).forEach((k) => {
+        if (A.tracks[k].cat === cat) mixer.rows.appendChild(makeItem(k));
       });
     }
 
+    function renderAll() {
+      mixers.forEach((m) => {
+        m.tabs.querySelectorAll('.ambCat').forEach((b) => {
+          b.classList.toggle('active', b.dataset.cat === cat);
+        });
+        renderRows(m);
+      });
+      syncAll();
+    }
+
+    function buildMixer(container) {
+      if (!container) return;
+      container.innerHTML = '';
+
+      const tabs = document.createElement('div');
+      tabs.className = 'ambCats';
+      tabs.setAttribute('role', 'tablist');
+      tabs.setAttribute('aria-orientation', 'vertical');
+      A.cats.forEach((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ambCat';
+        b.dataset.cat = c.id;
+        b.textContent = c.name;
+        b.setAttribute('role', 'tab');
+        b.addEventListener('click', function () {
+          if (cat === c.id) return;
+          cat = c.id;
+          renderAll();
+        });
+        tabs.appendChild(b);
+      });
+
+      const rows = document.createElement('div');
+      rows.className = 'ambRows';
+
+      container.appendChild(tabs);
+      container.appendChild(rows);
+      mixers.push({ tabs, rows });
+    }
+
+    function syncAll() {
+      const feat = !!st.uiEnabled, playing = !!st.enabled;
+      /* 引导演示期间功能开关还是关的：这时不能把入口藏起来、也不能把浮窗收掉，
+         否则指针刚点开总开关，浮窗就跟着没了（用户看到的是「点了就关」） */
+      const demo = coachDemo();
+      ambientBtn.classList.toggle('is-off', !feat && !demo);
+      ambientBtn.classList.toggle('playing', playing);
+      if (!feat && !demo) ambientPanel.classList.remove('show');
+      if (body) body.classList.toggle('collapsed', !feat);
+      /* 关闭时标题行下面那条分隔线与 12px 间距一起收掉，卡片只剩一行 */
+      if (noiseGroup) noiseGroup.classList.toggle('off', !feat);
+      if (featSw) featSw.checked = feat;
+      if (masterToggle) masterToggle.checked = playing;
+      if (playBtn) {
+        btnLabel(playBtn, playing ? 'pause' : 'play', playing ? '暂停' : '播放');
+        playBtn.classList.toggle('on', playing);
+      }
+
+      const pairs = [['#ambMasterVol', '#ambMasterVolVal'], ['#setMasterVol', '#setMasterVolVal']];
+      pairs.forEach(([rSel, vSel]) => {
+        const r = $(rSel), v = $(vSel);
+        /* 程序化改 value 不会触发 input，填充必须手动重绘 */
+        if (r) { r.value = st.masterVol; paintRange(r); }
+        if (v) v.textContent = st.masterVol + '%';
+      });
+
+      document.querySelectorAll('.ambTrack').forEach((row) => {
+        const key = row.dataset.track;
+        const v = st.tracks[key] || 0;
+        const sl = row.querySelector('input[type=range]');
+        const out = row.querySelector('.trVal');
+        if (sl) {
+          if (document.activeElement !== sl) sl.value = v;
+          paintRange(sl);
+        }
+        if (out) out.textContent = v + '%';
+        row.dataset.on = v > 0 ? '1' : '0';
+        trackLabelState(row, key);
+        /* 子选项的高亮也要跟着状态走（切雨型时不能还停在旧胶囊上） */
+        const item = row.parentElement;
+        if (item) {
+          item.querySelectorAll('.ambVar').forEach((b) => {
+            const on = st.variants[key] === b.dataset.variant;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        }
+      });
+    }
+
+    buildMixer($('#ambTrackList'));
+    buildMixer($('#setTrackList'));
+    renderAll();
+
+    /* 引擎那边「载入中 / 已就绪」有变化就叫一声，徽标跟着走 */
+    A.onStatus(syncAll);
+    ambientSync = syncAll;
+
+    /* 功能开关：只放出入口 / 展开内容，不启动声音 */
+    if (featSw) {
+      featSw.addEventListener('change', function () {
+        A.setFeatureEnabled(this.checked);
+        syncAll();
+      });
+    }
+
+    /* 面板总开关（浮窗里） */
+    if (masterToggle) {
+      masterToggle.addEventListener('change', function () {
+        A.toggleMasterSound(this.checked);
+        syncAll();
+      });
+    }
+
+    /* 设置里的播放 / 暂停 */
+    if (playBtn) {
+      playBtn.addEventListener('click', function () {
+        A.toggleMasterSound(!st.enabled);
+        syncAll();
+      });
+    }
+
+    /* 主音量：两处滑块同步 */
+    [['#ambMasterVol', '#ambMasterVolVal'], ['#setMasterVol', '#setMasterVolVal']].forEach(([rSel, vSel]) => {
+      const r = $(rSel);
+      if (!r) return;
+      r.addEventListener('input', function () {
+        const v = parseInt(this.value, 10);
+        A.setMasterVolume(v);
+        const out = $(vSel);
+        if (out) out.textContent = v + '%';
+        const twin = $((rSel === '#ambMasterVol' ? '#setMasterVol' : '#ambMasterVol'));
+        if (twin) { twin.value = v; paintRange(twin); }
+        const twinOut = $((rSel === '#ambMasterVol' ? '#setMasterVolVal' : '#ambMasterVolVal'));
+        if (twinOut) twinOut.textContent = v + '%';
+      });
+    });
+
+    /* 左下角浮窗入口（功能关闭时按钮不显示，这里再兜一道） */
     ambientBtn.addEventListener('click', (e) => {
-      e.stopPropagation(); ambientPanel.classList.toggle('show');
+      e.stopPropagation();
+      if (!st.uiEnabled && !coachDemo()) return;
+      if (A.warm) A.warm();
+      ambientPanel.classList.toggle('show');
     });
     document.addEventListener('click', (e) => {
       if (!ambientPanel.contains(e.target) && e.target !== ambientBtn && !ambientBtn.contains(e.target)) {
         ambientPanel.classList.remove('show');
       }
     });
-    masterToggle.addEventListener('change', function () {
-      const isPlaying = window.StudyAmbient.toggleMasterSound(this.checked);
-      if (!isPlaying) this.checked = false; // AudioContext 不可用时复位
-      ambientBtn.classList.toggle('playing', isPlaying);
-    });
 
-    trackList.innerHTML = '';
-    const tracks = window.StudyAmbient.tracks;
-    Object.keys(tracks).forEach((key) => {
-      const tr = tracks[key];
-      const row = document.createElement('div');
-      row.className = 'ambTrack';
-      const vol = ambState.tracks[key] || 0;
-      const lbl = document.createElement('span');
-      lbl.className = 'trLbl';
-      const icon = document.createElement('span'); icon.textContent = tr.icon;
-      const name = document.createElement('span'); name.textContent = tr.name;
-      lbl.appendChild(icon); lbl.appendChild(name);
-      const slider = document.createElement('input');
-      slider.type = 'range'; slider.min = '0'; slider.max = '100'; slider.value = vol;
-      slider.dataset.track = key;
-      slider.setAttribute('aria-label', tr.name + '音量');
-      const val = document.createElement('span');
-      val.style.cssText = 'font-size:11px;color:rgba(255,255,255,.5);width:32px;text-align:right';
-      val.id = 'ambVal_' + key; val.textContent = vol + '%';
-      slider.addEventListener('input', function () {
-        const v = parseInt(this.value, 10);
-        val.textContent = v + '%';
-        window.StudyAmbient.setTrackVolume(key, v);
-        if (!masterToggle.checked && v > 0) {
-          masterToggle.checked = true;
-          const ok = window.StudyAmbient.toggleMasterSound(true);
-          if (!ok) masterToggle.checked = false;
-          ambientBtn.classList.toggle('playing', ok);
-        }
-      });
-      row.appendChild(lbl); row.appendChild(slider); row.appendChild(val);
-      trackList.appendChild(row);
-    });
-
+    /* 五个预设：两处按钮共用 */
     document.querySelectorAll('.ambPresetBtn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const p = btn.dataset.preset;
-        const presets = {
-          rain: { rain: 75, fire: 0, library: 0, night: 20, waves: 0 },
-          fire: { rain: 0, fire: 80, library: 20, night: 0, waves: 0 },
-          library: { rain: 0, fire: 0, library: 85, night: 15, waves: 0 },
-          waves: { rain: 20, fire: 0, library: 0, night: 0, waves: 80 }
-        };
-        const target = presets[p];
+        if (!st.uiEnabled && !coachDemo()) return;
+        const target = PRESETS[btn.dataset.preset];
         if (!target) return;
-        Object.keys(target).forEach((k) => {
-          window.StudyAmbient.setTrackVolume(k, target[k]);
-          const sl = trackList.querySelector(`input[data-track="${k}"]`);
-          if (sl) sl.value = target[k];
-          const vl = $('#ambVal_' + k);
-          if (vl) vl.textContent = target[k] + '%';
-        });
-        masterToggle.checked = true;
-        const ok = window.StudyAmbient.toggleMasterSound(true);
-        if (!ok) masterToggle.checked = false;
-        ambientBtn.classList.toggle('playing', ok);
+        if (A.applyMix) A.applyMix(target);
+        A.toggleMasterSound(true);
+        syncAll();
       });
     });
+
+    syncAll();
   }
 
   /* ===== 氛围微动粒子 / 屏幕效果 ===== */
@@ -3094,13 +3584,16 @@
     return FX_SUPPORTED.indexOf(e) >= 0 ? e : 'rain';
   }
 
-  /* 壁纸、暗化或模糊度变化时，重新烘焙窗户雨滴的折射底图 */
+  /* 壁纸、暗化、模糊度或裁切变化时，重新烘焙窗户雨滴的折射底图。
+     纯白壁纸不压暗（与 #vignette 的 opacity 0 保持一致），否则雨滴会变成墨点。 */
   function syncWindowRainBackdrop() {
     if (!window.StudyWindowRain) return;
-    const url = resolveBg(state.settings.bg);
-    window.StudyWindowRain.setBackdrop(!url || isSolidBg(url) ? '' : url,
-      U.clamp(state.settings.dim, 0, 1, 0.62),
-      U.clamp(state.settings.bgBlur, 0, 20, 0));
+    const raw = resolveBg(state.settings.bg);
+    const solid = isSolidBg(raw);
+    window.StudyWindowRain.setBackdrop(raw,
+      solid ? 0 : U.clamp(state.settings.dim, 0, 1, 0.62),
+      solid ? 0 : U.clamp(state.settings.bgBlur, 0, 20, 0),
+      solid ? null : bgCropOf(state.settings.bg));
   }
 
   function windowRainUsable() {
@@ -3365,6 +3858,9 @@
 
   /* ===== 主初始化入口 ===== */
   function init() {
+    /* v2.2.0：先把 HTML 里所有 <span data-ic="…"> 填成圆角 SVG 图标，
+       首帧在 html.booting（整层透明）里完成，用户看不到替换过程 */
+    U.mountIcons();
     bindEvents();
     initSettingsTabs();
     initAmbientMixer();
@@ -3386,6 +3882,10 @@
     preloadFonts();
     applyFont(); syncSize(); applyFlip(); applySecStyle(); syncSecStyleButtons();
     applyDate(); applyMottoSetting(); renderTodos();
+    /* v2.3.0：启动时就把「倒计时位置」「触控反馈」按存档摆好 —— 之前只在打开设置时
+       才应用，方案 B 的用户刷新后会看到倒计时还挂在日期下面 */
+    applyCountdownPos();
+    applyTapFx();
     startMottoRotation();   // 名句每 5 分钟自动翻页
     window.addEventListener('resize', () => {
       clearTimeout(relayoutTimer);

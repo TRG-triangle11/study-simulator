@@ -1,11 +1,16 @@
 /**
- * window-rain.js — 窗户雨滴特效（v1.6.0）
+ * window-rain.js — 窗户雨滴特效（v1.6.0 引入 / v2.4.0 恢复）
  *
  * 基于 raindrop-fx（MIT，https://github.com/SardineFish/raindrop-fx）的 WebGL2 雨滴渲染。
  * 本地副本位于 assets/vendor/raindrop-fx.min.js，已做一处改造：
  *   当 options.__overlay 为 true 时跳过背景合成并透明清屏，
  *   使该库输出「纯雨滴透明层」，因此可以叠在时钟之上——水滴里折射窗外壁纸，
  *   雨滴以外的区域完全透明，时钟文字照常清晰。
+ *
+ * 版本备注：v2.2.0 曾把它整体换成自绘 canvas 2D，v2.4.0 按用户要求改回本实现
+ * （WebGL2 的物理模型：水珠凝结 / 下滑 / 合并 / 蒸发 / 拖尾，观感更像实拍）。
+ * 改回时补了一处 v2.2.0 之后才有的能力：壁纸裁切（setBackdrop 的第 4 个参数），
+ * 否则裁切过的壁纸在雨滴里会按原图居中，折射与背景对不上。
  *
  * 设计约束：
  *   - 库文件按需懒加载，不启用窗户雨滴的用户不会付出这 180KB。
@@ -33,6 +38,8 @@
   var backdropUrl = null;
   var backdropDim = 0.62;
   var backdropBlur = 0;
+  /* v2.4.0：壁纸裁切（归一化 x/y/w/h）。为 null 时按 cover 居中铺满 */
+  var backdropCrop = null;
 
   var lastW = 0, lastH = 0;
   var resizeTimer = 0;
@@ -90,7 +97,7 @@
   }
 
   /* 按 cover 规则把壁纸裁切、按模糊度虚化，再叠上与页面等效的暗化，作为雨滴折射的底图 */
-  function bakeBackdrop(url, dim, blur) {
+  function bakeBackdrop(url, dim, blur, crop) {
     return new Promise(function (resolve) {
       var W = Math.min(1600, Math.max(480, Math.round(global.innerWidth)));
       var H = Math.round(W * (global.innerHeight / Math.max(1, global.innerWidth)));
@@ -127,14 +134,29 @@
       img.onload = function () {
         var iw = img.naturalWidth || img.width;
         var ih = img.naturalHeight || img.height;
-        var scale = Math.max(W / iw, H / ih);
+        if (!iw || !ih) { img.onerror(); return; }
+
+        /* 铺法与主背景完全一致：有裁切就按裁切框算，没有就 cover 居中 */
+        var scale, px, py;
+        if (crop && typeof crop === 'object') {
+          var rw = Math.max(0.05, crop.w) * iw;
+          var rh = Math.max(0.05, crop.h) * ih;
+          scale = Math.max(W / rw, H / rh);
+          px = W / 2 - (crop.x + crop.w / 2) * iw * scale;
+          py = H / 2 - (crop.y + crop.h / 2) * ih * scale;
+        } else {
+          scale = Math.max(W / iw, H / ih);
+          px = (W - iw * scale) / 2;
+          py = (H - ih * scale) / 2;
+        }
+
         /* ctx.filter 在部分 WebKit 上不可用，此时静默降级为不虚化；
            支持时把图略微放大，避免 blur 造成的虚边露出画布底色 */
         var f = (blur > 0 && typeof ctx.filter === 'string') ? blur : 0;
         var pad = f > 0 ? 1 + f * 0.004 : 1;
         var dw = iw * scale * pad, dh = ih * scale * pad;
         if (f > 0) ctx.filter = 'blur(' + f + 'px)';
-        ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ctx.drawImage(img, W / 2 - (W / 2 - px) * pad, H / 2 - (H / 2 - py) * pad, dw, dh);
         if (f > 0) ctx.filter = 'none';
         paint(dim);
         resolve(cv);
@@ -147,6 +169,14 @@
       };
       img.src = url;
     });
+  }
+
+  /* v2.4.0：底图的「同一套参数只烘一次」。打开设置、拖一下暗化滑块都会走
+     applyBg → syncWindowRainBackdrop，没有这道判断的话每次都重新解码图片 + 上传纹理。 */
+  var bakedKey = '';
+  function backdropKeyOf(url, dim, blur, crop) {
+    return [url || '', dim, blur,
+      crop ? [crop.x, crop.y, crop.w, crop.h].join(',') : '-'].join('|');
   }
 
   function applyOptions() {
@@ -232,9 +262,10 @@
         applyOptions();
       }
       if (backdropUrl !== undefined) {
-        var baked = await bakeBackdrop(backdropUrl, backdropDim, backdropBlur);
+        var baked = await bakeBackdrop(backdropUrl, backdropDim, backdropBlur, backdropCrop);
         if (!enabled) return;
         await fx.setBackground(baked);
+        bakedKey = backdropKeyOf(backdropUrl, backdropDim, backdropBlur, backdropCrop);
       }
       try { fx.stop(); } catch (e) { /* 未启动时忽略 */ }
       await fx.start();          // start 内部会 await 着色器资源加载
@@ -283,6 +314,9 @@
     isSupported: supportsWebGL2,
     setEnabled: function (on) {
       on = !!on;
+      /* 幂等：applyScreenFx 会随每次设置变化被调用，已经在跑就别重启 ——
+         重启会清空屏上水珠、重新加载着色器，表现为「动一下滑块雨滴重来一遍」 */
+      if (on === enabled && (ready || starting || !on)) return on;
       enabled = on;
       if (on) {
         startFx();
@@ -291,14 +325,19 @@
       }
       return on;
     },
-    /* 壁纸、暗化或模糊度变化时调用：重新烘焙折射底图 */
-    setBackdrop: function (url, dim, blur) {
+    /* 壁纸、暗化、模糊度或裁切变化时调用：重新烘焙折射底图 */
+    setBackdrop: function (url, dim, blur, crop) {
       backdropUrl = url || '';
       backdropDim = typeof dim === 'number' ? dim : 0.62;
       backdropBlur = typeof blur === 'number' ? blur : 0;
+      backdropCrop = (crop && typeof crop === 'object') ? crop : null;
       if (!fx || !enabled) return;
-      bakeBackdrop(backdropUrl, backdropDim, backdropBlur).then(function (baked) {
+      /* 同一套参数已经烘过就不重来（开设置面板会连续调好几次） */
+      var key = backdropKeyOf(backdropUrl, backdropDim, backdropBlur, backdropCrop);
+      if (key === bakedKey) return;
+      bakeBackdrop(backdropUrl, backdropDim, backdropBlur, backdropCrop).then(function (baked) {
         if (!enabled || !fx) return;
+        bakedKey = key;
         try { fx.setBackground(baked); } catch (e) { /* 忽略 */ }
       });
     },
