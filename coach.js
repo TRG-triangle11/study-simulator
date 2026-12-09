@@ -134,7 +134,7 @@
       ]
     },
     {
-      no: 5, sel: '#fsBtn', place: 'top', radius: 18, alt: '#fsRoundBtn', hold: true, enter: 'br',
+      no: 5, sel: '#fsBtn', place: 'top', radius: '50%', gap: 16, hold: true, enter: 'br',
       title: '全屏',
       text: '按 F 或点这里。',
       play: [
@@ -475,6 +475,13 @@
     var tw = tip.offsetWidth || 300, th = tip.offsetHeight || 150;
     var x = Math.max(14, window.innerWidth - tw - 24);
     var y = Math.max(14, window.innerHeight - th - 24);
+    /* 目标自己就在右下角（全屏按钮）：卡片默认位置正好压在它身上，
+       改成贴到目标左边，按钮和它那圈高亮框都留得出来 */
+    var step = STEPS[idx];
+    var r = step ? targetRect(step) : null;
+    if (r && x < r.x + r.w + 8 && x + tw > r.x - 8 && y < r.y + r.h + 8 && y + th > r.y - 8) {
+      x = Math.max(14, r.x - tw - 24);
+    }
     tip.style.left = Math.round(x) + 'px';
     tip.style.top = Math.round(y) + 'px';
     tip.dataset.place = 'corner';
@@ -762,7 +769,7 @@
   }
 
   /* 视口变化（含进出全屏）：框和指针都按新位置重新落一次。
-     全屏那一步按钮会从「全屏显示」变成「退出全屏」、位置也跟着换，
+     全屏那一步按钮的图标会从「展开」换成「收起」，
      指针要是还停在旧坐标上就会飘在别处。
 
      注意：进出全屏的那一瞬，视口尺寸与按钮文案都还没落定，量到的还是旧矩形 ——
@@ -791,7 +798,7 @@
     if (!paint()) return;
     var r = targetRect(step);
     if (!r) return;
-    var isFs = step.sel === '#fsBtn' || step.sel === '#fsRoundBtn';
+    var isFs = step.sel === '#fsBtn';
     if (isFs) {
       moveCursor(r.x + r.w / 2, r.y + r.h / 2, 240);
       clearTimeout(cursorHideTimer);

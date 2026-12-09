@@ -137,21 +137,38 @@ body {
   user-select: none;
 }
 
-/* ===== 全屏按钮（底部隐形，鼠标靠近浮现） ===== */
+/* ===== 全屏按钮（v2.4.2）：右下角圆形图标按钮，常驻低透明度 =====
+   原来底部中央那颗「鼠标靠近才浮出来的文字胶囊」与触控端的圆形按钮合并成一颗：
+   同一套液态玻璃（sheen + tint + 大半径模糊 + 内高光边），图标只在展开 / 收起之间切换。 */
 #fsBtn {
-  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 7;
-  padding: 8px 20px; border: 1px solid var(--white-22); border-radius: 18px;
+  position: fixed; right: 28px; bottom: 22px; z-index: 7;
+  width: 44px; height: 44px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--white-14); border-radius: 50%;
   /* 与设置面板同一套液态玻璃：sheen 高光 + 深色 tint + 大半径模糊，
      压在壁纸上时能透出后面的颜色，不是一块死灰底 */
   background-color: var(--glass-tint);
   background-image: var(--glass-sheen);
-  color: var(--white-75); font-size: 12px; letter-spacing: .14em;
-  cursor: pointer; opacity: 0; transition: opacity .25s ease, background-color .2s;
+  color: var(--white-70);
+  cursor: pointer; opacity: .55;
+  transition: opacity .22s ease, background-color .2s ease, color .2s ease;
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-edge);
 }
-#fsBtn.show { opacity: 1 }
-#fsBtn:hover { background-color: rgba(15, 20, 28, .62); color: #fff }
+#fsBtn:hover { opacity: 1; background-color: rgba(15, 20, 28, .62); color: #fff }
+#fsBtn .icoCompress { display: none }
+#fsBtn.on .icoExpand { display: none }
+#fsBtn.on .icoCompress { display: block }
+/* 已经在全屏里：整颗隐去 —— 全屏就是为了沉浸，不需要一颗常亮的按钮杵在角落。
+   鼠标移到右下角（或键盘聚焦）才浮出来；离开就再淡回去。
+   用 !important 是因为引导的 coachRiseIn 动画、以及 html[data-coach] 那条都写死了 opacity。 */
+#fsBtn.on { opacity: 0 !important }
+#fsBtn.on:hover,
+#fsBtn.on:focus-visible {
+  opacity: 1 !important;
+  border-color: var(--color-accent); color: #fff;
+  background-color: rgba(15, 20, 28, .62);
+}
 
 /* ===== 背景层 ===== */
 #bg {
@@ -198,8 +215,8 @@ html.standalone #splash.gone {
 }
 @keyframes spSpin { to { transform: rotate(360deg); } }
 
-/* App 模式默认已全屏：隐藏右下角圆形全屏按钮（浏览器网页版保留） */
-html.standalone #fsRoundBtn { display: none !important; }
+/* App 模式默认已全屏：隐藏右下角全屏按钮（浏览器网页版保留） */
+html.standalone #fsBtn { display: none !important; }
 
 /* ===== 主时钟 ===== */
 #clockWrap {
@@ -365,11 +382,38 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 #time.flip .tCell::after {
   content: ""; position: absolute; left: .14em; right: .14em; top: 50%; height: 1px; background: var(--white-16);
 }
-#time.flip .tCell::before {
-  content: ""; position: absolute; left: .14em; right: .14em; bottom: .04em; height: 1px; background: var(--white-05);
-}
 /* 秒数列的框沿用原来的内边距（.42em 基准，和暗段 .g 一致） */
 #time.flip .sec-wrap .tCell { padding: .22em .18em }
+
+/* v2.4.2：玻璃数字框（设置 → 字体 → 时钟框里可切，默认关闭）
+   要的是 iOS 26 那种液态玻璃，不是一块磨砂灰底：几乎清透的烟色 + 强模糊高饱和（壁纸颜色
+   真的透进来）、顶缘一道锐利镜面高光、四边一圈薄亮边、顶部向内一层厚玻璃的光晕，
+   再压一层柔和投影浮起来。位置、内边距、中间那道翻页铰链线（::after）都不动。 */
+#clock.glass #time.flip .tCell,
+.clockPreview.glass.flip .cpSeg,
+.clockPreview.glass.flip .cpSec {
+  /* 近乎清水：只掺一丝烟色，模糊半径压到 8px —— 背后的楼、街灯、雪面真的看得见轮廓，
+     像雨水贴在窗上那种通透感。tint 再往上加就回到磨砂玻璃了。 */
+  background-color: rgba(10, 14, 20, .03);
+  background-image:
+    /* 顶边一道镜面反光：只留一层薄薄的白，不再是一根亮线 */
+    linear-gradient(180deg, rgba(255, 255, 255, .20) 0%, rgba(255, 255, 255, .06) 5%,
+                    rgba(255, 255, 255, 0) 13%),
+    /* 右下角一点点回光，让平面看起来是弧的 */
+    radial-gradient(120% 62% at 86% 112%, rgba(255, 255, 255, .04), rgba(255, 255, 255, 0) 68%);
+  backdrop-filter: blur(6px) saturate(250%) brightness(1.02);
+  -webkit-backdrop-filter: blur(6px) saturate(250%) brightness(1.02);
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-top-color: rgba(255, 255, 255, .38);
+  border-radius: .17em;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .46),             /* 顶缘：一层柔和的镜面光，不再刺眼 */
+    inset 0 2px 3px -2px rgba(255, 255, 255, .34),      /* 紧贴顶缘的第二层反光 */
+    inset 0 0 0 1px rgba(255, 255, 255, .06),           /* 一整圈薄亮边 */
+    inset 0 -18px 26px -22px rgba(0, 0, 0, .52),        /* 底部厚度：内阴影压出体积 */
+    0 12px 30px rgba(0, 0, 0, .26),                     /* 浮起来的外投影 */
+    0 2px 6px rgba(0, 0, 0, .20);
+}
 
 /* ===== 待办感应区 ===== */
 .todoZone { position: fixed; top: 0; height: 25vh; width: 64px; z-index: 3; cursor: default }
@@ -742,10 +786,6 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 .dSlider.is-disabled input[type=range] { background-image: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.16)) }
 .dSlider.is-disabled .dHead { color: var(--white-35) }
 .dSlider.is-disabled .dHead .dVal { color: var(--white-45) }
-@media (max-width: 420px) {
-  .dualSliders { gap: 14px }
-  .dHead { font-size: 11px }
-}
 /* v1.11.1：iOS 风格滑块——细轨道 + 已滑过部分填色 + 白色圆点 */
 /* v2.3.0：**控件本体必须留出圆点的高度**。原来 height 只有 4px（等于轨道粗细），
    Chrome 会把 18px 的圆点裁进这 4px 的盒子 —— 圆点只剩上面半个，看着像被切掉的
@@ -865,8 +905,6 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .toggles { display: flex; flex-direction: column; gap: 10px }
 .toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 16px }
 .toggleRow .tName { font-size: 14px; color: var(--white-90) }
-/* 开关下面的一行说明（v2.3.0 触控反馈用）：比标题小一档，不抢层级 */
-.toggleRow .tSub { margin-top: 3px; font-size: 11.5px; line-height: 1.5; color: var(--white-55) }
 .switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer }
 .switch input { opacity: 0; width: 0; height: 0 }
 .switch .slider {
@@ -1245,56 +1283,6 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   font-weight: 700; box-shadow: 0 0 10px var(--color-accent-glow);
 }
 
-/* ===== 响应式适配 ===== */
-@media (max-width: 768px) {
-  /* 新手引导：词云与欢迎语都由 canvas 按视口自适应，窄屏只收紧留白 */
-  .obWelcome { bottom: calc(13% + var(--safe-bottom, 0px)); padding: 0 18px }
-  /* 功能页：手机上文字缩到 60vw，元素退到角落低一点，避免压字 */
-  .tourText { max-width: 46vw }
-  .tourTitle { font-size: clamp(36px, 10.5vw, 56px) }
-  .tourSub { font-size: 14px; letter-spacing: .1em }
-  .tourText.pos-tl { top: 12vh; left: 18px }
-  .tourText.pos-bl { bottom: 21vh; left: 18px }
-  .tourText.pos-tr { top: 12vh; right: 18px }
-  .tourBar { bottom: calc(22px + var(--safe-bottom, 0px)); padding: 0 18px; gap: 10px }
-  .tourNext { padding: 11px 20px; font-size: 13px }
-  .tourSkip { font-size: 12px }
-
-  /* 时钟与日期调整 */
-  #clock { padding: 16px 20px }
-  #date { font-size: 16px; margin-bottom: 20px }
-  #clock .hint { display: none }
-
-  /* 设置面板适应窄屏 */
-  #settingsBox {
-    width: 95vw; max-width: 95vw;
-    height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 32px);
-    height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 32px);
-    max-height: none;
-    padding: 20px 18px;
-  }
-  .ver { left: 18px; }
-
-  /* 壁纸改为分组横向滚动：小屏每张卡片更宽，一次看约 2 张 */
-  .bgCard { flex-basis: 46% }
-  .bgCard.upload { width: auto }
-
-  /* 日期子开关竖排 */
-  .dateSub { flex-direction: column }
-  .subToggle { flex: 1 1 100% }
-}
-
-@media (max-width: 480px) {
-  #date { font-size: 14px; margin-bottom: 16px; letter-spacing: .12em }
-  .sHeader h2 { font-size: 17px }
-}
-
-/* ===== 横屏小高度设备 ===== */
-@media (max-height: 480px) {
-  #date { margin-bottom: 12px }
-  #clock { padding: 10px 20px }
-}
-
 /* ===== 触摸设备 hover 优化 ===== */
 @media (hover: none) {
   #clock:hover { transform: none }
@@ -1541,6 +1529,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   background: rgba(12,16,22,.40); border: 1px solid var(--white-16);
   border-radius: .12em; padding: .14em .12em;
 }
+
 /* v2.2.0：滚动条整条隐藏（宽度归零），换分类不再因为滚动条占位而左移 */
 .sBody::-webkit-scrollbar {
   width: 0; height: 0; display: none;
@@ -1730,56 +1719,6 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 }
 .splitGrid .dualSliders { flex-direction: column; gap: 12px; margin-top: 0 }
 .splitGrid .dualSliders .dSlider { flex: 0 0 auto; width: 100%; }
-/* 窄屏回落单列：按 DOM 顺序自然堆叠，取消显式行列 */
-@media (max-width: 560px) {
-  .sTabPane.bento { grid-template-columns: minmax(0, 1fr); }
-  /* 特异性需与 .splitRight:nth-of-type(n) 持平，才能把显式行列复位成自然堆叠 */
-  .sTabPane.splitGrid > .sGroup.splitLeft,
-  .sTabPane.splitGrid > .sGroup.splitRight,
-  .sTabPane.splitGrid > .sGroup.wide { grid-column: 1; grid-row: auto; }
-  /* 壁纸页的三列规则用的是 ID 选择器，这里必须同权重地复位 */
-  #tab-backdrop { grid-template-columns: minmax(0, 1fr); }
-  #tab-backdrop > #bgGroup, #tab-backdrop > #dimGroup,
-  #tab-backdrop > #blurGroup, #tab-backdrop > #fxGroup,
-  #tab-backdrop > #dateShowGroup, #tab-backdrop > #mottoGroup,
-  #tab-backdrop > #tapGroup { grid-column: 1; grid-row: auto; }
-  /* 目标与待办：窄屏同样单列堆叠（目标 / 设置 / 内容） */
-  #tab-date-todo { grid-template-columns: minmax(0, 1fr); }
-  #tab-date-todo > #countdownGroup,
-  #tab-date-todo > #todoGroup,
-  #tab-date-todo > #todoListGroup { grid-column: 1; grid-row: auto; }
-  .stTodoCols { column-gap: 12px; }
-  .stTodoCol { min-height: 132px; }
-  /* 单列时宽度够用：标题回到卡内横排、胶囊改回横向细轨道 */
-  #tab-backdrop > #dimGroup, #tab-backdrop > #blurGroup { display: block }
-  #tab-backdrop > #dimGroup > .sLabel,
-  #tab-backdrop > #blurGroup > .sLabel {
-    position: static; transform: none;
-    writing-mode: horizontal-tb; display: flex; align-items: center; gap: 6px;
-    font-size: 13px; color: var(--white-60); text-shadow: none;
-    margin-bottom: 8px; letter-spacing: .08em; text-align: left;
-  }
-  #tab-backdrop > #dimGroup > .sLabel::after,
-  #tab-backdrop > #blurGroup > .sLabel::after { content: none }
-  .vBody { display: block }
-  .vRange { height: auto; min-height: 30px; width: 100% }
-  .vRange input[type=range] {
-    position: static; transform: none; width: 100%; flex: 1 1 auto;
-    height: 20px; border-radius: 0;
-    background-size: 100% 4px;
-    background-image: linear-gradient(to right,
-      var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
-      rgba(255,255,255,.16) var(--fill, 50%), rgba(255,255,255,.16) 100%);
-  }
-  .vRange input[type=range]::-webkit-slider-thumb {
-    width: 18px; height: 18px; border-radius: 50%;
-    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5);
-  }
-  .vRange input[type=range]::-moz-range-thumb {
-    width: 18px; height: 18px; border-radius: 50%; background: #fff;
-  }
-  .vOut { margin-top: 9px }
-}
 
 /* ===== 氛围白噪音浮动入口（v1.7.2：移至左下角，半透明圆形 + 声音图标） ===== */
 #ambientBtn {
@@ -1815,26 +1754,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   filter: drop-shadow(0 0 3px rgba(168, 214, 255, .58));
 }
 
-/* ===== 全屏按钮（v1.7.2）：触摸设备右下角圆形；桌面隐藏仍用 #fsBtn ===== */
-#fsRoundBtn {
-  display: none;
-}
-@media (hover: none) {
-  #fsRoundBtn {
-    display: inline-flex; position: fixed;
-    width: 46px; height: 46px; padding: 0;
-    align-items: center; justify-content: center;
-    border: 1px solid var(--white-14); border-radius: 50%;
-    background: rgba(12, 16, 22, .38); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    color: var(--white-70); cursor: pointer;
-    transition: all .25s ease; opacity: .6; z-index: 7;
-  }
-  #fsRoundBtn:hover { opacity: 1; background: rgba(12, 16, 22, .8); color: #fff; transform: translateY(-1px); }
-  #fsRoundBtn .icoCompress { display: none; }
-  #fsRoundBtn.on .icoExpand { display: none; }
-  #fsRoundBtn.on .icoCompress { display: block; }
-  #fsRoundBtn.on { opacity: .95; border-color: var(--color-accent); color: #fff; }
-}
+/* v2.4.2：原来触控端那颗 #fsRoundBtn 已与底部胶囊合并成右下角同一颗 #fsBtn（见文件开头） */
 
 /* 白噪音浮窗（v2.2.0）：液态玻璃——半透底 + 强模糊 + 顶部一道高光边。
    宽度按「四个预设排成一行」定：436px 时四颗等宽胶囊刚好不折行，
@@ -2115,11 +2035,10 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
    ========================================================== */
 
 /* 隐藏浮层同步 visibility，使内部控件退出 Tab 顺序 */
-#settings, #onboard, #ambientPanel, #modeBar, #fsBtn {
+#settings, #onboard, #ambientPanel, #modeBar {
   visibility: hidden;
 }
-#settings.show, #onboard.show, #ambientPanel.show,
-#modeBar.show, #fsBtn.show {
+#settings.show, #onboard.show, #ambientPanel.show, #modeBar.show {
   visibility: visible;
 }
 
@@ -2159,7 +2078,7 @@ input, textarea {
 .ambMasterVolRow span:last-child { width: 34px; text-align: right; color: var(--white-50); }
 
 /* 触摸设备：为纯 hover 交互提供替代入口（v1.7.0 重做）
-   - 模式栏 / 全屏按钮不再常驻：点顶部边缘唤出模式栏，点底部中间切换全屏（热区见 #topHotzone/#fsHotzone）
+   - 模式栏不常驻：点顶部边缘唤出（热区见 #topHotzone）；全屏按钮常驻右下角，直接点
    - 左右待办面板整体隐藏，待办在「设置 → 📅 日期待办 → 今日待办」中管理 */
 @media (hover: none) {
   .todoZone { display: none !important; }
@@ -2167,15 +2086,12 @@ input, textarea {
 }
 
 /* 触摸热区：仅触摸设备存在；层级低于 modeBar/ambientBtn，不挡它们的点击 */
-#topHotzone, #fsHotzone { display: none; }
+/* v2.4.2：底边全屏热区删掉了 —— 右下角按钮常驻，再铺一层隐形热区只会误触 */
+#topHotzone { display: none; }
 @media (hover: none) {
   #topHotzone {
     display: block; position: fixed; top: 0; left: 0; right: 0;
     height: 60px; z-index: 5;
-  }
-  #fsHotzone {
-    display: block; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
-    width: 52%; height: 64px; z-index: 5;
   }
   .bgCard .rm, .bgCard:hover .rm { display: flex !important; }
   #clock .hint { display: none; }
@@ -2218,12 +2134,6 @@ input, textarea {
    只在该字体下补足间距，其它字体保持原样。 */
 #clock.segFont #date { margin-bottom: 20px; }
 #clock.segFont #mottoWrap { margin-top: 12px; }
-@media (max-width: 768px) {
-  #countdownLine { font-size: 16px; margin-bottom: 8px; }
-  #clock #date { margin-bottom: 10px; }
-  #clock.segFont #date { margin-bottom: 18px; }
-  #clock.segFont #mottoWrap { margin-top: 10px; }
-}
 
 /* ===== v1.3.2：七段数码的「未点亮段」底层 ===== */
 #timeGhost {
@@ -2288,16 +2198,6 @@ html.seg-font .segOnly { display: flex; }
 }
 /* 数码管整体轻微收窄，接近真实七段管的竖长比例 */
 #time.segment { transform: scaleX(.94); transform-origin: center; }
-
-/* 小屏壁纸浮窗卡片宽度调大，避免缩略图过小 */
-@media (max-width: 520px) {
-  #bgDetailBox .bgCard { flex-basis: 46% }
-  #fontDetailBox .fdGrid { grid-template-columns: repeat(2, 1fr); }
-  /* 目标名称一行放不下，收窄输入框与两侧文字间距 */
-  .targetNameRow { gap: 6px }
-  .targetNameInput { width: 76px }
-  .targetAffix { font-size: 12px }
-}
 
 /* ===== 设置搜索（v1.12.0：默认收成圆钮，点开才展开成长条） =====
    头部改为「左圆钮 / 中间标题 / 右按钮」，标题绝对居中不受两侧宽度影响。 */
@@ -2420,28 +2320,6 @@ html.seg-font .segOnly { display: flex; }
   10%, 54%, 92% { box-shadow: 0 0 0 2px var(--color-accent); background-color: rgba(76, 175, 125, .07); }
   32%, 76% { box-shadow: 0 0 0 2px rgba(76, 175, 125, 0); background-color: rgba(76, 175, 125, 0); }
 }
-@media (max-width: 560px) {
-  .sHeader { gap: 9px; }
-  .sHeader h2 { font-size: 18px; }
-  /* 窄屏：默认 34px 圆钮；展开时整行铺开盖住标题与右侧按钮，收起后恢复「设置」居中 */
-  .sSearch { width: 34px; height: 34px; }
-  .sSearchToggle { width: 32px; height: 32px; }
-  .sSearch.expanded {
-    position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
-    width: auto; height: 36px; z-index: 8;
-    /* 纯色不透明：展开时整行盖住标题与按钮，不让他们淡淡透出来干扰输入 */
-    background: #161a21;
-  }
-  /* 版本号跟随窄屏内边距（左 16、底部落在安全区留白里） */
-  .ver { left: 16px; bottom: 6px; font-size: 9.5px; }
-  .credit { right: 16px; bottom: 6px; font-size: 9.5px; letter-spacing: .04em; }
-  .sSearchIcon { width: 15px; height: 15px; }
-  .sLink { padding: 0 11px; font-size: 13px; }
-  .srPath { display: none; }
-  /* 窄卡片里五个预设排一行，避免「4 + 1」那种落单的换行 */
-  .noisePresets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px }
-  .noisePresets .ambPresetBtn { font-size: 11px; padding: 7px 0 }
-}
 
 /* 秒数选项与预览：左侧一列两档按钮，右侧预览；关闭秒针时整块收起 */
 .secBody {
@@ -2460,11 +2338,6 @@ html.seg-font .segOnly { display: flex; }
   display: flex; align-items: center; justify-content: center;
 }
 
-@media (max-width: 560px) {
-  .secBody { gap: 8px; }
-  .secBody .posOpts { flex-basis: 96px; }
-}
-
 /* ===== v1.5.0：移动端排版 / 安全区 / PWA ===== */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
@@ -2479,13 +2352,12 @@ html.seg-font .segOnly { display: flex; }
 
 /* 刘海与 Home 指示条：靠边元素统一让位，避免被遮住或被系统手势误触 */
 #modeBar { top: calc(18px + var(--safe-top)); }
-#fsBtn { bottom: calc(22px + var(--safe-bottom)); }
-#ambientBtn {
-  left: calc(28px + var(--safe-left));
+#fsBtn {
+  right: calc(28px + var(--safe-right));
   bottom: calc(22px + var(--safe-bottom));
 }
-#fsRoundBtn {
-  right: calc(28px + var(--safe-right));
+#ambientBtn {
+  left: calc(28px + var(--safe-left));
   bottom: calc(22px + var(--safe-bottom));
 }
 #ambientPanel {
@@ -2515,65 +2387,6 @@ body {
    不用 dvh——键盘收起时 dvh 变化会反复触发重排动画。 */
 html.standalone, html.standalone body { height: calc(100vh + 1px); }
 html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
-
-/* 窄屏（手机竖屏）：面板与浮窗改为几乎全屏，底部留出安全区 */
-@media (max-width: 560px) {
-  #settingsBox {
-    width: 96vw; max-width: 96vw;
-    /* 固定高度：桌面用 100vh 兜底，移动端优先 dvh，切换分类不跳动 */
-    height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 16px);
-    height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
-    max-height: none;
-    /* 底部多留出左下角版本号小字的位置 */
-    padding: 18px 16px calc(24px + var(--safe-bottom));
-    border-radius: 20px;
-  }
-  #fontDetailBox, #bgDetailBox {
-    width: 94vw; max-width: 94vw;
-    max-height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 16px);
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
-    padding: 18px 16px calc(14px + var(--safe-bottom));
-  }
-  /* 白噪音面板：底部弹层，铺满可用宽度 */
-  #ambientPanel {
-    left: calc(10px + var(--safe-left));
-    right: calc(10px + var(--safe-right));
-    bottom: calc(62px + var(--safe-bottom));
-    width: auto; max-width: none;
-    padding: 16px;
-  }
-  /* 手机上四个预设依然要一行：留白再挤一档，别让「🌧️ 窗外细雨」溢出胶囊 */
-  #ambientPanel .ambPresets { gap: 4px }
-  #ambientPanel .ambPresetBtn { font-size: 11px; padding: 7px 0 }
-  /* 设置分类标签：四个标签强制一行并居中；safe center 保证小屏溢出时不裁掉第一个 */
-  .sTabs {
-    display: flex; flex-wrap: nowrap; gap: 3px;
-    justify-content: center; justify-content: safe center;
-    margin-bottom: 12px; padding-bottom: 8px;
-  }
-  .sTabBtn { flex: 0 0 auto; padding: 6px 5px; font-size: 12px; letter-spacing: -.01em; }
-  .sHeader { gap: 10px; }
-  #date { margin-bottom: 14px; }
-  /* 倒计时贴在数字上方，窄屏也只需 8px（字号由设置里的滑块决定） */
-  #countdownLine { margin-bottom: 8px; }
-  .sBody { padding-right: 0; }
-  /* 触屏上按钮最小点击面积 */
-  .posOpt, .particleOpt, .dpPill { min-height: 38px; }
-}
-
-/* 横屏矮屏：压缩纵向留白，保证时钟与设置都能放下 */
-@media (max-height: 500px) and (orientation: landscape) {
-  #clock { padding: 8px 16px; }
-  #date { margin-bottom: 8px; }
-  #countdownLine { margin-bottom: 10px; }
-  /* v1.9.2：JS 会给名句写内联 display:flex，需用 !important 才能保证矮屏真正隐藏 */
-  #mottoWrap { display: none !important; }
-  #settingsBox {
-    height: calc(100vh - var(--safe-top) - var(--safe-bottom) - 12px);
-    height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 12px);
-    max-height: none;
-  }
-}
 
 /* ===== v1.6.0：屏幕效果选项组 + 窗户雨滴画布 ===== */
 /* 与「秒数样式」同一套收起逻辑：关闭总开关时整块让位，不占高度 */
@@ -2696,7 +2509,7 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   .bgCard:hover { transform: none }
   .bgScrollArrow:hover { transform: translateY(-50%) }
   .calPopBtn:hover { transform: none; box-shadow: none }
-  #fsRoundBtn:hover, #fsBtn:hover, #clock:hover { transform: none }
+  #fsBtn:hover, #clock:hover { transform: none }
 }
 html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); color: #fff }
 
@@ -2716,17 +2529,12 @@ html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); co
 .chimeBtn:active,
 #ambientBtn:active,
 #fsBtn:active,
-#fsRoundBtn:active,
 .fdBtn:active {
   transform: scale(.97);
   transition-duration: .04s;
 }
-/* 底部全屏按钮靠 translateX(-50%) 居中：按下态只写 scale(.97) 会把这条居中
-   覆盖掉，按钮瞬间右移半个宽度（点下去就「卡一下」，click 也跟着落空）。
-   这里把居中一起带上。 */
-#fsBtn:active {
-  transform: translateX(-50%) scale(.97);
-}
+/* v2.4.2：全屏按钮已改成右下角圆形（不再靠 translateX(-50%) 居中），
+   按下态直接用上面那条统一的 scale(.97)，无需额外覆盖。 */
 
 /* ==========================================================
    v2.2.0：进入主界面后的功能提示（coach.js）
@@ -2747,7 +2555,8 @@ html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); co
   opacity: 1; visibility: visible; pointer-events: none;
   transition: opacity .28s ease;
 }
-/* 引导期间模式栏 / 全屏按钮强制常显：它们平时跟着鼠标隐显，圈不住 */
+/* 引导期间模式栏强制常显（它平时跟着鼠标隐显，圈不住）；全屏按钮平时只有 55% 透明度，
+   引导时提到满亮，高亮框才框得清楚 */
 html[data-coach="1"] #modeBar,
 html[data-coach="1"] #fsBtn {
   opacity: 1 !important; visibility: visible !important; pointer-events: auto !important;
@@ -2861,11 +2670,6 @@ html[data-coach="1"] #fsBtn.coachDrop { animation: coachRiseIn .46s var(--ease-o
 }
 .coachNext:hover { background: var(--color-accent) }
 .coachNext:active { transform: scale(.96) }
-@media (max-width: 560px) {
-  .coachTip { width: 260px; padding: 13px 15px 12px }
-  .coachTitle { font-size: 14.5px }
-  .coachText { font-size: 12px }
-}
 
 /* ==========================================================
    v2.3.0：点击微光脉冲（pulse.js）
@@ -3008,13 +2812,6 @@ body.cd-below #mottoWrap { top: calc(100% + var(--cd-gap, 40px)) }
 .taOk:hover { background: var(--color-accent) }
 .taOk:active { transform: scale(.96) }
 
-@media (max-width: 560px) {
-  .taPanel { width: calc(100vw - 32px); padding: 14px 15px 13px }
-  .taSideHint { display: none }
-  .stTodoHead { gap: 8px }
-  .stAddOpen { padding: 6px 10px }
-}
-
 /* v2.6.0：倒计时位置这一行回到「标题在左、两个胶囊在右」。
    原来是半宽卡片，横排放不下才改成上下两行；目标与待办整宽之后（v2.5.0）
    再竖排就白占一行高度，两个选项本来就该跟在标题右边。 */
@@ -3051,23 +2848,3 @@ body.cd-below #mottoWrap { top: calc(100% + var(--cd-gap, 40px)) }
   transform: rotate(45deg);
 }
 #tipBubble[data-below="1"]::after { top: auto; bottom: -3px }
-
-/* v2.3.0：窄屏单列复位。
-   这一条必须放在文件末尾 —— 上面那些 `#tab-backdrop > #xxx { grid-column: 2 }`
-   是 ID 选择器，权重和媒体查询里早先写的那份复位相同，写在后面才会生效。
-   不补这一段的话，手机上「目标与待办」会保留两列：左边目标卡被挤成
-   「目/标/名/称」一列一个字，右边的滑块直接顶出卡片。 */
-@media (max-width: 560px) {
-  #tab-backdrop { grid-template-columns: minmax(0, 1fr); }
-  #tab-backdrop > #bgGroup,
-  #tab-backdrop > #mottoGroup,
-  #tab-backdrop > #dimGroup,
-  #tab-backdrop > #blurGroup,
-  #tab-backdrop > #dateShowGroup,
-  #tab-backdrop > #fxGroup,
-  #tab-backdrop > #tapGroup { grid-column: 1; grid-row: auto; }
-  #tab-date-todo { grid-template-columns: minmax(0, 1fr); }
-  #tab-date-todo > #countdownGroup,
-  #tab-date-todo > #todoGroup,
-  #tab-date-todo > #todoListGroup { grid-column: 1; grid-row: auto; }
-}

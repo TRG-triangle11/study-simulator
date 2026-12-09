@@ -228,7 +228,7 @@
   }
 
   const initialSettings = Object.assign({
-    mode: 'clock', font: 'modern', size: 120, flip: true, segGhost: true,
+    mode: 'clock', font: 'modern', size: 120, flip: true, segGhost: true, clockGlass: false,
     bg: 'black', dim: 0.62, bgBlur: 0,
     showSec: true, secStyle: 'equal',
     showDate: true, dateSize: 22, dateSpacing: 0.22,
@@ -241,8 +241,8 @@
     tapFx: true, tapSize: 46,
     /* v2.3.0：待办新增弹窗记住上次放的位置，下次预选同一侧 */
     todoDefaultSide: 'L',
-    /* 倒计时字号：桌面默认 22、窄屏 16（与旧样式表一致），之后由滑块接管 */
-    countdownSize: (typeof window !== 'undefined' && window.innerWidth < 768) ? 16 : 22,
+    /* 倒计时字号：固定 22，之后由滑块接管（不再按窄屏分档） */
+    countdownSize: 22,
     soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
     targetTitle: '目标', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
@@ -1353,6 +1353,18 @@
     renderClockPreview();
   }
 
+  /* v2.4.2：时钟的玻璃数字框（默认关，保持原来那层实心暗底）。
+     玻璃只作用在「翻页时钟框」的三个数字框（#time.flip .tCell）上，
+     这里只管挂 class —— 位置、内边距、翻页分隔线全部交给 CSS，切换时数字不跳。 */
+  function applyClockGlass() {
+    const on = !!state.settings.clockGlass;
+    const clock = $('#clock');
+    if (clock) clock.classList.toggle('glass', on);
+    /* 设置里的常驻预览也要跟着变，否则打开开关却看不见任何区别 */
+    const prev = $('#clockPreview');
+    if (prev) prev.classList.toggle('glass', on);
+  }
+
   /* ===== 字号（监听器只绑定一次） ===== */
   let sizeBound = false;
 
@@ -1818,14 +1830,12 @@
   }
 
   /* ===== 日期与格式配置 ===== */
-  /* 日期字距（v2.3.0）：拖动时的即时预览与存盘后的重绘必须用同一个函数 ——
+  /* 日期字距（v2.3.0）：拖动时的即时预览与存盘后的重绘必须用同一个函数。
      原来 input 里直接写原始值、applyDate 里又夹一道「窄屏最多 0.1em」，
-     手机上拖着拖着就横向溢出，松手才跳回来。现在两边都走这里。 */
+     手机上拖着拖着就横向溢出，松手才跳回来。窄屏适配已整体移除，这里不再夹值。 */
   function dateSpacingEff(v) {
-    const sp = v === undefined
-      ? (state.settings.dateSpacing === undefined ? 0.22 : state.settings.dateSpacing)
-      : v;
-    return window.innerWidth < 560 ? Math.min(sp, 0.1) : sp;
+    if (v !== undefined) return v;
+    return state.settings.dateSpacing === undefined ? 0.22 : state.settings.dateSpacing;
   }
   function paintDateSpacing(sp) {
     const eff = dateSpacingEff(sp);
@@ -2351,6 +2361,8 @@
     $('#swMonthDay').checked = !!state.settings.showMonthDay;
     $('#swWeekday').checked = !!state.settings.showWeekday;
     $('#swFlip').checked = !!state.settings.flip;
+    if ($('#swClockGlass')) $('#swClockGlass').checked = !!state.settings.clockGlass;
+    applyClockGlass();
     if ($('#swSegGhost')) $('#swSegGhost').checked = state.settings.segGhost !== false;
     if ($('#swMotto')) $('#swMotto').checked = !!state.settings.showMotto;
     if ($('#swCountdown')) $('#swCountdown').checked = state.settings.showCountdown !== false;
@@ -2736,17 +2748,18 @@
       const nearTop = e.clientY < 75;
       if (nearTop) { modeBar.classList.add('show'); clearTimeout(modeBarTimer); }
       else if (!nearTop) modeBar.classList.remove('show');
-      const nearBottom = e.clientY > (window.innerHeight - 80);
-      const nearCenter = Math.abs(e.clientX - window.innerWidth / 2) < 260;
-      if (nearBottom && nearCenter) fsBtn.classList.add('show');
-      else fsBtn.classList.remove('show');
     });
   }
 
+  /* v2.4.2：右下角图标按钮 —— 全屏态只换图标与 aria-label（不挂 title，
+     悬停气泡在角落会挡视线），不参与布局变化 */
   function updateFsBtn() {
+    if (!fsBtn) return;
     const on = !!document.fullscreenElement;
-    fsBtn.textContent = on ? '退出全屏' : '全屏显示';
+    fsBtn.classList.toggle('on', on);
+    fsBtn.setAttribute('aria-label', on ? '退出全屏' : '全屏显示');
   }
+  updateFsBtn();
   fsBtn.addEventListener('click', () => {
     if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
@@ -2760,25 +2773,8 @@
 
   /* ===== 触摸设备交互（v1.7.0 / v1.7.2）=====
    * - 模式栏不常驻：点按屏幕顶部边缘临时唤出，2.6 秒后自动隐藏；
-   * - 右下角圆形全屏按钮 + 底部中央热区都可切换全屏；
-   * - 桌面鼠标逻辑（mousemove 感应 + fsBtn 悬浮按钮）完全不受影响。 */
-  const fsRoundBtn = $('#fsRoundBtn');
-  function updateFsRound() {
-    if (!fsRoundBtn) return;
-    const on = !!document.fullscreenElement;
-    fsRoundBtn.classList.toggle('on', on);
-    fsRoundBtn.title = on ? '退出全屏' : '全屏显示';
-    fsRoundBtn.setAttribute('aria-label', on ? '退出全屏' : '全屏显示');
-  }
+   * - 全屏直接用右下角那颗图标按钮（v2.4.2 起它常驻，不用再铺一层隐形热区）。 */
   if (TOUCH) {
-    const toggleFullscreen = () => {
-      if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
-      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
-    };
-    if (fsRoundBtn) {
-      fsRoundBtn.addEventListener('click', toggleFullscreen);
-      document.addEventListener('fullscreenchange', updateFsRound);
-    }
     const topZone = document.createElement('div');
     topZone.id = 'topHotzone';
     topZone.addEventListener('click', () => {
@@ -2786,11 +2782,7 @@
       clearTimeout(modeBarTimer);
       modeBarTimer = setTimeout(() => modeBar.classList.remove('show'), 2600);
     });
-    const fsZone = document.createElement('div');
-    fsZone.id = 'fsHotzone';
-    fsZone.addEventListener('click', toggleFullscreen);
     document.body.appendChild(topZone);
-    document.body.appendChild(fsZone);
   }
 
   /* ===== 鼠标空闲隐藏 ===== */
@@ -2967,6 +2959,10 @@
     });
     $('#swFlip').addEventListener('change', function () {
       state.settings.flip = this.checked; saveSettings(); applyFlip();
+    });
+    const swClockGlass = $('#swClockGlass');
+    if (swClockGlass) swClockGlass.addEventListener('change', function () {
+      state.settings.clockGlass = this.checked; saveSettings(); applyClockGlass();
     });
     const swSegGhost = $('#swSegGhost');
     if (swSegGhost) swSegGhost.addEventListener('change', function () {
@@ -3930,6 +3926,7 @@
        才应用，方案 B 的用户刷新后会看到倒计时还挂在日期下面 */
     applyCountdownPos();
     applyTapFx();
+    applyClockGlass();   // v2.4.2：玻璃数字框按存档摆好，刷新后不用先进一次设置
     startMottoRotation();   // 名句每 5 分钟自动翻页
     window.addEventListener('resize', () => {
       clearTimeout(relayoutTimer);

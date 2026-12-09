@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.4.1', () => assert.strictEqual(U.VERSION, '2.4.1'));
+check('版本号为 2.4.2', () => assert.strictEqual(U.VERSION, '2.4.2'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -238,7 +238,7 @@ check('v1.11.1：分栏紧凑排版 + 固定面板尺寸 + 番茄钟快速调整
   assert.ok(!css.includes('height: min(570px'), '仍残留 570px 固定上限');
   assert.ok(!/min-height: min\(500px/.test(css), '仍残留随内容变化的最小高度');
   assert.ok(/\.sBody \{[\s\S]*?overflow-y: auto;/.test(css), '内容区不能内部滚动');
-  assert.ok(css.includes('height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px)'), '移动端未固定高度');
+  assert.ok(!css.includes('max-width: 560px'), '还留着手机竖屏的面板规则');
   // v1.11.3：时长调整三角在时钟框内部（不再有浮在框外的长条）
   assert.ok(!html.includes('id="pomoBar"'), '残留框外调整条');
   ['hour', 'min', 'sec'].forEach((u) => {
@@ -547,8 +547,10 @@ check('v1.7.0：触摸端交互 + 设置内待办 + 字体子集', () => {
 
   // 触摸端：面板隐藏 + 热区逻辑；桌面 mousemove 逻辑保留
   assert.ok(css.includes('.todoZone { display: none !important; }'), '触摸端待办面板未隐藏');
-  assert.ok(css.includes('#topHotzone') && css.includes('#fsHotzone'), '缺少触摸热区样式');
-  assert.ok(app.includes("id = 'topHotzone'") && app.includes("id = 'fsHotzone'"), '触摸热区未创建');
+  assert.ok(css.includes('#topHotzone'), '缺少触摸顶部热区样式');
+  assert.ok(app.includes("id = 'topHotzone'"), '触摸顶部热区未创建');
+  /* v2.4.2：底边全屏热区删掉了 —— 右下角图标按钮常驻，隐形热区只会误触 */
+  assert.ok(!css.includes('#fsHotzone') && !app.includes("id = 'fsHotzone'"), '底边全屏热区还在（已不需要）');
   assert.ok(app.includes('document.addEventListener(\'mousemove\''), '桌面鼠标感应被误删');
   assert.ok(!/@media \(hover: none\) \{\s*body:not\([^)]*\) #modeBar/.test(css), '触摸端模式栏仍强制常显');
 
@@ -591,10 +593,13 @@ check('v1.7.2：PWA 黑边修复 + 按钮移位 + 数码管预览', () => {
   assert.ok(ambCss.includes('left: calc(28px + var(--safe-left'), '氛围按钮未移至左下');
   const panelCss = css.slice(css.indexOf('#ambientPanel {'), css.indexOf('#ambientPanel {') + 400);
   assert.ok(panelCss.includes('left: 28px'), '混音面板锚点未同步');
-  // 触摸端圆形全屏按钮
-  assert.ok(html.includes('id="fsRoundBtn"') && html.includes('icoExpand'), '缺少圆形全屏按钮');
-  assert.ok(css.includes('#fsRoundBtn.on .icoCompress'), '全屏态图标切换缺失');
-  assert.ok(app.includes('updateFsRound'), '全屏按钮状态未联动');
+  // 全屏按钮：右下角圆形图标按钮（桌面与触控共用一颗，v2.4.2 起）
+  assert.ok(/id="fsBtn"[^>]*aria-label="全屏显示"/.test(html) && html.includes('icoExpand'),
+    '缺少右下角圆形全屏按钮');
+  assert.ok(!html.includes('id="fsRoundBtn"'), '旧的触摸端圆形按钮还留着（已合并）');
+  assert.ok(css.includes('#fsBtn.on .icoCompress'), '全屏态图标切换缺失');
+  assert.ok(css.includes('right: calc(28px + var(--safe-right))'), '全屏按钮没有贴右下角');
+  assert.ok(app.includes('fsBtn.classList.toggle(\'on\', on)'), '全屏按钮状态未联动');
   // 数码管预览专项修正
   assert.ok(css.includes('.fdPre.segment'), '缺少数码管预览修正样式');
   assert.ok(app.includes("' segment'"), '预览未打 segment 类');
@@ -655,7 +660,7 @@ check('v1.9.2：名句脱离文档流，开关不影响时钟位置', () => {
   assert.ok(/top:\s*100%/.test(block), '名句未锚定在时钟下方');
   assert.ok(/translateX\(-50%\)/.test(block), '名句水平居中失效');
   assert.ok(!/#mottoWrap \{ margin-left: auto/.test(css), '旧的 auto margin 居中规则残留');
-  assert.ok(/#mottoWrap \{ display: none !important/.test(css), '横屏矮屏名句仍会溢出屏幕');
+  assert.ok(!/#mottoWrap \{ display: none !important/.test(css), '还留着矮屏隐藏名句的规则');
 });
 
 check('v1.9.2 补：Outfit 保留真无级连续滑块', () => {
@@ -739,7 +744,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 0px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.4.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.4.2', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -869,7 +874,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur, crop)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.4.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.4.2', '版本号未同步');
 });
 check('1.2 历史快照已移除（代码在 git 历史里）', () => {
   /* v2.4.0：项目约定「后续版本用 git tag，不再复制物理快照目录」。
@@ -1099,9 +1104,10 @@ check('v2.4.0 收尾：引导交接 / 关闭直接消失 / 全屏按下态 / 无
     '关闭动作还是靠指针滑过去点');
   assert.ok(!/at:\s*'#todoAddClose'/.test(coach), '关弹窗还在用指针');
   assert.ok(!/at:\s*'#sClose'/.test(coach), '关设置还在用指针');
-  /* 全屏按钮按下态必须带上 translateX(-50%)：否则按钮瞬间右移、click 落空 */
-  assert.ok(css.includes('#fsBtn:active {\n  transform: translateX(-50%) scale(.97);\n}'),
-    '全屏按钮按下时会被推到右边');
+  /* 全屏按钮改成右下角圆形后不再需要 translateX 居中补丁 */
+  assert.ok(!css.includes('translateX(-50%) scale(.97)'),
+    '全屏按钮还带着旧的居中补丁（已不需要）');
+  assert.ok(css.includes('#fsBtn:active,'), '全屏按钮没有统一的按下反馈');
   /* 设置打开时不再把主界面藏起来（用户明确不要这个效果） */
   assert.ok(!css.includes('data-settings-open') && !app.includes('data-settings-open'),
     '设置打开时又把主界面藏起来了');
@@ -2123,7 +2129,7 @@ check('v2.3.0：点击微光反馈取代游离萤火（不再有自己飘的光�
 
   /* 全屏按钮不画微光：进出全屏是整窗在变，视口一换光斑就落不到原处，
      过渡里会变成按钮旁边一颗孤零零的小点 */
-  assert.ok(pulse.includes("if (hit.id === 'fsBtn' || hit.id === 'fsRoundBtn') return;"),
+  assert.ok(pulse.includes("if (hit.id === 'fsBtn') return;"),
     '全屏按钮还会画点击微光（全屏过渡里会剩一颗小点）');
   assert.ok(pulse.includes('function clear()') && app.includes('TapPulse.clear()'),
     '进出全屏时没有清掉残留光斑');
@@ -2311,18 +2317,17 @@ check('v2.3.0：滑块圆点不再被裁成「底部切掉一块」', () => {
     '星期几的字距没跟着「字间距」滑块走');
 });
 
-check('v2.3.0：窄屏单列复位写在样式表末尾（ID 权重的坑）', () => {
-  const css = read('style.css');
-  const tail = css.slice(-1400);
-  assert.ok(tail.includes('@media (max-width: 560px)'), '文件末尾没有窄屏复位');
-  ['#tab-backdrop > #tapGroup', '#tab-backdrop > #dateShowGroup',
-    '#tab-date-todo > #countdownGroup', '#tab-date-todo > #todoListGroup'].forEach((sel) => {
-    assert.ok(tail.includes(sel), sel + ' 没有在文件末尾复位成单列');
-  });
-  assert.ok(tail.includes('grid-column: 1; grid-row: auto'), '复位没有把网格列收回第 1 列');
-  /* 这条复位必须晚于上面那些「整宽独占一行」的 ID 规则，否则权重相同、写了也白写 */
-  assert.ok(css.indexOf('@media (max-width: 560px)', css.length - 1400) > css.indexOf('#tab-backdrop > #tapGroup  { grid-column: 1 / -1'),
-    '窄屏复位写在整宽规则前面，会被盖掉');
+check('竖屏 / 窄屏适配整体移除，只维护横屏（电脑 / iPad 横放）', () => {
+  const css = read('style.css'), app = read('app.js');
+  assert.ok(!/@media[^{]*max-width/.test(css), '样式表里还留着 max-width 媒体查询');
+  assert.ok(!/@media[^{]*max-height/.test(css), '样式表里还留着 max-height 媒体查询');
+  assert.ok(!/@media[^{]*orientation/.test(css), '样式表里还留着 orientation 媒体查询');
+  assert.ok(!css.includes('grid-column: 1; grid-row: auto'), '还留着窄屏单列复位');
+  /* 触控设备的 hover 规则不属于竖屏，必须留着（iPad 横放也没有 hover） */
+  assert.ok(css.includes('@media (hover: none)'), '触控设备的 hover 规则被一起删掉了');
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'), '减少动态的规则被一起删掉了');
+  assert.ok(!app.includes('window.innerWidth < 768'), 'app.js 里还按 768 分档');
+  assert.ok(!app.includes('window.innerWidth < 560'), 'app.js 里还按 560 分档');
 });
 
 /* ===== v2.5.0：布局重排 / 圆角 tooltip / 词云分布 / 设置分类介绍 ===== */
@@ -2512,3 +2517,53 @@ check('v2.7.0：词云收尾补洞（空白处补小字 / 中字）', () => {
   assert.ok(intro.includes('gapW < base * 1.7'), '补洞阈值不对');
   assert.ok(intro.includes('base * rand(0.44, 0.68)'), '补的字号不是小字 / 中字');
 });
+
+check('v2.4.2：玻璃数字框（默认关 / 设置可切 / 只作用在三个数字框上）', () => {
+  const html = read('index.html'), css = read('style.css'), app = read('app.js');
+  assert.ok(html.includes('id="swClockGlass"'), '设置里缺少玻璃底板开关');
+  assert.ok(!/id="swClockGlass"[^>]*checked/.test(html), '玻璃底板开关默认被勾上（应保持原来的实心暗底）');
+  assert.ok(app.includes('clockGlass: false'), '玻璃底板默认值不是关闭');
+  assert.ok(app.includes('function applyClockGlass()') && app.includes("classList.toggle('glass'"),
+    '玻璃底板没有作用到时钟上');
+  assert.ok(app.includes("$('#swClockGlass')") && app.includes('state.settings.clockGlass = this.checked'),
+    '玻璃底板开关没有接线');
+  /* 玻璃只该落在「翻页时钟框」那三个数字框上，不是整块时钟卡片 */
+  const gs = css.indexOf('#clock.glass #time.flip .tCell,');
+  const glass = css.slice(gs, css.indexOf('}', gs) + 1);
+  assert.ok(glass.includes('backdrop-filter: blur(') && glass.includes('saturate('),
+    '玻璃没有用「模糊 + 高饱和」的液态玻璃材质');
+  assert.ok(glass.includes('inset 0 1px 0 rgba(255, 255, 255, .46)')
+    && glass.includes('border-top-color: rgba(255, 255, 255, .38)'),
+    '玻璃缺顶缘那道镜面高光（液态玻璃的关键）');
+  /* 框底那条细横线现在默认态也去掉了（只在玻璃态隐藏过，用户发现默认也有） */
+  assert.ok(!css.includes('#time.flip .tCell::before'),
+    '数字框底部那道细横线还在');
+  assert.ok(css.includes('#time.flip .tCell::after'), '中间那道翻页铰链线被一起删掉了（应保留）');
+  assert.ok(glass.indexOf('background-color') < glass.indexOf('background-image'),
+    '玻璃底色被 background 简写冲掉了');
+  assert.ok(glass.includes('0 12px 30px rgba(0, 0, 0, .26)'), '玻璃框缺浮起来的投影');
+  assert.ok(glass.includes('inset 0 -18px 26px -22px rgba(0, 0, 0, .52)'), '玻璃框缺底部的厚度内影');
+  /* 再透一档：底色越淡越通透，上下白色高光也跟着收，别又变成一根亮线 */
+  /* 接近清水的通透度：底色只剩一丝烟，模糊半径压到 8px 才透得出背后轮廓 */
+  assert.ok(glass.includes('background-color: rgba(10, 14, 20, .03)'), '玻璃底色不够透');
+  assert.ok(/blur\(\s*6px\s*\)/.test(glass), '模糊半径太大（会退回磨砂玻璃）');
+  assert.ok(glass.includes('rgba(255, 255, 255, .20) 0%') && glass.includes('rgba(255, 255, 255, .04)'),
+    '上下白色光晕太强（应减弱）');
+  /* 位置 / 内边距 / 翻页分隔线一律不动：开关一拨数字不能跳 */
+  assert.ok(!glass.includes('padding'), '玻璃改了内边距（切换时会顶动数字）');
+  assert.ok(!css.includes('#clock.glass::before'), '玻璃还画成整块卡片（应是三个数字框）');
+  assert.ok(!app.includes('--glass-top') && !app.includes('layoutClockGlass'),
+    '还留着整块卡片的测量逻辑（已不需要）');
+  assert.ok(!css.includes('#clock.glass:hover { transform: none'),
+    '时钟还在玻璃态下禁止缩放（现在玻璃在数字框上，不需要）');
+});
+
+check('v2.4.2：全屏后按钮隐去（悬停才浮现）', () => {
+  const css = read('style.css');
+  const on = css.slice(css.indexOf('#fsBtn.on {'), css.indexOf('#fsBtn.on {') + 320);
+  assert.ok(on.includes('opacity: 0 !important'), '全屏态按钮还常亮着（应隐去）');
+  const hover = css.slice(css.indexOf('#fsBtn.on:hover'), css.indexOf('#fsBtn.on:hover') + 160);
+  assert.ok(hover.includes('opacity: 1 !important'), '全屏态按钮悬停不浮现（找不到退出入口）');
+  assert.ok(!css.includes('#fsBtn.on { opacity: .9'), '旧的「全屏态 .9 亮度」还留着');
+});
+

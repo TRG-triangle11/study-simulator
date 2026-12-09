@@ -106,7 +106,7 @@
     if (!hit) return;
     /* 全屏按钮例外：进出全屏是整窗在变，视口一换这圈光就落不到原处，
        过渡里会变成按钮旁边一颗孤零零的小点。全屏本身就是最足的反馈。 */
-    if (hit.id === 'fsBtn' || hit.id === 'fsRoundBtn') return;
+    if (hit.id === 'fsBtn') return;
     fire(e.clientX, e.clientY);
   }
 
