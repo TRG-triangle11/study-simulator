@@ -1350,14 +1350,25 @@
     const m = state.settings.mode;
     const on = !!state.settings.flip || m === 'pomodoro' || m === 'stopwatch';
     elTime.classList.toggle('flip', on);
+    /* v2.4.2：玻璃只有「框」在的时候才有意义，翻页框一变就得跟着重算 */
+    applyClockGlass();
     renderClockPreview();
   }
 
-  /* v2.4.2：时钟的玻璃数字框（默认关，保持原来那层实心暗底）。
+  /* v2.4.2：时钟的玻璃效果（设置 → 字体 → 时钟框，默认关，保持原来那层实心暗底）。
      玻璃只作用在「翻页时钟框」的三个数字框（#time.flip .tCell）上，
-     这里只管挂 class —— 位置、内边距、翻页分隔线全部交给 CSS，切换时数字不跳。 */
+     这里只管挂 class —— 位置、内边距、翻页分隔线全部交给 CSS，切换时数字不跳。
+     开关跟着用户的「翻页时钟框」走：时钟框关掉时这一行变灰、玻璃一律不生效
+     （番茄钟 / 正计时的翻页框是强制开的，不能因此又亮出玻璃来）。 */
   function applyClockGlass() {
-    const on = !!state.settings.clockGlass;
+    const box = $('#swClockGlass');
+    const locked = !state.settings.flip;
+    if (box) {
+      box.disabled = locked;
+      const row = box.closest('.toggleRow');
+      if (row) row.classList.toggle('is-locked', locked);
+    }
+    const on = !!state.settings.clockGlass && !locked;
     const clock = $('#clock');
     if (clock) clock.classList.toggle('glass', on);
     /* 设置里的常驻预览也要跟着变，否则打开开关却看不见任何区别 */
@@ -1985,9 +1996,28 @@
     if (wrap) wrap.classList.remove('expanded');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
     if (settingsBox) settingsBox.classList.remove('searching');
+    if (settingsBox) settingsBox.classList.remove('search-open');
   }
 
   /* 设置搜索：跨分类查找设置项，点击结果直接跳到对应位置 */
+  /* 底栏圆钮（搜索 / 引导）的悬停停滞：移出后延迟一小会儿才收回，避免鼠标刚挪出一点
+     就闪回去；触控端没有 hover 直接跳过 */
+  function bindStickyHover(el, cls, delay) {
+    if (!el || !window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+    let t = 0;
+    const clear = () => { if (t) { clearTimeout(t); t = 0; } };
+    el.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      clear(); el.classList.add(cls);
+    });
+    el.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
+      clear();
+      t = setTimeout(() => { t = 0; el.classList.remove(cls); }, delay);
+    });
+    el.addEventListener('click', () => { clear(); el.classList.remove(cls); }, true);
+  }
+
   function initSettingsSearch() {
     const input = $('#settingsSearch');
     const clearBtn = $('#settingsSearchClear');
@@ -2273,20 +2303,34 @@
       setActive(0);
     }
 
-    /* v1.12.0：左侧圆钮点一下展开成长条；再点一下（无内容时）或空输入失焦后收回 */
+    /* v2.4.3：圆钮点一下展开成占满底栏宽度的长条；再点一下（无内容时）或空输入失焦后收回。
+       展开时给 #settingsBox 加 search-open：右侧引导钮与选类胶囊淡出让位（见 style.css）。 */
     const wrap = $('#sSearchWrap');
     const toggle = $('#sSearchToggle');
+    const expandSearch = () => {
+      wrap.classList.add('expanded');
+      if (settingsBox) settingsBox.classList.add('search-open');
+      toggle.setAttribute('aria-expanded', 'true');
+      input.focus();
+    };
     if (toggle && wrap) {
       toggle.addEventListener('click', () => {
         if (wrap.classList.contains('expanded')) {
           if (input.value) input.focus();
           else { clearSearch(); input.blur(); }
         } else {
-          wrap.classList.add('expanded');
-          toggle.setAttribute('aria-expanded', 'true');
-          input.focus();
+          expandSearch();
         }
       });
+      /* 悬停展开时点在「搜索」文字上也要能展开 */
+      wrap.addEventListener('click', (e) => {
+        if (wrap.classList.contains('expanded')) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('#sSearchToggle')) return;
+        expandSearch();
+      });
+      /* 悬停停滞：指针移出圆钮（含 9px 隐形热区）后延迟 240ms 才收回，擦边不闪回 */
+      bindStickyHover(wrap, 'is-peek', 240);
     }
     input.addEventListener('blur', () => {
       setTimeout(() => {
@@ -2339,6 +2383,30 @@
 
   function initSettingsTabs() {
     const tabBtns = document.querySelectorAll('.sTabBtn');
+    const titleEl = document.querySelector('.sTitle h2');
+    /* 顶部标题跟随当前分类：字体设置 / 外观设置 / 专注设置 / 目标与待办设置；关于页就叫「关于」 */
+    const TAB_TITLES = {
+      appearance: '字体设置', backdrop: '外观设置', focus: '专注设置',
+      'date-todo': '目标与待办设置', about: '关于'
+    };
+    const titlePill = titleEl ? titleEl.closest('.sTitle') : null;
+    const setTabTitle = (tab) => {
+      if (!titleEl) return;
+      const next = TAB_TITLES[tab] || '设置';
+      const changed = titleEl.textContent !== next;
+      titleEl.textContent = next;
+      /* 切分类时标题胶囊做一次弹性回弹（面板打开着才播，初始化那次不弹）；
+         用 CSS 关键帧 .is-pop（和悬停的 transform 过渡同一套曲线），减少动效偏好跳过 */
+      const panel = document.getElementById('settings');
+      if (changed && titlePill && panel && panel.classList.contains('show') &&
+          !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        titlePill.classList.remove('is-pop');
+        void titlePill.offsetWidth; /* 强制回流：连续切换分类也能重新起播 */
+        titlePill.classList.add('is-pop');
+      }
+    };
+    const activeTab = document.querySelector('.sTabBtn.active');
+    if (activeTab) setTabTitle(activeTab.dataset.tab);
     tabBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         tabBtns.forEach((b) => b.classList.remove('active'));
@@ -2346,12 +2414,264 @@
         const dpPopover = $('#datePickerPopover');
         if (dpPopover) dpPopover.classList.remove('show');
         btn.classList.add('active');
+        setTabTitle(btn.dataset.tab);
         const targetPane = $(`#tab-${btn.dataset.tab}`);
         if (targetPane) targetPane.classList.add('active');
         /* v1.11.1：预览块在其它页时是隐藏的（宽度为 0），回到本页要按实际宽度重算字号 */
         if (btn.dataset.tab === 'appearance') renderClockPreview();
       });
     });
+    /* 选类栏弹性引擎（2026-12-17 晚定稿：更稳、不滑手）：
+       仍是仿 macOS Dock 的「指针邻近放大」——每颗按钮两根弹簧（open 展开度 / hot 邻近度）
+       逐帧积分、逐帧写样式，但整体放慢加重阻尼：
+       - 物理：刚度降下来、阻尼比提到 ≈0.82，只留一点点回弹，不再像泥鳅一样一碰就窜；
+       - 鼓包 / 上浮 / 图标放大 / 胶囊缩放都收小，按钮不再在指针下乱晃；
+       - 停滞性：指针要移出胶囊外扩 26px 的响应区才计时，240ms 后才收起；擦边时
+         当前高亮按钮也有 ±10px 保持区，不来回跳（解决「挪出一点点就收回去」）；
+       - 触控端不启用（保持 @media (hover:none) 的常显布局）；减少动效偏好直接到位。 */
+    const initTabsSpring = (el, btns) => {
+      if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const sideL = document.querySelector('.sDock > .sSearch');
+      const sideR = document.querySelector('.sDock > .sGuide');
+      const items = [...btns].map((btn) => ({
+        btn,
+        ic: btn.querySelector('.sTabIc'),
+        label: btn.querySelector('.sTabLabel'),
+        open: { x: 0, v: 0 },
+        hot: { x: 0, v: 0 },
+        lw: 0, cx: 0, l: 0, r: 0, t: 0, b: 0
+      }));
+      const SIGMA = 58;          // 邻近感应半径：高斯 σ（px），收小一点，减少隔壁乱晃
+      const BULGE = 6;            // 指针压着的按钮每侧额外鼓出（px）
+      const LIFT = 1;             // 上浮（px）
+      const PAD0 = 8.5, PAD1 = 8.5, GAP = 4;
+      const HOLD_MS = 240;        // 离开响应区后胶囊保持展开的停滞时间（ms）
+      const EXIT_PAD = 26;        // 响应区：胶囊外扩 26px 内仍算「还在底栏上」
+      const HOT_PAD_X = 10, HOT_PAD_Y = 12; // 当前高亮按钮的保持边距（擦边不换）
+      let inside = false, px = 0, py = 0, kbFocus = false, focusBtn = null, raf = 0, lastT = 0;
+      let leaveTimer = 0, hotEl = null, shownScale = '';
+
+      /* 量每颗文字的自然宽度（JS 驱动后不再用 width:auto 过渡，必须拿到像素值） */
+      const measure = () => {
+        items.forEach((it) => {
+          if (!it.label) return;
+          const w0 = it.label.style.width, m0 = it.label.style.marginLeft;
+          it.label.style.width = 'auto';
+          it.label.style.marginLeft = '0px';
+          it.lw = it.label.getBoundingClientRect().width || 0;
+          it.label.style.width = w0;
+          it.label.style.marginLeft = m0;
+        });
+      };
+      const snap = (s, target) => { s.x = target; s.v = 0; };
+      const step = (s, target, k, zeta, dt) => {
+        const c = 2 * zeta * Math.sqrt(k);
+        s.v += ((target - s.x) * k - c * s.v) * dt;
+        s.x += s.v * dt;
+      };
+      const apply = () => {
+        let sum = 0;
+        items.forEach((it) => {
+          const oo = Math.max(0, Math.min(1.1, it.open.x));
+          const h = Math.max(0, Math.min(1.08, it.hot.x));
+          sum += oo;
+          const pad = PAD0 + (PAD1 - PAD0) * oo + BULGE * h;
+          const lw = it.lw * oo;
+          const op = Math.max(0, Math.min(1, (oo - 0.22) / 0.5));
+          it.btn.style.padding = `0 ${pad.toFixed(2)}px`;
+          it.btn.style.translate = `0 ${(-LIFT * h).toFixed(2)}px`;
+          if (it.label) {
+            it.label.style.width = `${lw.toFixed(2)}px`;
+            it.label.style.marginLeft = `${(GAP * oo).toFixed(2)}px`;
+            it.label.style.opacity = op.toFixed(3);
+            it.label.style.transform = `translateX(${((1 - Math.min(1, oo)) * -6).toFixed(2)}px)`;
+          }
+          if (it.ic) it.ic.style.transform = `scale(${(1 + 0.12 * h).toFixed(3)})`;
+        });
+        /* 胶囊整体弹性：平均展开度过冲（>1）时极轻微放大；收起过程不缩，静止时恒为 1 */
+        const avg = sum / items.length;
+        const sc = (1 + Math.max(0, avg - 1) * 0.14).toFixed(4);
+        if (sc !== shownScale) { shownScale = sc; el.style.scale = sc; }
+        /* 胶囊展开变宽时把两侧圆钮对称推开（半宽），避免胶囊盖到搜索 / 引导钮上；
+           收起后归零，圆钮回到舞台两端 */
+        const extra = Math.max(0, el.offsetWidth - restW);
+        const push = (extra / 2).toFixed(2);
+        if (sideL) sideL.style.translate = extra > 0.1 ? (-extra / 2).toFixed(2) + 'px 0' : '';
+        if (sideR) sideR.style.translate = extra > 0.1 ? push + 'px 0' : '';
+      };
+      const readRects = () => {
+        items.forEach((it) => {
+          const r = it.btn.getBoundingClientRect();
+          it.l = r.left; it.r = r.right; it.t = r.top; it.b = r.bottom;
+          it.cx = r.left + r.width / 2;
+        });
+      };
+      const updateHot = () => {
+        let found = null;
+        if (inside) {
+          /* 先看当前高亮是否还在扩大后的保持区里（±10px / ±12px）——在就不换，擦边不跳 */
+          const cur = hotEl ? items.find((it) => it.btn === hotEl) : null;
+          if (cur && px >= cur.l - HOT_PAD_X && px <= cur.r + HOT_PAD_X &&
+              py >= cur.t - HOT_PAD_Y && py <= cur.b + HOT_PAD_Y) {
+            found = cur.btn;
+          } else {
+            let best = Infinity;
+            items.forEach((it) => {
+              if (px >= it.l - 8 && px <= it.r + 8 && py >= it.t - HOT_PAD_Y && py <= it.b + HOT_PAD_Y) {
+                const d = Math.abs(px - it.cx);
+                if (d < best) { best = d; found = it.btn; }
+              }
+            });
+            if (!found) {
+              items.forEach((it) => {
+                const d = Math.abs(px - it.cx);
+                if (d < (it.r - it.l) / 2 + 12 && d < best) { best = d; found = it.btn; }
+              });
+            }
+            /* 停滞：指针暂时滑到按钮外（仍在响应区里）也保持当前这颗展开，
+               直到离开响应区计时结束才一起收起 */
+            if (!found && cur) found = cur.btn;
+          }
+        }
+        if (found !== hotEl) {
+          if (hotEl) hotEl.classList.remove('is-hot');
+          hotEl = found;
+          if (hotEl) hotEl.classList.add('is-hot');
+        }
+      };
+      /* 每颗按钮的展开目标：只展开指针压着的那一颗（键盘聚焦同理）。
+         只展开一颗时，被展开那颗的中心天然不动（胶囊居中、宽度向两侧各长一半，
+         按钮向右长出的那半正好抵消），指针不会从目标按钮上滑走；其余按钮只留小鼓包 */
+      const openFor = (it) => ((inside && hotEl === it.btn) || (kbFocus && focusBtn === it.btn)) ? 1 : 0;
+      const targetOf = (it) => (inside ? Math.exp(-((px - it.cx) ** 2) / (SIGMA * SIGMA)) : 0);
+      const tick = (now) => {
+        raf = 0;
+        const dt = Math.min(0.032, Math.max(0.001, (now - lastT) / 1000));
+        lastT = now;
+        updateHot();
+        let moving = false;
+        items.forEach((it) => {
+          const q = targetOf(it);
+          const openTarget = openFor(it);
+          if (reduce) {
+            snap(it.open, openTarget); snap(it.hot, q);
+          } else {
+            /* 阻尼加重、刚度放低：展开稳而慢一点，只留一点点回弹，不再一碰就窜 */
+            step(it.open, openTarget, 130 + 70 * q, 0.82, dt);
+            step(it.hot, q, 170, 0.85, dt);
+            if (Math.abs(it.open.x - openTarget) + Math.abs(it.open.v) > 0.0016 ||
+                Math.abs(it.hot.x - q) + Math.abs(it.hot.v) > 0.0016) moving = true;
+          }
+        });
+        apply();
+        readRects();
+        if (moving && !reduce) {
+          raf = requestAnimationFrame(tick);
+        } else {
+          /* 收尾：按到目标值再写一遍并停表，之后只在指针移动 / 进出 / 聚焦 / 缩放时唤醒 */
+          items.forEach((it) => { snap(it.open, openFor(it)); snap(it.hot, targetOf(it)); });
+          apply();
+          readRects();
+        }
+      };
+      const wake = () => {
+        if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); }
+      };
+      measure();
+      readRects();
+      const restW = el.offsetWidth || 222;
+      /* 底栏里搜索钮展开 / 收起会让选类胶囊整体平移，位置变了要立刻重读矩形，
+         否则指针高亮和鼓包还按旧位置算 */
+      const searchWrap = document.getElementById('sSearchWrap');
+      if (window.ResizeObserver && searchWrap) {
+        new ResizeObserver(() => { readRects(); wake(); }).observe(searchWrap);
+      }
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); wake(); });
+      window.addEventListener('resize', () => { measure(); wake(); });
+      /* 响应区：胶囊外扩 EXIT_PAD，指针在区内保持展开；出区后停 HOLD_MS 才收起 */
+      const nearTabs = () => {
+        const r = el.getBoundingClientRect();
+        return px >= r.left - EXIT_PAD && px <= r.right + EXIT_PAD &&
+               py >= r.top - EXIT_PAD && py <= r.bottom + EXIT_PAD;
+      };
+      const clearLeave = () => { if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = 0; } };
+      const scheduleLeave = () => {
+        if (leaveTimer) return;
+        leaveTimer = setTimeout(() => {
+          leaveTimer = 0;
+          if (inside) { inside = false; wake(); }
+        }, HOLD_MS);
+      };
+      const track = (e) => {
+        if (e.pointerType === 'touch') return;
+        px = e.clientX; py = e.clientY;
+        if (e.type === 'pointerenter') {
+          /* 指针从搜索钮挪到选类栏上：立刻收起搜索的悬停弹出，别和胶囊展开叠在一起 */
+          if (sideL && sideL.classList.contains('is-peek')) sideL.classList.remove('is-peek');
+          inside = true; clearLeave(); wake(); return;
+        }
+        if (!inside) return;
+        if (nearTabs()) clearLeave(); else scheduleLeave();
+        wake();
+      };
+      el.addEventListener('pointerenter', track);
+      el.addEventListener('pointerleave', track);
+      document.addEventListener('pointermove', track);
+      document.documentElement.addEventListener('mouseleave', () => {
+        clearLeave();
+        if (inside) { inside = false; wake(); }
+      });
+      el.addEventListener('focusin', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('.sTabBtn') : null;
+        if (b && b.matches(':focus-visible')) { kbFocus = true; focusBtn = b; wake(); }
+      });
+      el.addEventListener('focusout', () => { if (kbFocus) { kbFocus = false; focusBtn = null; wake(); } });
+      /* 面板关掉时指针不一定触发 pointerleave（面板变 opacity:0 + pointer-events:none） */
+      const settingsEl = document.getElementById('settings');
+      if (settingsEl && window.MutationObserver) {
+        new MutationObserver(() => {
+          if (!settingsEl.classList.contains('show') && (inside || kbFocus)) {
+            clearLeave(); inside = false; kbFocus = false; focusBtn = null; wake();
+          }
+        }).observe(settingsEl, { attributes: true, attributeFilter: ['class'] });
+      }
+    };
+    const tabsEl = document.querySelector('.sTabs');
+    if (tabsEl) initTabsSpring(tabsEl, tabBtns);
+
+    /* 底栏舞台尺寸：三块都绝对定位，--dock-w / --dock-h 由这里按实际内容算好写入
+       （搜索点击展开时宽度直接取 --dock-w，正好占满整条底栏长度）。
+       桌面端胶囊宽度用 min-width 公式算常态值，指针悬停展开中也保持稳定；
+       触控端文字常显、没有悬停展开，直接量实际宽度。 */
+    const dockEl = document.querySelector('.sDock');
+    const syncDockSize = () => {
+      if (!dockEl || !tabsEl || !tabBtns.length || typeof getComputedStyle !== 'function') return;
+      const cs = getComputedStyle(dockEl);
+      const side = parseFloat(cs.getPropertyValue('--side')) || 42;
+      const gap = parseFloat(cs.getPropertyValue('--gap')) || 10;
+      const touch = window.matchMedia && window.matchMedia('(hover: none)').matches;
+      let tabsW, dockW;
+      if (touch) {
+        tabsW = tabsEl.offsetWidth;
+        const guideEl = dockEl.querySelector('.sGuide');
+        const guideW = guideEl ? guideEl.offsetWidth : side;
+        dockW = side + gap + tabsW + gap + guideW;
+      } else {
+        const tcs = getComputedStyle(tabsEl);
+        const pad = (parseFloat(tcs.paddingLeft) || 0) + (parseFloat(tcs.paddingRight) || 0)
+          + (parseFloat(tcs.borderLeftWidth) || 0) + (parseFloat(tcs.borderRightWidth) || 0);
+        const bgap = parseFloat(tcs.columnGap) || 0;
+        const minw = parseFloat(getComputedStyle(tabBtns[0]).minWidth) || side;
+        tabsW = pad + tabBtns.length * minw + (tabBtns.length - 1) * bgap;
+        dockW = side * 2 + gap * 2 + tabsW;
+      }
+      dockEl.style.setProperty('--dock-w', dockW.toFixed(1) + 'px');
+      if (tabsEl.offsetHeight) dockEl.style.setProperty('--dock-h', tabsEl.offsetHeight + 'px');
+    };
+    syncDockSize();
+    window.addEventListener('resize', syncDockSize);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncDockSize);
   }
 
   function refreshSettings() {
@@ -2421,8 +2741,8 @@
     renderRemind('L'); renderRemind('R');
     applyDate(); applyMottoSetting(); updateVisibility(); updateDbHint();
     applyScreenFx();
-    /* v1.11.4：左下角的版本号直接取 util.js 的 VERSION，避免三处手改时对不上 */
-    const verEl = $('#verText');
+    /* v2.4.2（辰笺）：版本号集中到「设置 → 关于」，取 util.js 的 VERSION 避免手改对不上 */
+    const verEl = $('#aboutVer');
     if (verEl && U.VERSION) verEl.textContent = 'v' + U.VERSION;
   }
 
@@ -2851,7 +3171,16 @@
     let seen = false;
     try { seen = localStorage.getItem(OBKEY) === '1'; } catch (e) {}
     const reopenBtn = $('#obReopen');
-    if (reopenBtn) reopenBtn.addEventListener('click', showOnboard);
+    if (reopenBtn) {
+      reopenBtn.addEventListener('click', (e) => {
+        /* 鼠标点完立刻失焦：引导层关掉后按钮还留着焦点，之后一按键盘（Esc / 空格 / 方向键）
+           就会命中 :focus-visible 冒出焦点环（就是那个「概率出现的绿色包裹」）；
+           键盘触发的 click（detail === 0）保留焦点，不影响键盘导航 */
+        if (e.detail > 0) reopenBtn.blur();
+        showOnboard();
+      });
+    }
+    bindStickyHover(reopenBtn, 'is-peek', 240);
     document.addEventListener('study:intro-done', openTour);
     document.addEventListener('study:tour-done', showWelcome);
     /* 欢迎页没有按钮：intro.js 定格 3 秒后派发这个事件，自动进主界面。
@@ -2920,16 +3249,27 @@
       btn.addEventListener('click', () => setMode(btn.dataset.mode));
     });
 
-    timerToggleBtn.addEventListener('click', () => {
+    /* v2.4.2：这三个按钮点下去会重绘自己的图标与文字（innerHTML 换掉），
+       冒泡到 #clock 时 e.target 已经不在文档里，closest('#timerControls') 找不到祖先 →
+       被当成「点了时钟」又弹一次设置。这里直接截断冒泡，别指望下游的 closest。 */
+    timerToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (state.settings.mode === 'pomodoro') togglePomodoro();
       if (state.settings.mode === 'stopwatch') toggleStopwatch();
     });
-    timerResetBtn.addEventListener('click', () => {
+    timerResetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (state.settings.mode === 'pomodoro') resetPomodoro();
       if (state.settings.mode === 'stopwatch') resetStopwatch();
     });
-    timerSkipBtn.addEventListener('click', skipPomodoroStage);
-    if (mottoWrap) mottoWrap.addEventListener('click', showNextMotto);
+    timerSkipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      skipPomodoroStage();
+    });
+    if (mottoWrap) mottoWrap.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showNextMotto();
+    });
 
     elClock.addEventListener('click', (e) => {
       if (e.target.closest('#timerControls') || e.target.closest('#mottoWrap')
@@ -3314,7 +3654,7 @@
   }
 
   /* ===== 白噪音：功能开关 + 混音台 =====
-     v2.2.0：只剩真实录音，音轨扩到 18 条 / 5 个分类，雨声与行走带子选项。
+     v2.2.0：只剩真实录音，音轨扩到 17 条 / 5 个分类，雨声带子选项。
      两处 UI（左下浮窗、设置 → 专注）共用同一套构建逻辑与同一份状态。 */
   let ambientSync = null;
 
@@ -3417,7 +3757,9 @@
       row.appendChild(lbl); row.appendChild(slider); row.appendChild(val);
       item.appendChild(row);
 
-      /* 子选项：雨声 9 种、行走 2 种 */
+      /* 子选项：目前只有雨声 9 种。
+         以前是 5 列文字胶囊，九个挤成 5+4 两排读不清；现在是一排「圆圈图标 + 下面小字」，
+         图标见 ambient.js 里每个 variant 的 icon 字段。 */
       if (tr.variants) {
         const vars = document.createElement('div');
         vars.className = 'ambVars';
@@ -3426,9 +3768,11 @@
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'ambVar' + (st.variants[key] === v.id ? ' active' : '');
-          b.textContent = v.name;
           b.dataset.variant = v.id;
+          b.setAttribute('aria-label', tr.name + '·' + v.name);
           b.setAttribute('aria-pressed', st.variants[key] === v.id ? 'true' : 'false');
+          b.innerHTML = '<span class="vIc">' + (v.icon ? U.icon(v.icon) : '') + '</span>'
+            + '<span class="vName">' + v.name + '</span>';
           b.addEventListener('click', function () {
             if (A.setVariant(key, v.id)) syncAll();
           });
@@ -3926,7 +4270,7 @@
        才应用，方案 B 的用户刷新后会看到倒计时还挂在日期下面 */
     applyCountdownPos();
     applyTapFx();
-    applyClockGlass();   // v2.4.2：玻璃数字框按存档摆好，刷新后不用先进一次设置
+    applyClockGlass();   // v2.4.2：玻璃效果按存档摆好，刷新后不用先进一次设置
     startMottoRotation();   // 名句每 5 分钟自动翻页
     window.addEventListener('resize', () => {
       clearTimeout(relayoutTimer);

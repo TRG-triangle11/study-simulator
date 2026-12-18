@@ -10,7 +10,7 @@
  *      这一级保证双击 index.html 也出真声）
  *
  * 设计要点：
- *   - 18 条混音轨按 5 个分类摆放；雨声 / 行走带「子选项」，切换时新旧音源交叉淡化
+ *   - 17 条混音轨按 5 个分类摆放；雨声带「子选项」，切换时新旧音源交叉淡化
  *   - 录音没下完时先记「载入中」，到位了自动接上；暂停再播从原位置续上
  *   - 主输出串一级压限器，多轨叠加不削波
  *   - 「功能开关」与「正在播放」仍是两个状态：打开功能只放出入口，不出声
@@ -24,7 +24,7 @@
 
   /* ===== 音源目录 =====
      cat 决定它出现在浮窗 / 设置的哪个分类页；
-     variants 表示这条轨有子选项（雨声 9 种、行走 2 种），切换只换音源不动音量。 */
+     variants 表示这条轨有子选项（目前只有雨声 9 种），切换只换音源不动音量。 */
   const CATS = [
     { id: 'base',   name: '底噪' },
     { id: 'rain',   name: '雨声' },
@@ -54,15 +54,16 @@
     rain: {
       cat: 'rain', name: '雨声', icon: '🌧️',
       variants: [
-        { id: 'window',   name: '窗外', src: 'audio/rain/rain-on-window.mp3' },
-        { id: 'light',    name: '小雨', src: 'audio/rain/light-rain.mp3' },
-        { id: 'heavy',    name: '大雨', src: 'audio/rain/heavy-rain.mp3' },
-        { id: 'glass',    name: '打窗', src: 'audio/rain/heavy-rain-on-glass.mp3' },
-        { id: 'eaves',    name: '屋檐', src: 'audio/rain/rain-on-eaves.mp3' },
-        { id: 'umbrella', name: '伞上', src: 'audio/rain/rain-on-umbrella.mp3' },
-        { id: 'tent',     name: '帐篷', src: 'audio/rain/rain-on-tent.mp3' },
-        { id: 'leaves',   name: '叶上', src: 'audio/rain/rain-on-leaves.mp3' },
-        { id: 'thunder',  name: '雷雨', src: 'audio/rain/thunder.mp3' }
+        /* icon 是子选项按钮上的圆圈图标（util.js 的 ICONS 里那一批线条图形） */
+        { id: 'window',   icon: 'window',   name: '窗外', src: 'audio/rain/rain-on-window.mp3' },
+        { id: 'light',    icon: 'rainL',    name: '小雨', src: 'audio/rain/light-rain.mp3' },
+        { id: 'heavy',    icon: 'rainH',    name: '大雨', src: 'audio/rain/heavy-rain.mp3' },
+        { id: 'glass',    icon: 'pane',     name: '打窗', src: 'audio/rain/heavy-rain-on-glass.mp3' },
+        { id: 'eaves',    icon: 'eaves',    name: '屋檐', src: 'audio/rain/rain-on-eaves.mp3' },
+        { id: 'umbrella', icon: 'umbrella', name: '伞上', src: 'audio/rain/rain-on-umbrella.mp3' },
+        { id: 'tent',     icon: 'tent',     name: '帐篷', src: 'audio/rain/rain-on-tent.mp3' },
+        { id: 'leaves',   icon: 'leaf',     name: '叶上', src: 'audio/rain/rain-on-leaves.mp3' },
+        { id: 'thunder',  icon: 'bolt',     name: '雷雨', src: 'audio/rain/thunder.mp3' }
       ]
     },
 
@@ -107,13 +108,6 @@
       cat: 'wild', name: '雪', icon: '❄️',
       src: 'audio/nature/walk-in-snow.mp3'
     },
-    walk: {
-      cat: 'wild', name: '行走', icon: '👣',
-      variants: [
-        { id: 'leaves', name: '落叶', src: 'audio/nature/walk-on-leaves.mp3' },
-        { id: 'gravel', name: '碎石', src: 'audio/nature/walk-on-gravel.mp3' }
-      ]
-    },
 
     library: {
       cat: 'place', name: '图书馆', icon: '📚',
@@ -129,10 +123,10 @@
     white: 0, fan: 0, clock: 0, chimes: 0,
     rain: 60,
     river: 0, lake: 0, waves: 0, campfire: 0, wind: 0, howl: 0,
-    field: 0, jungle: 0, droplets: 0, snow: 0, walk: 0,
+    field: 0, jungle: 0, droplets: 0, snow: 0,
     library: 0, road: 0
   };
-  const DEFAULT_VARIANTS = { rain: 'window', walk: 'leaves' };
+  const DEFAULT_VARIANTS = { rain: 'window' };
 
   /* 旧版的两条合成轨：迁移到对应的真实录音，音量带过去 */
   const LEGACY_KEYS = { fire: 'campfire', night: 'wind' };

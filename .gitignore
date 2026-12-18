@@ -10,6 +10,16 @@ desktop.ini
 *.swp
 node_modules/
 
+# 设计试验（Apple HIG 版）：独立目录，随时可整块删掉，不纳入主版本
+apple-edition/
+
+# 本地设计台（仅自己使用，不随站点发布 / 不上 GitHub Pages）
+studio.html
+studio/
+studio-server.js
+studio-draft.json
+studio.bat
+
 # 说明：
 # assets/ 是项目交付资源，需要纳入版本管理，故不忽略。
 # 历史版本用 git tag 标记，不再复制物理快照目录（v2.4.0 已删除 history/1.2，代码仍在 git 历史里）。

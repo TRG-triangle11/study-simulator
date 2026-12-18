@@ -1,7 +1,7 @@
 {
-  "name": "自习模拟器",
-  "short_name": "自习模拟器",
-  "description": "沉浸式自习专注时钟：番茄钟、正计时、目标倒数、白噪音与玻璃雨滴。",
+  "name": "辰笺 · 自习时钟",
+  "short_name": "辰笺",
+  "description": "辰笺 · 自习时钟｜专注当下，静候时辰。沉浸式自习专注时钟：番茄钟、正计时、目标倒数、白噪音与窗户雨滴。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./index.html",

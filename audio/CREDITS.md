@@ -4,7 +4,7 @@
 v2.4.0 起程序合成的噪声引擎已整条删除，没有任何「文件缺席时自动合成」的兜底——
 录音拿不到就安静，不再用噪声伪装。
 
-## 入库清单（27 条，约 27 MB）
+## 入库清单（25 条，约 25 MB）
 
 全部为 44.1 kHz / 立体声 / 128→96 kbps 的 mp3，统一约 **−22 LUFS**、峰值 ≤ −1.5 dBFS。
 时长是转码后的实际长度；体积按 96 kbps 计。
@@ -34,8 +34,6 @@ v2.4.0 起程序合成的噪声引擎已整条删除，没有任何「文件缺�
 | 丛林 | `nature/jungle.mp3` | jungle | 4 分 27 秒 | 3.1 MB |
 | 水滴 | `nature/droplets.mp3` | droplets | 51.8 s | 607 KB |
 | 雪 | `nature/walk-in-snow.mp3` | walk-in-snow | 36.7 s | 430 KB |
-| 行走·落叶 | `nature/walk-on-leaves.mp3` | walk-on-leaves | 20.6 s | 241 KB |
-| 行走·碎石 | `nature/walk-on-gravel.mp3` | walk-on-gravel | 70.9 s | 830 KB |
 | 图书馆 | `places/library.mp3` | library | 176.6 s | 2.1 MB |
 | 道路 | `urban/road.mp3` | road | 102.4 s | 1.2 MB |
 
@@ -59,7 +57,7 @@ v2.4.0 起程序合成的噪声引擎已整条删除，没有任何「文件缺�
 1. 逐条测整体响度（`ffmpeg -af loudnorm=…:print_format=json`），统一拉到约 **−22 LUFS**。
    原文件差异极大：雨打窗 −16.6 LUFS、吊扇 −44.4 LUFS，相差近 28 dB。
 2. 太轻的（图书馆 −43.5、叶上雨 −42.8）把增益封顶在 +18 dB，避免把底噪一起抬起来；
-   稀疏的音效（时钟、水滴、行走）按听感再压低 2~4 dB，不跟连续雨声抢。
+   稀疏的音效（时钟、水滴、雪）按听感再压低 2~4 dB，不跟连续雨声抢。
 3. 篝火动态特别大（峰值 +0.2 dBFS、整体 −36.6 LUFS）：先过
    `acompressor=threshold=0.05:ratio=3` 再提 18 dB，否则提上来全是爆点。
 4. 统一过 `alimiter`（峰值 ≤ −1.5 dBFS），避免 mp3 解码后的过冲削波。

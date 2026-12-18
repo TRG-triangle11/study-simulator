@@ -32,16 +32,16 @@
 </script>
 <!-- 注意：iOS PWA 下不设 meta theme-color——iPadOS 会用它染状态栏与底部安全区背景，
      导致壁纸上下露出深色边条。删除后状态栏随页面内容延伸（black-translucent）。 -->
-<meta name="description" content="沉浸式自习专注时钟：时钟、番茄钟、正计时、目标倒数、白噪音与窗户雨滴特效，支持装到手机主屏离线使用。">
+<meta name="description" content="辰笺 · 自习时钟｜专注当下，静候时辰。沉浸式自习专注时钟：时钟、番茄钟、正计时、目标倒数、白噪音与窗户雨滴特效，支持装到手机主屏离线使用。">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <!-- iOS 添加到主屏：全屏运行 + 独立图标 -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="自习模拟器">
+<meta name="apple-mobile-web-app-title" content="辰笺">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>自习模拟器 v2.4.2</title>
+<title>辰笺 · 自习时钟｜专注当下，静候时辰</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
@@ -72,7 +72,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.4.2">
+<link rel="stylesheet" href="style.css?v=2.5.0">
 </head>
 <body>
 
@@ -88,7 +88,7 @@
       <path d="M50 50 L50 22 M50 50 L66 56" stroke-width="6" stroke-linecap="round"/>
     </svg>
   </div>
-  <div class="spName">自习模拟器</div>
+  <div class="spName">辰笺 · 自习时钟</div>
   <div class="spSpin"></div>
 </div>
 
@@ -101,7 +101,7 @@
 
 <!-- 主时钟 / 计时器主体 -->
 <div id="clockWrap">
-  <div id="clock" role="button" tabindex="0" aria-label="打开模拟器设置">
+  <div id="clock" role="button" tabindex="0" aria-label="打开设置">
     <!-- v2.2.0：日期 / 倒计时 / 「专注中」徽标整组脱离文档流（height:0 + 向上溢出），
          时钟数字的位置就与上面这几行文字无关了 —— 开关倒计时、切模式都不再顶动数字。
          徽标也放进来：以前它在流内，进番茄钟时会把整块撑高、数字跟着上移。 -->
@@ -158,42 +158,16 @@
 </div>
 
 <!-- 设置浮窗 -->
-<div id="settings" role="dialog" aria-modal="true" aria-label="模拟器设置">
+<div id="settings" role="dialog" aria-modal="true" aria-label="辰笺设置">
   <div id="settingsBox">
     <div class="sHeader">
       <div class="sTitle">
         <h2>设置</h2>
       </div>
-      <!-- v1.12.0：搜索收成左侧圆钮，点一下才展开成长条；标题由 CSS 绝对居中，不受左右按钮宽度影响 -->
-      <div class="sSearch" id="sSearchWrap">
-        <button type="button" class="sSearchToggle" id="sSearchToggle" aria-label="展开设置搜索" aria-expanded="false" aria-controls="settingsSearch">
-          <svg class="sSearchIcon" viewBox="-3 1 24 24" aria-hidden="true" focusable="false">
-            <!-- v1.12.0：按 ▶ 播放键的「光学居中」经验——粗环视觉重、细手柄视觉轻，
-                 几何居中时墨迹重心偏左下。viewBox 原点左移 3、下移 1，
-                 等于整枚放大镜右移约 2.25px、上移约 0.75px（18px 图标 / 24 单位），
-                 让视觉重心真正落在圆钮中心；整体平移不会裁掉右下手柄。 -->
-            <circle cx="12" cy="12" r="6.6"></circle>
-            <line x1="17" y1="17" x2="22.1" y2="22.1"></line>
-          </svg>
-        </button>
-        <input type="search" id="settingsSearch" placeholder="搜索" aria-label="搜索设置" aria-controls="sSearchResults" aria-expanded="false" autocomplete="off" spellcheck="false">
-        <button class="sSearchClear" id="settingsSearchClear" aria-label="清除搜索" style="display:none"><span data-ic="close"></span></button>
-      </div>
-      <div class="sHeadBtns">
-        <button class="sLink" id="obReopen">引导</button>
-        <button class="sClose" id="sClose" aria-label="关闭设置"><span data-ic="close"></span></button>
-      </div>
+      <button class="sClose" id="sClose" aria-label="关闭设置"><span data-ic="close"></span></button>
     </div>
 
     <div class="sMain">
-    <!-- 分栏切换 Tab -->
-    <div class="sTabs" role="tablist" aria-label="设置分类">
-      <button class="sTabBtn active" data-tab="appearance" role="tab">🔣 字体</button>
-      <button class="sTabBtn" data-tab="backdrop" role="tab">🎨 外观</button>
-      <button class="sTabBtn" data-tab="focus" role="tab">🎯 专注</button>
-      <button class="sTabBtn" data-tab="date-todo" role="tab">📓 目标与待办</button>
-    </div>
-
     <!-- 内容区容器：结果浮层只覆盖内容，分类标签始终可见 -->
     <div class="sContent">
     <!-- 可独立滑动的设置内容区 -->
@@ -246,10 +220,11 @@
             <div><div class="tName">翻页时钟框</div></div>
             <label class="switch"><input type="checkbox" id="swFlip" aria-label="翻页时钟框"><span class="slider"></span></label>
           </div>
-          <!-- v2.4.2：把三个数字框换成液态玻璃（与全屏按钮同一套材质），默认关闭 -->
-          <div class="toggleRow">
-            <div><div class="tName">玻璃数字框</div></div>
-            <label class="switch"><input type="checkbox" id="swClockGlass" aria-label="玻璃数字框"><span class="slider"></span></label>
+          <!-- v2.4.2：把三个数字框换成液态玻璃（与全屏按钮同一套材质），默认关闭。
+               只在「翻页时钟框」开着时可调：翻页框一关，这一行变灰且自动失效。 -->
+          <div class="toggleRow" id="glassRow">
+            <div><div class="tName">玻璃效果</div></div>
+            <label class="switch"><input type="checkbox" id="swClockGlass" aria-label="玻璃效果"><span class="slider"></span></label>
           </div>
           <!-- v1.11.6：数码管专属——「88:88」的未点亮暗段可以关掉，得到只剩亮段的纯净字形。
                放在「时钟框」里与翻页框并列，其它字体下整行不出现（html.seg-font 控制）。 -->
@@ -629,15 +604,68 @@
         <button type="button" class="stTodoEmpty" id="stTodoEmpty"><span data-ic="plus"></span>还没有待办，点这里添加（可放到左侧或右侧）</button>
       </div>
     </div>
+
+    <!-- v2.4.2（辰笺）：关于 —— 头部（图标 / 产品名 / 版本号 / slogan / 一句话介绍）+ 作者
+         2026-12-16 重做：头部居中竖排；2026-12-17：介绍句并入头部卡片，作者加 GitHub 头像；
+         2026-12-18：按设计台草稿更新文案，作者卡片改居中竖排名片（头像 → 名字 → 备注 → 按钮），
+         去掉「作者」小标题与引言 -->
+    <div class="sTabPane" id="tab-about">
+      <div class="sGroup aboutWide aboutHero">
+        <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
+        <div class="abName">辰笺</div>
+        <span class="abVer" id="aboutVer">v2.5.0</span>
+        <div class="abTag">一款为学生党定制的自习时钟</div>
+        <p class="aboutIntroText">专注当下，静候时辰。<br>化屏为时，律己以待。</p>
+      </div>
+      <div class="sGroup aboutWide aboutAuthor">
+        <div class="aboutAuthorHead">
+          <a class="abAvatar" href="https://github.com/TRG-triangle11" target="_blank" rel="noopener noreferrer" aria-label="TRG 的 GitHub 主页"><img src="assets/icons/github-avatar.jpg" alt="TRG 的 GitHub 头像" width="72" height="72" draggable="false"></a>
+          <span class="abAuthorName">TRG</span>
+          <span class="abAuthorRole">制作人</span>
+          <a class="abGithub" href="https://github.com/TRG-triangle11" target="_blank" rel="noopener noreferrer" title="github.com/TRG-triangle11"><span data-ic="github"></span>GitHub 主页</a>
+        </div>
+      </div>
+    </div>
     </div> <!-- /sBody -->
     <!-- 搜索结果：浮在内容区之上，搜索时下面的设置保持原样不动 -->
     <div class="sSearchResults" id="sSearchResults" role="listbox" aria-label="搜索结果"></div>
     </div> <!-- /sContent -->
     </div> <!-- /sMain -->
-    <!-- v1.11.4：版本号移到面板左下角，淡显，不占标题行 -->
-    <span class="ver" id="verText">v2.4.2</span>
-    <!-- v1.12.2：右下角作者署名，与版本号同款淡显小字 -->
-    <span class="credit">由 TRG 制作的自习时钟</span>
+
+    <!-- 底栏：2026-12-17 起「搜索圆钮 / 五类选类胶囊 / 引导圆钮」同排居中，
+         搜索与引导单独成圆、分列两侧；引导悬停时和选类按钮一样展开文字备注。
+         选类胶囊的弹性仍由弹簧引擎逐帧驱动（见 initTabsSpring） -->
+    <div class="sDock">
+      <!-- 搜索收成圆钮，点一下展开成长条输入框 -->
+      <div class="sSearch" id="sSearchWrap">
+        <button type="button" class="sSearchToggle" id="sSearchToggle" aria-label="展开设置搜索" aria-expanded="false" aria-controls="settingsSearch">
+          <svg class="sSearchIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <!-- 重绘：镜圈 + 手柄按「墨迹外框」居中（2.45~21.5，中心 ≈ 12），
+                 不再用 viewBox 原点偏移那套光学补正（会把图标整体推偏 2.75px）；
+                 线宽 2.5、圆头圆角，和底栏其它圆钮的图标一样粗而圆润 -->
+            <circle cx="10.6" cy="10.6" r="6.9"></circle>
+            <line x1="15.8" y1="15.8" x2="20.6" y2="20.6"></line>
+          </svg>
+        </button>
+        <!-- 悬停时和选类按钮一样展开显示「搜索」二字；点击后换成输入框 -->
+        <span class="sSearchLabel">搜索</span>
+        <input type="search" id="settingsSearch" placeholder="搜索" aria-label="搜索设置" aria-controls="sSearchResults" aria-expanded="false" autocomplete="off" spellcheck="false">
+        <button class="sSearchClear" id="settingsSearchClear" aria-label="清除搜索" style="display:none"><span data-ic="close"></span></button>
+      </div>
+
+      <div class="sTabs" role="tablist" aria-label="设置分类">
+        <button class="sTabBtn active" data-tab="appearance" role="tab"><span class="sTabIc" data-ic="tabFont"></span><span class="sTabLabel">字体</span></button>
+        <button class="sTabBtn" data-tab="backdrop" role="tab"><span class="sTabIc" data-ic="tabLook"></span><span class="sTabLabel">外观</span></button>
+        <button class="sTabBtn" data-tab="focus" role="tab"><span class="sTabIc" data-ic="tabFocus"></span><span class="sTabLabel">专注</span></button>
+        <button class="sTabBtn" data-tab="date-todo" role="tab"><span class="sTabIc" data-ic="tabTodo"></span><span class="sTabLabel">目标与待办</span></button>
+        <button class="sTabBtn" data-tab="about" role="tab"><span class="sTabIc" data-ic="tabAbout"></span><span class="sTabLabel">关于</span></button>
+      </div>
+
+      <button type="button" class="sGuide" id="obReopen" aria-label="重看引导">
+        <span class="sGuideIc" data-ic="guide"></span>
+        <span class="sGuideLabel">引导</span>
+      </button>
+    </div>
   </div> <!-- /settingsBox -->
 </div> <!-- /settings -->
 
@@ -685,7 +713,7 @@
 </div>
 
 <!-- 新手引导 -->
-<div id="onboard" role="dialog" aria-modal="true" aria-label="自习模拟器使用指引">
+<div id="onboard" role="dialog" aria-modal="true" aria-label="辰笺使用指引">
   <!-- 全屏词云动画：字飘入 → 凝聚成球 → 变成时钟（intro.js） -->
   <canvas id="obCanvas" aria-hidden="true"></canvas>
   <div class="obSkipHint" id="obSkipHint">点击任意处跳过动画</div>
@@ -836,18 +864,18 @@
 <div id="coachChips" aria-hidden="true"></div>
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.4.2"></script>
-<script src="db.js?v=2.4.2"></script>
-<script src="sound.js?v=2.4.2"></script>
-<script src="ambient.js?v=2.4.2"></script>
-<script src="particles.js?v=2.4.2"></script>
-<script src="window-rain.js?v=2.4.2"></script>
-<script src="intro.js?v=2.4.2"></script>
-<script src="tour.js?v=2.4.2"></script>
-<script src="pulse.js?v=2.4.2"></script>
-<script src="tips.js?v=2.4.2"></script>
-<script src="coach.js?v=2.4.2"></script>
-<script src="app.js?v=2.4.2"></script>
+<script src="util.js?v=2.5.0"></script>
+<script src="db.js?v=2.5.0"></script>
+<script src="sound.js?v=2.5.0"></script>
+<script src="ambient.js?v=2.5.0"></script>
+<script src="particles.js?v=2.5.0"></script>
+<script src="window-rain.js?v=2.5.0"></script>
+<script src="intro.js?v=2.5.0"></script>
+<script src="tour.js?v=2.5.0"></script>
+<script src="pulse.js?v=2.5.0"></script>
+<script src="tips.js?v=2.5.0"></script>
+<script src="coach.js?v=2.5.0"></script>
+<script src="app.js?v=2.5.0"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

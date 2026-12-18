@@ -15,7 +15,7 @@
 })(typeof window !== 'undefined' ? window : null, function () {
   'use strict';
 
-  var VERSION = '2.4.2';
+  var VERSION = '2.5.0';
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -54,7 +54,90 @@
       + '<path d="M13.2 11.4V9.3a1.8 1.8 0 0 1 3.6 0v2.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
       + '<path d="M16.8 11.6a1.8 1.8 0 0 1 3.6 0v3.5c0 3.4-2.8 6.2-6.2 6.2h-1.9c-1.5 0-2.9-.6-4-1.7l-3.1-3.4a1.85 1.85 0 0 1 2.7-2.5l1.5 1.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
     arrowR: { vb: '0 0 12 12', d: '<path d="M1.9 6h7.6M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
-    arrowL: { vb: '0 0 12 12', d: '<path d="M10.1 6H2.5M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' }
+    arrowL: { vb: '0 0 12 12', d: '<path d="M10.1 6H2.5M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+
+    /* ===== 雨声的子选项图标 =====
+       这些位置原来是一行文字胶囊，九个挤成 5+4 两排，谁也读不进去。
+       改成「圆圈 + 下面小字」后，图形要能在 15px 上认出区别，所以：
+         · 一律 24 单位、1.9 描边、圆头圆角，跟 hand / arrowL 同一套笔画；
+         · 只画轮廓不填色，避免在深色小圆里糊成一团；
+         · 云、伞、帐篷这类取常用线条造型（lucide 的骨形）再按 1.9 收细。 */
+    /* 窗外：窗框 + 十字窗棂 */
+    window: { vb: '0 0 24 24', d:
+      '<rect x="4.2" y="4.4" width="15.6" height="15.2" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.9"/>'
+      + '<path d="M12 4.6v14.8M4.4 12h15.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 小雨：云 + 三滴短线 */
+    rainL: { vb: '0 0 24 24', d:
+      '<path d="M4.5 14.6A6.6 6.6 0 1 1 15.4 8h1.7a4.2 4.2 0 0 1 2.3 7.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M8.4 17v2.4M12 17.4v2.6M15.6 17v2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 大雨：云 + 三道斜长线 */
+    rainH: { vb: '0 0 24 24', d:
+      '<path d="M4.5 14.6A6.6 6.6 0 1 1 15.4 8h1.7a4.2 4.2 0 0 1 2.3 7.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M8.6 16.4 7.2 21.4M12.4 16.4 11 21.4M16.2 16.4 14.8 21.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 打窗：一块玻璃 + 两滴挂在玻璃上的水珠（大水滴占满内侧，16px 下也认得出） */
+    pane: { vb: '0 0 24 24', d:
+      '<rect x="4.4" y="4.4" width="15.2" height="15.2" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.9"/>'
+      + '<path d="M9.4 8c1.1 1.4 1.7 2.2 1.7 3a1.7 1.7 0 0 1-3.4 0c0-.8.6-1.6 1.7-3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+      + '<path d="M15.1 12.2c.9 1.1 1.3 1.8 1.3 2.4a1.3 1.3 0 0 1-2.6 0c0-.6.4-1.3 1.3-2.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>' },
+    /* 屋檐：屋脊 + 挑出去的檐口 + 檐下滴水（有檐口那根横线才不像一顶「房子」） */
+    eaves: { vb: '0 0 24 24', d:
+      '<path d="M3.4 10.6 12 4.2l8.6 6.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M4.2 12.4h15.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>'
+      + '<path d="M8 15v2.4M12 15v3.4M16 15v2.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 伞上：伞面 + 弯把 */
+    umbrella: { vb: '0 0 24 24', d:
+      '<path d="M21.4 12.2a9.4 9.4 0 0 0-18.8 0z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>'
+      + '<path d="M12 12.4v6.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 帐篷：A 形棚 + 门帘 */
+    tent: { vb: '0 0 24 24', d:
+      '<path d="M3.6 20.4 13.9 3.4M20.4 20.4 10.1 3.4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M15.6 20.4 12 14.8l-3.6 5.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M2.6 20.4h18.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 叶上：叶子 + 叶脉 */
+    leaf: { vb: '0 0 24 24', d:
+      '<path d="M11 20.2A7 7 0 0 1 9.8 6.2C15.4 5.1 16.9 4.6 18.9 2.2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M2.6 21.4c0-3 1.9-5.4 5.1-6 2.4-.5 4.9-2 5.9-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>' },
+    /* 雷雨：闪电（不画云，小尺寸下云和闪电会糊成一团） */
+    bolt: { vb: '0 0 24 24', d:
+      '<path d="M13.4 2.6 6.2 13.2h4.6l-1.6 8.2 7.6-10.6h-4.6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>' },
+    /* GitHub 官方 mark（16×16 实心剪影，用于「关于」页作者旁的 GitHub 主页链接） */
+    github: { vb: '0 0 16 16', d:
+      '<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" fill="currentColor"/>' },
+
+    /* ===== 设置分类栏的五个图标（2026-12-17 用户从候选页选定：字体 F / 外观 D / 专注 C / 目标与待办 D / 关于 A）=====
+       统一 24 单位、1.9 描边、圆头圆角，跟 rainL / hand 同一套笔画；
+       分类栏常态只露它们，悬停展开时文字备注在图标下方。 */
+    /* 字体：字母 A + 三根排版横线 */
+    tabFont: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M3.2 16.4 7.1 7.2l3.9 9.2"/><path d="M4.6 13.2h5"/>'
+      + '<path d="M14.4 7.4h6.4"/><path d="M14.4 12h6.4"/><path d="M14.4 16.6h4.2"/></g>' },
+    /* 外观：日月（月亮 + 一圈短光芒） */
+    tabLook: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M12 8.2a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/>'
+      + '<path d="M12 2.6v1.7"/><path d="M12 19.7v1.7"/><path d="m5.2 5.2 1.2 1.2"/>'
+      + '<path d="m17.6 17.6 1.2 1.2"/><path d="M2.6 12h1.7"/><path d="M19.7 12h1.7"/>'
+      + '<path d="m6.4 17.6-1.2 1.2"/><path d="m18.8 5.2-1.2 1.2"/></g>' },
+    /* 专注：秒表（表冠 + 按钮 + 指针） */
+    tabFocus: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<circle cx="12" cy="13.8" r="7.2"/><path d="M9.8 3.4h4.4"/><path d="M12 3.6v3"/>'
+      + '<path d="M12 13.8l2.8-2.8"/><path d="m18.8 8.2 1.2-1.2"/></g>' },
+    /* 目标与待办：待办清单（方框 + 勾 + 三行横线） */
+    tabTodo: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<rect x="3.2" y="4.6" width="6" height="6" rx="1.8"/><path d="m3.2 17 2 2 4-4"/>'
+      + '<path d="M13 7h7.8"/><path d="M13 12.4h7.8"/><path d="M13 17.8h7.8"/></g>' },
+    /* 关于：圆圈 i */
+    tabAbout: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<circle cx="12" cy="12" r="9.2"/><path d="M12 11.2v4.8"/><path d="M12 7.8h.01"/></g>' },
+    /* 引导：指南针（圆环 + 菱形指针），放在设置底栏右侧圆钮，重看引导 */
+    guide: { vb: '0 0 24 24', d:
+      '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+      + '<circle cx="12" cy="12" r="9.2"/>'
+      + '<path d="M12 6.2l1.9 3.9 3.9 1.9-3.9 1.9-1.9 3.9-1.9-3.9L8.2 12l3.9-1.9z" fill="currentColor" stroke="none"/></g>' }
   };
 
   /** 取一枚圆角图标的 SVG 字符串；颜色一律 currentColor，跟着文字走 */

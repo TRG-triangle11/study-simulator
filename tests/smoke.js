@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.4.2', () => assert.strictEqual(U.VERSION, '2.4.2'));
+check('版本号为 2.5.0', () => assert.strictEqual(U.VERSION, '2.5.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -115,7 +115,7 @@ check('正计时链路完整（渲染 / 控制 / 归档 / 旧数据兼容）', (
 check('目标倒计时配置集中在「日期待办」页', () => {
   const html = read('index.html');
   const start = html.indexOf('id="tab-date-todo"');
-  const end = html.indexOf('<!-- /sBody -->', start);   // 目标与待办是最后一个分类页
+  const end = html.indexOf('id="tab-about"', start);   // 「关于」页垫在目标与待办之后
   const focusStart = html.indexOf('id="tab-focus"');
   assert.ok(focusStart > 0 && start > focusStart && end > start, '设置页结构异常');
   const pane = html.slice(start, end), focusPane = html.slice(focusStart, start);
@@ -127,23 +127,31 @@ check('目标倒计时配置集中在「日期待办」页', () => {
   assert.strictEqual((html.match(/id="swCountdown"/g) || []).length, 1, '倒计时开关重复');
 });
 
-check('设置分四类：字体 / 外观 / 专注 / 目标与待办', () => {
+check('设置分五类：字体 / 外观 / 专注 / 目标与待办 / 关于', () => {
   const html = read('index.html');
   const css = read('style.css');
   const app = read('app.js');
-  const tabs = ['appearance', 'backdrop', 'focus', 'date-todo'];
+  const tabs = ['appearance', 'backdrop', 'focus', 'date-todo', 'about'];
   tabs.forEach((t) => {
     assert.ok(html.includes('data-tab="' + t + '"'), '缺少分类 ' + t);
     assert.ok(html.includes('id="tab-' + t + '"'), '缺少分类面板 ' + t);
   });
-  assert.strictEqual((html.match(/class="sTabBtn/g) || []).length, 4, '分类应为 4 个');
+  assert.strictEqual((html.match(/class="sTabBtn/g) || []).length, 5, '分类应为 5 个');
   // v1.11.9：统计分类整体移除
   assert.ok(!html.includes('data-tab="stats"') && !html.includes('id="tab-stats"'), '统计分类未移除');
-  // 标签顺序与文案
-  const labels = ['字体', '外观', '专注', '目标与待办'];
-  const got = [...html.matchAll(/class="sTabBtn[^"]*"[^>]*>([^<]+)</g)]
+  // 标签顺序与文案（2026-12-17 起按钮里是 图标 span + 文字备注 span）
+  const labels = ['字体', '外观', '专注', '目标与待办', '关于'];
+  const got = [...html.matchAll(/class="sTabBtn[^"]*"[^>]*>[\s\S]*?<span class="sTabLabel">([^<]+)<\/span>/g)]
     .map((m) => m[1].replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, ''));
   assert.deepStrictEqual(got, labels, '分类名称或顺序不对');
+  // 选类栏图标：用户从候选页选定的五个矢量图标，emoji 全部撤掉
+  const tabIcons = [...html.matchAll(/data-tab="[^"]+" role="tab"><span class="sTabIc" data-ic="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(tabIcons, ['tabFont', 'tabLook', 'tabFocus', 'tabTodo', 'tabAbout'],
+    '选类栏图标未按选定方案替换');
+  const tabIconUtil = read('util.js');
+  tabIcons.forEach((n) => assert.ok(new RegExp('\\b' + n + ':\\s*\\{').test(tabIconUtil), '图标库缺少 ' + n));
+  const tabsHtml = html.slice(html.indexOf('class="sTabs"'), html.indexOf('</div>', html.indexOf('class="sTabs"')));
+  assert.ok(!/[🔣🎨🎯📓ℹ️]/.test(tabsHtml), '选类栏仍残留 emoji');
   // 面板顺序：字体 → 外观 → 番茄钟 → 目标与待办
   const order = tabs.map((t) => html.indexOf('id="tab-' + t + '"'));
   order.forEach((v, i) => { if (i) assert.ok(v > order[i - 1], '分类顺序错误：' + tabs[i]); });
@@ -196,7 +204,7 @@ check('设置分四类：字体 / 外观 / 专注 / 目标与待办', () => {
   });
   const focusPaneNow = html.slice(html.indexOf('id="tab-focus"'), html.indexOf('id="tab-date-todo"'));
   assert.ok(!focusPaneNow.includes('id="mottoGroup"'), '专注寄语仍在番茄钟页');
-  const todoPane = html.slice(html.indexOf('id="tab-date-todo"'), html.indexOf('<!-- /sBody -->'));
+  const todoPane = html.slice(html.indexOf('id="tab-date-todo"'), html.indexOf('id="tab-about"'));
   assert.ok(!todoPane.includes('id="dateShowGroup"'), '日期显示仍在目标与待办页');
   // 搜索图标覆盖新分类
   assert.ok(app.includes("backdrop: '<svg '"), '搜索图标缺少壁纸分类');
@@ -275,7 +283,12 @@ check('v1.11.2：时长支持秒 + 计时模式恒显示时钟框 + 时/分/秒�
   assert.ok(app.includes('applyFlip();   // v1.11.2'), '模式切换后未重新应用时钟框');
   // 未开始时秒列强制显示（三角在秒列上），且三列框高一致
   assert.ok(app.includes('state.settings.showSec || m === \'stopwatch\' || idlePomo'), '未开始时秒列未强制显示');
-  assert.ok(css.includes('#time[data-mode="pomodoro"] .tCell { min-height: calc(var(--fs, 120px) * 1.62) }'), '三列框高不一致');
+  /* 三列框高一致靠同一圈内边距（数字 + 上下箭头带）；不用 min-height 兜底，
+     否则开始计时后那圈空白继续占位、框缩不回去 */
+  assert.ok(css.includes('html.pomo-idle #time.flip[data-mode="pomodoro"] .sec-wrap .tCell,'),
+    '未开始时秒列框没有跟另外两列同一圈内边距（三列框高不一致）');
+  assert.ok(!/#time\[data-mode="pomodoro"\] \.tCell \{ min-height/.test(css),
+    '还留着 min-height 兜底（开始计时后框缩不回去）');
   // 删除描述后收紧间距，避免行距过大
   assert.ok(css.includes('.toggles { display: flex; flex-direction: column; gap: 10px }'), '开关行间距未收紧');
   assert.ok(/\.secBody \{\n  overflow: hidden; max-height: 220px; margin-top: 8px;/.test(css), '秒数开关与按钮间距未收紧');
@@ -358,35 +371,43 @@ check('v1.4.3：设置头部搜索 + 结果覆盖层 + 拼音搜索', () => {
   const html = read('index.html');
   const app = read('app.js');
   const css = read('style.css');
-  // 标题只有「设置」二字；版本号移至面板左下角（极淡，不占标题行）
+  // 标题只有「设置」二字；v2.4.2（辰笺）起面板左下角版本号与右下角署名已删，集中进「关于」页
   assert.ok(/<div class="sTitle">\s*<h2>设置<\/h2>\s*<\/div>/.test(html), '标题行仍带版本号');
-  assert.ok(/<span class="ver" id="verText">v[\d.]+<\/span>[\s\S]*?<span class="credit">/.test(html), '版本号未移到面板左下角');
-  assert.ok(/\.ver \{\n  position: absolute; left: 26px; bottom: 6px;/.test(css), '版本号未绝对定位到左下角');
+  assert.ok(!html.includes('id="verText"') && !html.includes('class="ver"'), '面板左下角仍残留版本号');
+  assert.ok(!html.includes('class="credit"'), '面板右下角仍残留作者署名');
+  assert.ok(!/\.ver \{|\.credit \{/.test(css), '版本号 / 署名的旧样式仍在');
+  assert.ok(html.includes('id="tab-about"') && html.includes('id="aboutVer"'), '缺少关于页或版本号钩子');
+  assert.ok(app.includes("$('#aboutVer')") && !app.includes("$('#verText')"), '版本号未同步到关于页');
   // v1.12.0：标题绝对居中；搜索默认圆钮、点开展开长条；占位符只留「搜索」二字
-  assert.ok(/\.sTitle \{\n  position: absolute; left: 50%; top: 50%; transform: translate\(-50%, -50%\);/.test(css), '「设置」未相对面板居中');
-  assert.ok(/\.sSearch \{\n  position: relative; flex: 0 0 auto; z-index: 2;/.test(css), '搜索未回到左侧 flex 流');
-  assert.ok(/width: 36px; height: 36px; min-width: 0; margin: 0; padding: 0;/.test(css), '搜索未收成圆钮');
-  assert.ok(css.includes('border: 1px solid transparent; border-radius: 50%;'), '圆钮边框/圆角缺失');
-  assert.ok(/\.sSearch\.expanded \{\n  width: 176px;/.test(css), '展开长条样式缺失');
+  assert.ok(/\.sTitle \{\n  position: absolute; left: 50%; top: 50%; transform: translate\(-50%, -50%\)( scale\(1\))?;/.test(css), '「设置」未相对面板居中');
+  assert.ok(/\.sSearch \{\n  position: absolute; left: 0; top: 50%; z-index: 3;/.test(css), '搜索未钉在底栏左侧');
+  assert.ok(/width: var\(--side, 42px\); height: var\(--side, 42px\)/.test(css), '搜索圆钮未与选类按钮同径（42px）');
+  assert.ok(/border: \.5px solid rgba\(255, 255, 255, \.17\); border-radius: 999px;/.test(css), '圆钮边框/圆角缺失（应与底栏同一套液态玻璃）');
+  assert.ok(/\.sSearch\.expanded \{\n  left: 0; width: var\(--dock-w\);/.test(css), '搜索展开未占满底栏宽度（--dock-w）');
+  assert.ok(html.includes('class="sSearchLabel">搜索</span>'), '搜索圆钮缺少悬停文字「搜索」');
   assert.ok(html.includes('id="sSearchToggle"') && html.includes('class="sSearchToggle"'), '缺少搜索圆钮按钮');
   assert.ok(app.includes("toggle.addEventListener('click', () =>"), '圆钮未接展开事件');
   assert.ok(app.includes("wrap.classList.remove('expanded')"), '重置时未收回圆钮');
-  assert.ok(css.includes('.sHeadBtns { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; margin-left: auto }'), '按钮组未靠右');
+  assert.ok(css.includes('.sDock {') && /width: var\(--dock-w\); height: var\(--dock-h\);/.test(css), '底栏舞台未按 --dock-w / --dock-h 定宽定高');
   assert.ok(/id="settingsSearch" placeholder="搜索"/.test(html), '搜索占位符仍带举例文字');
-  // 搜索框位于头部（在 Tab 之前），结果层在内容容器内
-  const head = html.indexOf('class="sHeader"');
+  // 底栏顺序：（搜索）（五个一起的）（引导）—— 搜索在选类胶囊左侧、引导在右侧
+  const dock = html.indexOf('class="sDock"');
   const search = html.indexOf('class="sSearch"');
   const tabs = html.indexOf('class="sTabs"');
-  assert.ok(head > -1 && search > head && search < tabs, '搜索框未移入标题行');
+  const guide = html.indexOf('class="sGuide"');
+  assert.ok(dock > -1 && search > dock && tabs > search && guide > tabs, '底栏顺序应为 搜索 / 选类胶囊 / 引导');
+  assert.ok(html.includes('id="obReopen" aria-label="重看引导"'), '引导圆钮缺失或位置不对');
+  assert.ok(html.includes('class="sGuideIc" data-ic="guide"'), '引导按钮缺少图标');
+  assert.ok(html.includes('class="sGuideLabel">引导</span>'), '引导按钮缺少悬停文字');
   assert.ok(html.includes('class="sMain"'), '缺少内容容器 sMain');
   assert.ok(html.indexOf('id="sSearchResults"') > html.indexOf('id="sBody"'), '结果层未覆盖在内容区');
   // 图标改为矢量 SVG，避免字形基线偏移
   assert.ok(/<svg class="sSearchIcon"/.test(html), '搜索图标不是 SVG');
-  // 搜索默认 36px 圆钮、展开 232px 长条，右侧按钮不被挤压换行
-  assert.ok(/\.sSearch \{[\s\S]*?width: 36px/.test(css), '搜索圆钮宽度不对');
-  assert.ok(/\.sSearch\.expanded \{[\s\S]*?width: 176px/.test(css), '展开长条宽度不对');
-  assert.ok(/\.sLink \{[\s\S]*?white-space: nowrap/.test(css), '标题行按钮可能被挤压换行');
-  assert.ok(css.includes('.sSearchResults {\n  position: absolute'), '结果层未绝对定位覆盖');
+  // 搜索 38px 圆钮（与选类按钮同径）、展开占满底栏宽度
+  assert.ok(/\.sSearch \{[\s\S]*?width: var\(--side, 42px\)/.test(css), '搜索圆钮宽度不对');
+  assert.ok(/\.sSearch\.expanded \{[\s\S]*?width: var\(--dock-w\)/.test(css), '搜索展开宽度不对');
+  assert.ok(/\.sGuide \{[\s\S]*?white-space: nowrap/.test(css), '引导圆钮可能被挤压换行');
+  assert.ok(/\.sSearchResults \{[\s\S]*?position: absolute; top: 12px; left: 12px; right: 12px;/.test(css), '结果层未绝对定位覆盖');
   // 搜索时内容区只压暗、不隐藏（否则底下的设置会消失，失去位置感）
   assert.ok(!/#settingsBox\.searching \.sBody \{[^}]*display:\s*none/.test(css), '搜索时仍在隐藏内容区');
   assert.ok(/#settingsBox\.searching \.sBody \{[^}]*opacity/.test(css), '搜索时未压暗内容区');
@@ -744,7 +765,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 0px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.4.2', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.5.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -874,7 +895,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur, crop)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.4.2', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.5.0', '版本号未同步');
 });
 check('1.2 历史快照已移除（代码在 git 历史里）', () => {
   /* v2.4.0：项目约定「后续版本用 git tag，不再复制物理快照目录」。
@@ -1186,9 +1207,10 @@ check('v1.12.2：壁纸分组滚动栏 + 作者署名', () => {
   assert.ok(app.includes('const groups = BG_GROUPS.slice();') && !app.includes("id: 'custom', name: '我的自定义'"),
     '仍在单独创建「我的自定义」分组');
   assert.ok(app.includes("g.id === 'default'"), '上传卡片未放在默认组');
-  // 作者署名：设置右下 + 引导底部
-  assert.ok(html.includes('class="credit"') && html.includes('由 TRG 制作的自习时钟'), '设置右下角缺署名');
-  assert.ok(css.includes('.credit {') && css.includes('right: 26px; bottom: 6px;'), '署名位置不对');
+  // 作者署名：v2.4.2（辰笺）起设置右下角那一行已删，作者信息移到「设置 → 关于」；引导页底部保留
+  assert.ok(!html.includes('class="credit"'), '设置右下角仍残留署名');
+  assert.ok(html.includes('id="tab-about"') && html.includes('class="abAuthorName"') && html.includes('TRG'),
+    '关于页缺作者信息');
   assert.ok(html.includes('class="obCredit"') && html.includes('由 TRG 制作'), '引导页缺作者介绍');
 });
 
@@ -1841,19 +1863,24 @@ check('v2.2.0：白噪音只剩真实录音（程序合成整条移除）', () =
   assert.ok(amb.includes('function applyMix('), '预设没有一次性套用入口');
 });
 
-check('v2.2.0：18 条音轨 / 5 个分类 / 雨声与行走带子选项', () => {
+check('v2.4.2：17 条音轨 / 5 个分类 / 雨声带子选项（行走·落叶·碎石已删）', () => {
   const amb = read('ambient.js');
   ['白噪音', '吊扇', '风铃', '时钟', '图书馆', '道路', '雨声', '河流', '湖泊',
-    '海浪', '篝火', '风吹树林', '呼啸的风', '田野', '丛林', '水滴', '雪', '行走'].forEach((n) => {
+    '海浪', '篝火', '风吹树林', '呼啸的风', '田野', '丛林', '水滴', '雪'].forEach((n) => {
     assert.ok(amb.includes("name: '" + n + "'"), '缺少音轨 ' + n);
   });
   assert.ok(/const CATS = \[[\s\S]*?'底噪'[\s\S]*?'雨声'[\s\S]*?'自然'[\s\S]*?'野外'[\s\S]*?'场所'[\s\S]*?\];/.test(amb),
     '五个分类没齐');
+  /* 野外的「行走」只有落叶 / 碎石两档，两档都删了就整条轨一起消失 */
+  assert.ok(!/walk: \{/.test(amb) && !amb.includes('落叶') && !amb.includes('碎石'),
+    '行走 / 落叶 / 碎石 没删干净');
+  assert.ok(!amb.includes('walk-on-leaves') && !amb.includes('walk-on-gravel'),
+    '已废弃的行走录音仍被引用');
   const rain = amb.slice(amb.indexOf("rain: {"), amb.indexOf("river: {"));
   const rainVars = (rain.match(/\{ id: '/g) || []).length;
   assert.strictEqual(rainVars, 9, '雨声子选项不是 9 种');
-  const walk = amb.slice(amb.indexOf("walk: {"), amb.indexOf("library: {"));
-  assert.strictEqual((walk.match(/\{ id: '/g) || []).length, 2, '行走子选项不是 2 种');
+  assert.ok(/const DEFAULT_VARIANTS = \{ rain: 'window' \};/.test(amb),
+    '默认子选项里还留着行走');
   assert.ok(amb.includes('function setVariant(') && amb.includes('stopTrack(key);\n      startTrack(key, 0);'),
     '切换子选项时没有换源重来（会留白）');
   assert.ok(amb.includes('function applyMix(') && amb.includes('setVariant,'), '预设 / 子选项接口未导出');
@@ -1862,13 +1889,20 @@ check('v2.2.0：18 条音轨 / 5 个分类 / 雨声与行走带子选项', () =>
 check('v2.2.0：分类栏左侧竖排（设置页与浮窗共用）/ 设置页预设均分一行', () => {
   const css = read('style.css');
   const app = read('app.js');
-  /* 分类：左侧竖排标签栈 + 与右侧列表等高，短分类也不会悬在半空 */
+  /* 分类：左侧竖排标签栈；行高写死 30px，不再跟右侧列表等高
+     （等高会让每格 22.4 → 29.6 之间跳，同一列控件每页一副胖瘦） */
   assert.ok(/\.ambMixer \{\s*display: grid; grid-template-columns: 56px minmax\(0, 1fr\);/.test(css),
     '混音台没改成「左侧分类栏 + 右侧列表」两列');
-  assert.ok(/\.ambCats \{\s*display: grid; grid-auto-rows: 1fr;/.test(css),
-    '分类没有再竖排（还在横着排一行）');
+  assert.ok(/\.ambCats \{\s*display: grid; grid-auto-rows: 30px;/.test(css),
+    '分类没有再竖排，或行高没写死（会随右侧列表高度变形）');
   assert.ok(css.includes('justify-content: safe center'), '音轨列表没有做安全居中（短分类会贴着顶部留一大片空）');
   assert.ok(app.includes("tabs.setAttribute('aria-orientation', 'vertical')"), '竖排分类缺少 aria-orientation');
+  /* 子选项：一排圆圈图标 + 下面小字（不再是 5 列文字胶囊挤成 5+4） */
+  assert.ok(/\.ambVars \{[^}]*grid-auto-flow: column/.test(css),
+    '子选项没改成「有几个分几格」的一排布局');
+  assert.ok(css.includes('.ambVar .vIc'), '子选项缺少圆圈图标样式');
+  assert.ok(app.includes("'<span class=\"vIc\">'"), '子选项按钮里没有图标圆圈');
+  assert.ok(read('ambient.js').includes("icon: 'window'"), '雨声子选项缺少图标字段');
   /* 预设：只有设置页那张卡片均分满一行（浮窗另有固定 grid） */
   assert.ok(css.includes('.ambPresets.noisePresets {'), '设置页五个预设没有单列规则');
   assert.ok(!/\.noisePresets \{[^}]*flex-wrap/.test(css), '设置页预设仍在折行');
@@ -1967,7 +2001,7 @@ check('v2.2.0：二级界面退后动画不再掉帧（去掉 filter 动画 + �
   assert.ok(!/filter/.test(tr), '过渡列表里还留着 filter');
 });
 
-check('v2.2.0：27 条录音已入库且体积在预算内', () => {
+check('v2.4.2：25 条录音已入库且体积在预算内', () => {
   const files = [
     'audio/noise/white-noise.mp3',
     'audio/things/ceiling-fan.mp3', 'audio/things/clock.mp3', 'audio/things/wind-chimes.mp3',
@@ -1978,8 +2012,7 @@ check('v2.2.0：27 条录音已入库且体积在预算内', () => {
     'audio/nature/river.mp3', 'audio/nature/lake.mp3', 'audio/nature/waves.mp3',
     'audio/nature/campfire.mp3', 'audio/nature/wind.mp3', 'audio/nature/howling-wind.mp3',
     'audio/nature/field.mp3', 'audio/nature/jungle.mp3', 'audio/nature/droplets.mp3',
-    'audio/nature/walk-in-snow.mp3', 'audio/nature/walk-on-leaves.mp3',
-    'audio/nature/walk-on-gravel.mp3',
+    'audio/nature/walk-in-snow.mp3',
     'audio/places/library.mp3', 'audio/urban/road.mp3'
   ];
   let total = 0;
@@ -2055,7 +2088,7 @@ check('v2.2.0：起步五条录音已入库且体积在预算内', () => {
   assert.ok(total < 9 * 1024 * 1024, '五条录音合计 ' + (total / 1048576).toFixed(1) + ' MB，超出预算');
   assert.ok(!fs.existsSync(path.join(ROOT, 'audio/nature/wind-in-trees.mp3')),
     'wind-in-trees.mp3 已确认不再被任何音轨引用（actual src 是 wind.mp3），不该再回到仓库');
-  /* 27 条录音每条都要有音轨认领，否则就是占着 1MB 的垃圾文件 */
+  /* 25 条录音每条都要有音轨认领，否则就是占着 1MB 的垃圾文件 */
   const amb = read('ambient.js');
   const disk = [];
   ['noise', 'rain', 'things', 'nature', 'places', 'urban', 'wild'].forEach((cat) => {
@@ -2066,7 +2099,7 @@ check('v2.2.0：起步五条录音已入库且体积在预算内', () => {
   });
   const orphan = disk.filter((f) => !amb.includes(f));
   assert.deepStrictEqual(orphan, [], '有录音文件没有被任何音轨引用：' + orphan.join(', '));
-  assert.ok(disk.length >= 27, '录音总数只有 ' + disk.length + ' 条');
+  assert.ok(disk.length >= 25, '录音总数只有 ' + disk.length + ' 条');
   assert.ok(fs.existsSync(path.join(ROOT, 'audio/CREDITS.md')), '缺少音源与许可说明');
   assert.ok(fs.existsSync(path.join(ROOT, 'audio/INVENTORY.md')), '缺少完整音源清单');
 });
@@ -2518,22 +2551,98 @@ check('v2.7.0：词云收尾补洞（空白处补小字 / 中字）', () => {
   assert.ok(intro.includes('base * rand(0.44, 0.68)'), '补的字号不是小字 / 中字');
 });
 
-check('v2.4.2：玻璃数字框（默认关 / 设置可切 / 只作用在三个数字框上）', () => {
+check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
+  const html = read('index.html'), css = read('style.css'), app = read('app.js');
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  const swShell = (read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || '';
+  /* 三种名字各归其位：标签页 = 产品名+slogan；manifest 全名 / 短名；启动页 = 产品全名 */
+  assert.ok(html.includes('<title>辰笺 · 自习时钟｜专注当下，静候时辰</title>'),
+    '标签页标题不是「辰笺 · 自习时钟｜专注当下，静候时辰」');
+  assert.ok(!/<title>[^<]*v\d/.test(html), '标签页标题仍带版本号');
+  assert.ok(/name="apple-mobile-web-app-title" content="辰笺"/.test(html), 'iOS 主屏名未改为「辰笺」');
+  assert.ok(html.includes('<div class="spName">辰笺 · 自习时钟</div>'), '启动页产品名未更名');
+  assert.strictEqual(manifest.name, '辰笺 · 自习时钟', 'manifest 全名不对');
+  assert.strictEqual(manifest.short_name, '辰笺', 'manifest 短名不对');
+  assert.ok(!html.includes('自习模拟器'), '页面里仍残留旧名「自习模拟器」');
+  /* 关于页（2026-12-17）：头部图标 → 产品名 → 版本号 → slogan → 一句话介绍（并入头部）；作者头像 + TRG + GitHub */
+  assert.ok(html.includes('data-tab="about"') && html.includes('id="tab-about"'), '缺少关于分类');
+  const abStart = html.indexOf('class="sGroup aboutWide aboutHero"');
+  const abLogo = html.indexOf('class="abLogo"', abStart);
+  const abName = html.indexOf('<div class="abName">辰笺</div>', abStart);
+  const abVerPos = html.indexOf('id="aboutVer"', abStart);
+  const abTag = html.indexOf('<div class="abTag">一款为学生党定制的自习时钟</div>', abStart);
+  const abIntro = html.indexOf('class="aboutIntroText"', abStart);
+  const abHeroEnd = html.indexOf('class="sGroup aboutWide aboutAuthor"', abStart);
+  assert.ok(abStart > 0 && abLogo > 0 && abLogo < abName && abName < abVerPos && abVerPos < abTag
+    && abTag < abIntro && abIntro < abHeroEnd,
+    '关于页头部顺序应为 图标 → 产品名 → 版本号 → slogan → 一句话介绍（都在第一块）');
+  assert.ok(!html.includes('class="sGroup aboutWide aboutIntro"'), '介绍仍单独占第二块（应并入头部）');
+  assert.ok(html.includes('<div class="abName">辰笺</div>'), '关于页缺产品名');
+  assert.ok(html.includes('<div class="abTag">一款为学生党定制的自习时钟</div>'), '关于页缺产品全名 / slogan（设计台草稿文案）');
+  assert.ok(/<img class="abLogo" src="assets\/icons\/app-icon-192\.png"/.test(html), '关于页图标未沿用现有图标');
+  assert.ok(html.includes('id="aboutVer">v2.5.0<'), '关于页缺版本号');
+  assert.ok(html.includes('class="aboutIntroText"') && html.includes('专注当下，静候时辰。<br>化屏为时，律己以待。'),
+    '关于页一句话介绍应两句各占一行（设计台草稿文案，两句一换行）');
+  assert.ok(!html.includes('class="aboutTags"') && !html.includes('class="abMetaList"') && !html.includes('产品介绍'),
+    '关于页仍残留长介绍 / 功能标签 / 应用信息');
+  const abPane = html.slice(html.indexOf('id="tab-about"'), html.indexOf('<!-- /sBody -->'));
+  assert.ok(html.includes('class="abAuthorName">TRG<') && html.includes('class="abAuthorRole">制作人<'),
+    '关于页缺作者名 / 备注「制作人」');
+  assert.ok(!html.includes('class="aboutQuote"') && !abPane.includes('<div class="sLabel">作者</div>'),
+    '作者卡片仍残留已隐藏的引言 / 「作者」小标题');
+  assert.ok(html.includes('class="abAvatar"') && html.includes('src="assets/icons/github-avatar.jpg"'),
+    '关于页缺作者 GitHub 头像');
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/icons/github-avatar.jpg')), 'GitHub 头像文件缺失');
+  assert.ok(swShell.includes("'./assets/icons/github-avatar.jpg'"), 'SW 预缓存缺 GitHub 头像');
+  assert.ok(html.includes('class="abGithub"') && html.includes('href="https://github.com/TRG-triangle11"')
+    && html.includes('target="_blank"') && html.includes('rel="noopener noreferrer"'),
+    '关于页缺作者 GitHub 主页链接');
+  assert.ok(html.includes('data-ic="github"') && /github:\s*\{[^}]*vb:\s*'0 0 16 16'/.test(read('util.js')),
+    'GitHub 图标未进 ICONS');
+  assert.ok(css.includes('#tab-about.active {') && /#tab-about\.active \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(css),
+    '关于页头部 / 作者未做左右并排各占 1/2');
+  assert.ok(/\.aboutHero\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css),
+    '关于页头部没有居中竖排');
+  assert.ok(/\.abAuthorName\s*\{[^}]*font-weight:\s*700[^}]*font-synthesis:\s*none/.test(css),
+    '作者名 TRG 未显式调用字体粗版（700 + font-synthesis: none）');
+  assert.ok(/\.abAuthorName\s*\{[^}]*letter-spacing:\s*\.02em/.test(css), '作者名 TRG 字距未收紧');
+  assert.ok(css.includes('.abAvatar') && css.includes('.abGithub'), '缺少 GitHub 头像 / 主页链接样式');
+  assert.ok(/\.abAvatar \{[^}]*width: 72px; height: 72px;/.test(css) && /width="72" height="72"/.test(html),
+    '作者头像偏小（应与头部图标同大 72px）');
+  assert.ok(/\.aboutAuthorHead\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css) &&
+    /#tab-about > \.aboutAuthor \{[^}]*justify-self:\s*stretch[^}]*justify-content:\s*center/.test(css) &&
+    /\.abGithub \{[^}]*margin:\s*14px 0 0/.test(css),
+    '作者卡片未做居中竖排（头像 → 名字 → 备注 → 按钮），或未在并排卡片内垂直居中');
+  assert.ok(!/\.abLogo\s*\{[^}]*pointer-events:\s*none/.test(css),
+    '关于页图标仍设 pointer-events: none（设计台点击会穿透、选不中它）');
+  assert.ok(app.includes("const verEl = $('#aboutVer')"), '关于页版本号未取 U.VERSION');
+});
+
+check('v2.4.2：玻璃效果（跟着时钟框 / 默认关 / 只作用在三个数字框上）', () => {
   const html = read('index.html'), css = read('style.css'), app = read('app.js');
   assert.ok(html.includes('id="swClockGlass"'), '设置里缺少玻璃底板开关');
+  assert.ok(html.includes('玻璃效果') && !html.includes('玻璃数字框'), '开关名字不是「玻璃效果」');
   assert.ok(!/id="swClockGlass"[^>]*checked/.test(html), '玻璃底板开关默认被勾上（应保持原来的实心暗底）');
   assert.ok(app.includes('clockGlass: false'), '玻璃底板默认值不是关闭');
   assert.ok(app.includes('function applyClockGlass()') && app.includes("classList.toggle('glass'"),
     '玻璃底板没有作用到时钟上');
   assert.ok(app.includes("$('#swClockGlass')") && app.includes('state.settings.clockGlass = this.checked'),
     '玻璃底板开关没有接线');
+  /* 跟着「翻页时钟框」走：钟框关掉就变灰、不生效（番茄钟的强制翻页框不能把它带出来） */
+  assert.ok(html.includes('id="glassRow"'), '缺少玻璃效果那一行的钩子');
+  assert.ok(css.includes('.toggleRow.is-locked'), '钟框关闭时玻璃那一行没有变灰');
+  assert.ok(app.includes('const locked = !state.settings.flip'), '玻璃没有跟着时钟框的总开关');
+  assert.ok(app.includes('!!state.settings.clockGlass && !locked'), '钟框关掉后玻璃仍然生效');
+  assert.ok(app.includes("classList.toggle('is-locked'"), '玻璃那一行没有跟着变灰');
+  const flipFn = app.slice(app.indexOf('function applyFlip()'), app.indexOf('/* v2.4.2：时钟的玻璃效果'));
+  assert.ok(flipFn.includes('applyClockGlass();'), '切翻页框后没有重算玻璃（钟框关了玻璃还挂着）');
   /* 玻璃只该落在「翻页时钟框」那三个数字框上，不是整块时钟卡片 */
   const gs = css.indexOf('#clock.glass #time.flip .tCell,');
   const glass = css.slice(gs, css.indexOf('}', gs) + 1);
   assert.ok(glass.includes('backdrop-filter: blur(') && glass.includes('saturate('),
     '玻璃没有用「模糊 + 高饱和」的液态玻璃材质');
-  assert.ok(glass.includes('inset 0 1px 0 rgba(255, 255, 255, .46)')
-    && glass.includes('border-top-color: rgba(255, 255, 255, .38)'),
+  assert.ok(glass.includes('inset 0 1px 0 rgba(255, 255, 255, .30)')
+    && glass.includes('border-top-color: rgba(255, 255, 255, .26)'),
     '玻璃缺顶缘那道镜面高光（液态玻璃的关键）');
   /* 框底那条细横线现在默认态也去掉了（只在玻璃态隐藏过，用户发现默认也有） */
   assert.ok(!css.includes('#time.flip .tCell::before'),
@@ -2541,14 +2650,21 @@ check('v2.4.2：玻璃数字框（默认关 / 设置可切 / 只作用在三个�
   assert.ok(css.includes('#time.flip .tCell::after'), '中间那道翻页铰链线被一起删掉了（应保留）');
   assert.ok(glass.indexOf('background-color') < glass.indexOf('background-image'),
     '玻璃底色被 background 简写冲掉了');
-  assert.ok(glass.includes('0 12px 30px rgba(0, 0, 0, .26)'), '玻璃框缺浮起来的投影');
-  assert.ok(glass.includes('inset 0 -18px 26px -22px rgba(0, 0, 0, .52)'), '玻璃框缺底部的厚度内影');
-  /* 再透一档：底色越淡越通透，上下白色高光也跟着收，别又变成一根亮线 */
-  /* 接近清水的通透度：底色只剩一丝烟，模糊半径压到 8px 才透得出背后轮廓 */
-  assert.ok(glass.includes('background-color: rgba(10, 14, 20, .03)'), '玻璃底色不够透');
-  assert.ok(/blur\(\s*6px\s*\)/.test(glass), '模糊半径太大（会退回磨砂玻璃）');
-  assert.ok(glass.includes('rgba(255, 255, 255, .20) 0%') && glass.includes('rgba(255, 255, 255, .04)'),
-    '上下白色光晕太强（应减弱）');
+  assert.ok(glass.includes('0 10px 26px rgba(0, 0, 0, .12)'), '玻璃框缺浮起来的投影');
+  assert.ok(glass.includes('inset 0 -12px 20px -24px rgba(0, 0, 0, .18)'), '玻璃框缺底部的厚度内影');
+  /* 通透 + 不绚丽：照 apple-edition 液态玻璃的结构（低 tint + 斜向 sheen + 提亮），
+     饱和度只取原样 110%（以前 250% 放大成彩虹，55% 又压暗成黑砖） */
+  const sat = glass.match(/saturate\(\s*([\d.]+)%\s*\)/);
+  assert.ok(sat && parseFloat(sat[1]) >= 80 && parseFloat(sat[1]) <= 150,
+    '玻璃饱和度过高或过低（<80% 会压暗显厚、>150% 会放大成彩虹）');
+  assert.ok(/blur\(\s*3\.5px\s*\)/.test(glass), '模糊半径不对（大了轮廓抹平，就显得不透明）');
+  assert.ok(glass.includes('brightness(1.11)'), '缺一点点提亮（没有它框内发黑、显厚）');
+  assert.ok(glass.includes('background-color: rgba(10, 14, 20, .20)'), '玻璃底色不对');
+  assert.ok(glass.includes('linear-gradient(158deg, rgba(255, 255, 255, .18) 0%'),
+    '缺少 apple-edition 那种斜向薄 sheen');
+  assert.ok(!/rgba\(255, 255, 255, \.06\) 46%/.test(glass) && !/rgba\(255, 255, 255, \.11\) 100%/.test(glass),
+    '整块均匀白渐变回来了（框会被填成灰雾）');
+  assert.ok(glass.includes('inset 0 -1px 0 rgba(255, 255, 255, .07)'), '底缘回光没了');
   /* 位置 / 内边距 / 翻页分隔线一律不动：开关一拨数字不能跳 */
   assert.ok(!glass.includes('padding'), '玻璃改了内边距（切换时会顶动数字）');
   assert.ok(!css.includes('#clock.glass::before'), '玻璃还画成整块卡片（应是三个数字框）');
@@ -2556,6 +2672,34 @@ check('v2.4.2：玻璃数字框（默认关 / 设置可切 / 只作用在三个�
     '还留着整块卡片的测量逻辑（已不需要）');
   assert.ok(!css.includes('#clock.glass:hover { transform: none'),
     '时钟还在玻璃态下禁止缩放（现在玻璃在数字框上，不需要）');
+});
+
+check('v2.4.2：设置收起有淡出 / 计时按钮不误开设置 / 箭头带跟着开始收回去', () => {
+  const css = read('style.css'), app = read('app.js');
+
+  /* 收起动画：共享的 visibility:hidden 会抢在过渡开始前生效，面板啪一下消失 */
+  assert.ok(!/#settings, #onboard, #ambientPanel \{\s*visibility: hidden/.test(css),
+    '设置又被塞回共享的 visibility 规则（收起动画会被抢掉）');
+  assert.ok(/#settings \{ visibility: hidden; transition: opacity \.25s ease, visibility 0s linear \.25s \}/.test(css),
+    '设置收起的 visibility 没有延后');
+  assert.ok(/#settings\.show \{ visibility: visible; transition: opacity \.25s ease, visibility 0s \}/.test(css),
+    '设置打开时 visibility 没有立即生效');
+  assert.ok(/#ambientPanel \{ visibility: hidden; transition:[^}]*visibility 0s linear \.2s/.test(css),
+    '白噪音浮窗收起的 visibility 没有延后');
+
+  /* 计时按钮：btnLabel 会换掉 innerHTML，冒泡到 #clock 时 closest 已经找不到 #timerControls */
+  const bind = app.slice(app.indexOf("timerToggleBtn.addEventListener('click'"),
+    app.indexOf("elClock.addEventListener('click'"));
+  assert.ok((bind.match(/e\.stopPropagation\(\)/g) || []).length >= 4,
+    '计时控制栏 / 寄语没有截断冒泡（点一下会顺带弹出设置）');
+
+  /* 箭头带：只在「未开始」时留内边距，开始后整块收回去（并带过渡） */
+  assert.ok(/#time\.flip\[data-mode="pomodoro"\] \.tCell,\n#time\.flip\[data-mode="pomodoro"\] #timeGhost \.g \{ transition: padding \.3s/.test(css),
+    '箭头带收起没有过渡');
+  assert.ok(/html\.pomo-idle #time\.flip\[data-mode="pomodoro"\] \.tCell,[\s\S]{0,260}?padding-top: calc\(var\(--fs, 120px\) \* \.3\)/.test(css),
+    '箭头带没有只在未开始时占高度');
+  assert.ok(!/#time\.flip\[data-mode="pomodoro"\] \.tCell \{\n  padding-top/.test(css),
+    '开始计时后箭头带还占着高度（框收不回去）');
 });
 
 check('v2.4.2：全屏后按钮隐去（悬停才浮现）', () => {
@@ -2567,3 +2711,151 @@ check('v2.4.2：全屏后按钮隐去（悬停才浮现）', () => {
   assert.ok(!css.includes('#fsBtn.on { opacity: .9'), '旧的「全屏态 .9 亮度」还留着');
 });
 
+
+check('v2.4.2：选类栏常态只露图标、悬停展开图标文字并排', () => {
+  const css = read('style.css'), app = read('app.js');
+  assert.ok(/\.sTabIc \{[\s\S]*?width: 24px; height: 24px/.test(css), '选类栏图标尺寸未放大到 24px');
+  assert.ok(/\.sTabLabel \{[\s\S]*?width: 0; height: 1em;[\s\S]*?opacity: 0/.test(css),
+    '选类栏文字备注常态未隐藏（应 width:0 + 高度固定 1em）');
+  const labelBlock = css.slice(css.indexOf('.sTabLabel {'), css.indexOf('.sTabBtn.is-hot'));
+  assert.ok(/font-size: 13px; line-height: 1;/.test(labelBlock), '选类栏展开文字字号应为 13px（10px 太小）');
+  assert.ok(!/transform:\s*translateY/.test(labelBlock), '选类栏文字不应再加 translateY 偏移（会显得上偏 / 下偏）');
+  assert.ok(!/[;{\s]max-height\s*:/.test(labelBlock), '选类栏文字又用 max-height 过渡了（从 0 撑开会把汉字上下裁成一条缝、看着闪）');
+  assert.ok(!/transition\s*:/.test(labelBlock), '选类栏文字仍挂 CSS transition（会跟弹簧引擎逐帧写入的 inline style 打架）');
+  const btnBlock = css.slice(css.indexOf('.sTabBtn {'), css.indexOf('.sTabBtn:active'));
+  assert.ok(/flex-direction: row/.test(btnBlock), '选类栏按钮展开应为图标与文字并排');
+  assert.ok(/height: 41px; min-width: 41px;/.test(btnBlock) && /padding: 0 8.5px; border-radius: 999px;/.test(btnBlock),
+    '选类栏按钮常态应为 41×41 正圆（24px 图标 + 左右 8.5px 内边距，与两侧 42px 圆钮视觉等大）');
+  assert.ok(!/--sTabD/.test(css), '选类栏仍残留上一版的等径变量');
+  /* 弹性 = 跟随指针的弹簧物理（不是固定时长的关键帧 / CSS 曲线） */
+  assert.ok(!css.includes('--spring: linear') && !css.includes('sTabsPop'), '选类栏仍残留固定时长的 CSS 弹簧曲线 / 回弹关键帧');
+  assert.ok(!/\.sTabs:hover/.test(css) && !css.includes('.sTabs.is-pinned'), '选类栏仍用 :hover 展开 / 高亮钉住（应由 JS 弹簧按指针位置逐帧驱动）');
+  assert.ok(css.includes('.sTabBtn.is-hot') && css.includes('.sTabBtn.active.is-hot'), '选类栏缺少指针高亮样式');
+  assert.ok(app.includes('initTabsSpring') && app.includes("matchMedia('(hover: hover)')") && app.includes("matchMedia('(prefers-reduced-motion: reduce)')"),
+    'app.js 缺少选类栏弹簧引擎 / 触控端与减少动效的守卫');
+  assert.ok(app.includes('requestAnimationFrame(tick)') && app.includes('Math.exp(-((px - it.cx) ** 2) / (SIGMA * SIGMA))'),
+    'app.js 缺少逐帧弹簧积分与指针邻近度（高斯衰减）计算');
+  assert.ok(/step\(it\.open, openTarget, 130 \+ 70 \* q, 0\.82, dt\)/.test(app) && /step\(it\.hot, q, 170, 0\.85, dt\)/.test(app),
+    'app.js 缺少 open / hot 两根弹簧（放慢 + 加重阻尼，不再滑手）');
+  assert.ok(/HOLD_MS = 240/.test(app) && /EXIT_PAD = 26/.test(app) && /HOT_PAD_X = 10/.test(app),
+    '选类栏缺少离开停滞 / 扩大响应区 / 高亮保持区');
+  assert.ok(app.includes('const openFor = (it) =>') && app.includes('inside && hotEl === it.btn'),
+    '选类栏应只展开指针压着的那一颗（全展开会把目标按钮推走导致点不到）');
+  assert.ok(app.includes("document.addEventListener('pointermove', track)") && app.includes("el.addEventListener('pointerenter', track)"),
+    'app.js 缺少选类栏指针跟随 / 进出监听（含外扩响应区与停滞计时）');
+  assert.ok(app.includes('BULGE') && app.includes('LIFT') && app.includes('it.ic.style.transform'),
+    'app.js 缺少指针附近的鼓包 / 上浮 / 图标放大');
+  assert.ok(!css.includes('.sTabs:focus-within'), '选类栏仍用 :focus-within（鼠标点过后关掉再打开会卡在展开态）');
+  const tabsBlock = css.slice(css.indexOf('.sTabs {'), css.indexOf('.sTabs::-webkit-scrollbar'));
+  assert.ok(!/[;\s]width:\s*\d+px/.test(tabsBlock), '选类栏宽度不应写死 px（应由内容撑开）');
+  assert.ok(/\.sTabs \{[\s\S]*?gap: 4px;[\s\S]*?padding: 0;/.test(tabsBlock), '选类胶囊未收紧成 42px 高（无内边距 + 41px 按钮 + 描边，与两侧圆钮视觉等大）');
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sTabBtn \{ height: 38px; min-width: 38px; padding: 0 2px \}[\s\S]*?\.sTabLabel \{ width: auto;/.test(css),
+    '触控端选类栏文字备注未常显 / 未并排');
+  /* 顶部标题跟随当前分类 */
+  assert.ok(app.includes("appearance: '字体设置'") && app.includes("'date-todo': '目标与待办设置'") && app.includes("about: '关于'"),
+    '设置标题未按分类映射');
+  assert.ok(app.includes('setTabTitle(btn.dataset.tab)'), '切换分类时未同步顶部标题');
+});
+
+check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套）', () => {
+  const css = read('style.css'), html = read('index.html'), util = read('util.js'), app = read('app.js');
+  const box = css.slice(css.indexOf('#settingsBox {'), css.indexOf('#settings.show #settingsBox'));
+  assert.ok(/padding: 14px 16px;/.test(box), '设置外框内边距未收紧，分区没有呼吸位');
+  /* 顶栏：去掉视觉阴影，只留标题胶囊（与底栏同形）+ 间距 */
+  const header = css.slice(css.indexOf('.sHeader {'), css.indexOf('.sTitle {'));
+  assert.ok(/min-height: 42px;/.test(header) && /margin-bottom: 10px;/.test(header), '顶栏高度 / 与正文的间距不对');
+  assert.ok(!/background|border:|box-shadow|border-radius/.test(header), '顶栏仍残留视觉阴影 / 底色（应只靠边距分区）');
+  const title = css.slice(css.indexOf('.sTitle {'), css.indexOf('.sHeader h2'));
+  assert.ok(/border-radius: 999px;/.test(title), '标题区域未做成和底栏同形的圆角胶囊');
+  assert.ok(/height: 42px; padding: 0 22px;/.test(title), '标题胶囊高度 / 左右内边距不对');
+  assert.ok(/background-color: rgba\(14, 18, 25, \.52\);/.test(title) && /border: \.5px solid rgba\(255, 255, 255, \.17\);/.test(title),
+    '标题胶囊缺少底栏同款液态玻璃底 / 细描边');
+  assert.ok(/backdrop-filter: blur\(22px\) saturate\(190%\)/.test(title), '标题胶囊缺少毛玻璃');
+  /* 正文：只留 12px 内边距，去掉暗底 / 描边 / 内阴影 */
+  const content = css.slice(css.indexOf('.sContent {'), css.indexOf('.sSearchResults {'));
+  assert.ok(/padding: 12px 12px 0;/.test(content), '正文缺少内边距');
+  assert.ok(!/background|border|box-shadow|border-radius/.test(content), '正文仍残留视觉阴影 / 面板底（应只靠边距分区）');
+  assert.ok(/\.sMain \{[\s\S]*?margin-bottom: 62px;/.test(css), '正文没有给底栏让出独立一栏');
+  const body = css.slice(css.indexOf('.sBody {'), css.indexOf('.sBody > .sTabPane > .sGroup {'));
+  assert.ok(!/padding-bottom: 72px/.test(body), '正文仍在底部垫高 72px（内容还从底栏底下穿过）');
+  assert.ok(/padding: 0 2px 14px;/.test(body), '正文内边距未改成四周留白');
+  const results = css.slice(css.indexOf('.sSearchResults {'), css.indexOf('.sSearchResults::-webkit-scrollbar'));
+  assert.ok(/top: 12px; left: 12px; right: 12px;/.test(results) && /max-height: calc\(100% - 24px\);/.test(results),
+    '搜索结果未对齐正文内边距 / 仍扣着旧的 72px');
+  /* 底栏：搜索圆钮 + 选类胶囊 + 引导圆钮同排居中 */
+  const dock = css.slice(css.indexOf('.sDock {'), css.indexOf('#settings.show .sDock'));
+  assert.ok(/position: absolute; left: 50%; bottom: 14px;/.test(dock), '底栏未定位在面板底部中央');
+  assert.ok(/--side: 42px;[\s\S]*?--gap: 10px;[\s\S]*?--dock-w: 326px;[\s\S]*?--dock-h: 42px;[\s\S]*?width: var\(--dock-w\); height: var\(--dock-h\);/.test(dock),
+    '底栏舞台尺寸 / 两侧圆钮与胶囊间距变量不对（应与选类圆钮同径 42、间距 10）');
+  assert.ok(app.includes('syncDockSize') && app.includes("setProperty('--dock-w'") && app.includes("setProperty('--dock-h'"),
+    'app.js 未按实际内容写入底栏舞台尺寸');
+  const tabs = css.slice(css.indexOf('.sTabs {'), css.indexOf('.sTabs::-webkit-scrollbar'));
+  assert.ok(/position: absolute; left: 50%; top: 50%; z-index: 2;/.test(tabs), '选类胶囊未居中钉在底栏舞台');
+  const guide = css.slice(css.indexOf('.sGuide {'), css.indexOf('.sGuideIc {'));
+  assert.ok(/width: 42px; height: 42px; padding: 0 9px;/.test(guide) && /border-radius: 999px;/.test(guide), '引导圆钮未与选类按钮同径（42px 正圆）');
+  assert.ok(/left: calc\(var\(--dock-w\) - var\(--side\)\);/.test(guide) && /width: 78px;/.test(guide), '引导圆钮应钉在右端、悬停向外伸长且图标原地不动（78px，文字不贴边）');
+  assert.ok(/\.sGuideIc \{[\s\S]*?width: 24px; height: 24px/.test(css), '引导图标应与选类图标同大（24px）');
+  assert.ok(/background-color: rgba\(14, 18, 25, \.52\);/.test(guide) && /backdrop-filter: blur\(22px\) saturate\(190%\)/.test(guide),
+    '引导圆钮缺少底栏同款液态玻璃');
+  assert.ok(/\.sGuide:hover \.sGuideLabel,\s*\.sGuide:focus-visible \.sGuideLabel,\s*\.sGuide\.is-peek \.sGuideLabel \{[\s\S]*?width: 26px; margin-left: 6px;/.test(css),
+    '引导圆钮悬停未展开「引导」文字');
+  /* 搜索圆钮：悬停弹出「原来的搜索框缩短版」（--pop 96px，图标钉在原地 + 灰色占位字「搜索」），
+     点击后占满底栏 + 引导/胶囊淡出 */
+  assert.ok(/--pop: 96px;/.test(dock) && /\.sSearch:not\(\.expanded\):hover,\s*\.sSearch:not\(\.expanded\)\.is-peek,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \{\s*left: calc\(var\(--side, 42px\) - var\(--pop, 96px\)\);\s*width: var\(--pop, 96px\);/.test(css),
+    '搜索圆钮悬停未向左弹出短搜索框（右缘钉住、left 取负，--pop 96px）');
+  assert.ok(/\.sSearchToggle \{\s*position: absolute; left: 8.5px;/.test(css) && !/hover \.sSearchToggle/.test(css),
+    '搜索图标悬停时不应位移（必须钉在圆钮原位）');
+  assert.ok(/\.sSearchLabel \{[\s\S]*?left: 40px;[\s\S]*?color: var\(--white-40\);/.test(css) &&
+    /\.sSearch\.expanded \{[\s\S]*?padding: 0 10px 0 40px;/.test(css) &&
+    /\.sSearch:not\(\.expanded\):hover \.sSearchLabel,\s*\.sSearch:not\(\.expanded\)\.is-peek \.sSearchLabel,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \.sSearchLabel \{\s*opacity: 1;/.test(css),
+    '搜索悬停未显示灰色占位字「搜索」，或占位字与图标间距 / 展开 placeholder 起点未对齐（应同为 40px）');
+  assert.ok(!/translate: calc\(var\(--pop\) - var\(--side\)\) 0;/.test(css) && !/\.sDock > \.sSearch:not\(\.expanded\):hover ~ \.sTabs/.test(css),
+    '搜索向左弹出后仍残留把选类胶囊 / 引导钮向右推开的规则');
+  assert.ok(/\.sSearch:not\(\.expanded\)::before \{\s*content: ''; position: absolute; inset: -9px;/.test(css) &&
+    /\.sGuide::before \{\s*content: ''; position: absolute; inset: -9px;/.test(css),
+    '搜索 / 引导圆钮缺少外扩 9px 的隐形响应热区');
+  assert.ok(/bindStickyHover\(wrap, 'is-peek', 240\)/.test(app) && /bindStickyHover\(reopenBtn, 'is-peek', 240\)/.test(app),
+    '搜索 / 引导圆钮缺少悬停停滞（移出后延迟 240ms 收回）');
+  assert.ok(/\.sSearchIcon \{[\s\S]*?stroke-width: 2\.5;/.test(css) && /<svg class="sSearchIcon" viewBox="0 0 24 24"/.test(html) && !/viewBox="-3 1/.test(html),
+    '搜索图标未重绘（居中 viewBox + 2.5 加粗圆头圆角）');
+  assert.ok(/\.sClose \{\s*width: 36px; height: 36px;[\s\S]*?border-radius: 50%;/.test(css), '右上角关闭钮未改成圆形');
+  assert.ok(/\.sTitle \{[\s\S]*?transition: transform \.44s cubic-bezier\(\.32, 1\.62, \.5, 1\)/.test(css) &&
+    /\.sTitle:hover \{\s*transform: translate\(-50%, -50%\) scale\(1\.055\);/.test(css) &&
+    /@keyframes sTitlePop \{[\s\S]*?\.sTitle\.is-pop \{ animation: sTitlePop/.test(css) &&
+    app.includes("titlePill.classList.add('is-pop')"),
+    '顶部标题胶囊缺少弹性悬停 / 切换回弹互动');
+  assert.ok(/\.sSearchToggle \{ left: 11px; width: 16px; height: 16px \}/.test(css), '触控端搜索图标未在 39px 圆钮内居中');
+  assert.ok(app.includes('el.offsetWidth - restW') && app.includes('sideL.style.translate') && app.includes('sideR.style.translate'),
+    '选类胶囊展开时未把两侧圆钮对称推开（会盖住搜索 / 引导钮）');
+  assert.ok(/#settingsBox\.search-open \.sDock > \.sGuide \{[^}]*opacity: 0; pointer-events: none;/.test(css) && /translateX\(12px\) scale\(\.8\)/.test(css),
+    '搜索展开时右侧引导钮缺少淡出 / 轻推动画');
+  assert.ok(/#settingsBox\.search-open \.sDock > \.sTabs \{[^}]*opacity: 0; pointer-events: none;/.test(css),
+    '搜索展开时选类胶囊缺少淡出');
+  assert.ok(app.includes("settingsBox.classList.add('search-open')") && app.includes("settingsBox.classList.remove('search-open')"),
+    'app.js 未在展开 / 收起搜索时切换 search-open 状态');
+  assert.ok(/\bguide:\s*\{/.test(util), '图标库缺少引导图标 guide');
+  assert.ok(html.indexOf('class="sDock"') < html.indexOf('id="obReopen"'), '引导按钮不在底栏内');
+  assert.ok(!html.includes('class="sLink"') && !css.includes('.sLink {'), '旧文字版引导按钮 / 样式仍在');
+  assert.ok(!html.includes('class="sHeadBtns"'), '头部旧按钮组仍在');
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: 39px; --gap: 6px \}/.test(css),
+    '触控端底栏圆钮尺寸 / 间距未收紧');
+  assert.ok(app.includes("new ResizeObserver(() => { readRects(); wake(); }).observe(searchWrap)"),
+    '搜索展开平移底栏时未重读选类按钮矩形（指针高亮会错位）');
+  /* 2026-12-18：底栏三块统一 180deg 竖向玻璃渐变（材质一致、不再分裂） */
+  const dockGlass = [tabs, guide, css.slice(css.indexOf('.sSearch {'), css.indexOf('.sSearch:not(.expanded)::before'))];
+  assert.ok(dockGlass.every((b) => b.includes('background-image: linear-gradient(180deg, rgba(255,255,255,.13) 0%')),
+    '底栏搜索 / 选类胶囊 / 引导未统一用 180deg 竖向渐变（斜向渐变在宽胶囊上会被拉平，材质对不上）');
+  /* 选类按钮底色内收 2px：不和胶囊描边贴死，长条不再被亮色圆片劈开 */
+  assert.ok(!/0 8px 26px/.test(css) && /\.sTabs \{[\s\S]*?0 0 24px rgba\(0, 0, 0, \.32\);/.test(tabs) &&
+    /0 0 24px rgba\(0, 0, 0, \.32\);/.test(guide) && /0 0 24px rgba\(0, 0, 0, \.32\);/.test(css.slice(css.indexOf('.sSearch {'), css.indexOf('.sSearch:not(.expanded)::before'))),
+    '底栏阴影未改成居中匀称（仍残留上窄下宽的 0 8px 26px 偏移阴影）');
+  assert.ok(/\.sTabBtn::before \{[\s\S]*?inset: 3px; z-index: -1;/.test(css) &&
+    /\.sTabBtn\.active::before \{[\s\S]*?background-color: rgba\(255, 255, 255, \.20\);/.test(css) &&
+    /\.sTabBtn\.is-hot::before \{[\s\S]*?rgba\(255, 255, 255, \.09\)/.test(css),
+    '选类按钮悬停 / 高亮 / 选中底色未内收 3px 画在 ::before 上（会顶到胶囊边界显得分裂）');
+  /* 焦点环：底栏圆钮 / 关闭钮不套全局绿色外描边（改成贴边柔白内环，鼠标点引导后主动 blur） */
+  assert.ok(/#settingsBox \.sDock button:focus-visible,\s*#settingsBox \.sClose:focus-visible \{[\s\S]*?outline: 2px solid rgba\(255, 255, 255, \.55\);\s*outline-offset: -2px;/.test(css),
+    '底栏圆钮 / 关闭钮缺少非绿色的贴边焦点环覆盖（全局绿色外描边会包成绿圈）');
+  assert.ok(/reopenBtn\.addEventListener\('click', \(e\) => \{[\s\S]*?if \(e\.detail > 0\) reopenBtn\.blur\(\);/.test(app),
+    '点击引导按钮后未在鼠标点击时主动失焦（引导关闭后按键盘会冒出焦点环）');
+});
