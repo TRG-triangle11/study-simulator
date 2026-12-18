@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.5.0', () => assert.strictEqual(U.VERSION, '2.5.0'));
+check('版本号为 2.5.1', () => assert.strictEqual(U.VERSION, '2.5.1'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -127,7 +127,7 @@ check('目标倒计时配置集中在「日期待办」页', () => {
   assert.strictEqual((html.match(/id="swCountdown"/g) || []).length, 1, '倒计时开关重复');
 });
 
-check('设置分五类：字体 / 外观 / 专注 / 目标与待办 / 关于', () => {
+check('设置分五类：字体 / 外观 / 专注 / 待办 / 关于', () => {
   const html = read('index.html');
   const css = read('style.css');
   const app = read('app.js');
@@ -140,7 +140,7 @@ check('设置分五类：字体 / 外观 / 专注 / 目标与待办 / 关于', (
   // v1.11.9：统计分类整体移除
   assert.ok(!html.includes('data-tab="stats"') && !html.includes('id="tab-stats"'), '统计分类未移除');
   // 标签顺序与文案（2026-12-17 起按钮里是 图标 span + 文字备注 span）
-  const labels = ['字体', '外观', '专注', '目标与待办', '关于'];
+  const labels = ['字体', '外观', '专注', '待办', '关于'];
   const got = [...html.matchAll(/class="sTabBtn[^"]*"[^>]*>[\s\S]*?<span class="sTabLabel">([^<]+)<\/span>/g)]
     .map((m) => m[1].replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, ''));
   assert.deepStrictEqual(got, labels, '分类名称或顺序不对');
@@ -765,7 +765,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 0px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.5.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.5.1', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -895,7 +895,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur, crop)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.5.0', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.5.1', '版本号未同步');
 });
 check('1.2 历史快照已移除（代码在 git 历史里）', () => {
   /* v2.4.0：项目约定「后续版本用 git tag，不再复制物理快照目录」。
@@ -910,7 +910,8 @@ function makeEl(tag) {
   const el = {
     tagName: (tag || 'div').toUpperCase(),
     id: '', className: '', textContent: '', value: '', checked: false,
-    title: '', style: {}, dataset: {}, children: [],
+    title: '', dataset: {}, children: [],
+    style: { setProperty() {}, getPropertyValue() { return ''; }, removeProperty() {} },
     offsetWidth: 270, offsetHeight: 310,
     classList: {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c),
@@ -2259,7 +2260,7 @@ check('v2.5.0：引导改成独立界面（不拦点击 / 指针会动 / 强制�
   assert.ok(coach.includes('function exitSettingsIntro()'), '缺少设置关闭后的恢复');
   assert.ok(coach.includes('function watchSettings()') && coach.includes("attributeFilter: ['class']"),
     '没有监听设置面板的开合');
-  assert.ok(coach.includes('字体 / 外观 / 专注 / 目标与待办'), '设置介绍没点出四个分类');
+  assert.ok(coach.includes('字体 / 外观 / 专注 / 待办'), '设置介绍没点出四个分类');
   assert.ok(coach.includes('function placeTipBySettings()'), '提示卡没有让到设置面板外侧');
 
   /* 6) 白噪音：演示态保留，但删掉「试听一下」和「演示中」标签，改成指针引导 */
@@ -2555,34 +2556,39 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
   const html = read('index.html'), css = read('style.css'), app = read('app.js');
   const manifest = JSON.parse(read('manifest.webmanifest'));
   const swShell = (read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/) || [])[1] || '';
-  /* 三种名字各归其位：标签页 = 产品名+slogan；manifest 全名 / 短名；启动页 = 产品全名 */
-  assert.ok(html.includes('<title>辰笺 · 自习时钟｜专注当下，静候时辰</title>'),
-    '标签页标题不是「辰笺 · 自习时钟｜专注当下，静候时辰」');
+  /* 三种名字各归其位：标签页只留主名称「辰笺」；manifest 全名 / 短名；启动页 = 产品全名 */
+  assert.ok(html.includes('<title>辰笺</title>'),
+    '标签页标题不是主名称「辰笺」（只留两个字）');
   assert.ok(!/<title>[^<]*v\d/.test(html), '标签页标题仍带版本号');
   assert.ok(/name="apple-mobile-web-app-title" content="辰笺"/.test(html), 'iOS 主屏名未改为「辰笺」');
   assert.ok(html.includes('<div class="spName">辰笺 · 自习时钟</div>'), '启动页产品名未更名');
   assert.strictEqual(manifest.name, '辰笺 · 自习时钟', 'manifest 全名不对');
   assert.strictEqual(manifest.short_name, '辰笺', 'manifest 短名不对');
   assert.ok(!html.includes('自习模拟器'), '页面里仍残留旧名「自习模拟器」');
-  /* 关于页（2026-12-17）：头部图标 → 产品名 → 版本号 → slogan → 一句话介绍（并入头部）；作者头像 + TRG + GitHub */
+  /* 关于页（2026-12-18 深夜）：左块是缺右上角的玻璃卡（缺角底板 → 图标 → 产品名 → 版本号 →
+     slogan），底部通栏横条放四句短语一排；作者卡缩短贴右上嵌进缺角 */
   assert.ok(html.includes('data-tab="about"') && html.includes('id="tab-about"'), '缺少关于分类');
   const abStart = html.indexOf('class="sGroup aboutWide aboutHero"');
+  const abShape = html.indexOf('class="abShape"', abStart);
   const abLogo = html.indexOf('class="abLogo"', abStart);
   const abName = html.indexOf('<div class="abName">辰笺</div>', abStart);
   const abVerPos = html.indexOf('id="aboutVer"', abStart);
   const abTag = html.indexOf('<div class="abTag">一款为学生党定制的自习时钟</div>', abStart);
   const abIntro = html.indexOf('class="aboutIntroText"', abStart);
   const abHeroEnd = html.indexOf('class="sGroup aboutWide aboutAuthor"', abStart);
-  assert.ok(abStart > 0 && abLogo > 0 && abLogo < abName && abName < abVerPos && abVerPos < abTag
-    && abTag < abIntro && abIntro < abHeroEnd,
-    '关于页头部顺序应为 图标 → 产品名 → 版本号 → slogan → 一句话介绍（都在第一块）');
+  assert.ok(abStart > 0 && abShape > 0 && abShape < abLogo && abLogo < abName && abName < abVerPos
+    && abVerPos < abTag && abTag < abIntro && abIntro < abHeroEnd,
+    '关于页头部顺序应为 缺角底板 → 图标 → 产品名 → 版本号 → slogan → 底部四句短语 → 作者卡');
   assert.ok(!html.includes('class="sGroup aboutWide aboutIntro"'), '介绍仍单独占第二块（应并入头部）');
   assert.ok(html.includes('<div class="abName">辰笺</div>'), '关于页缺产品名');
   assert.ok(html.includes('<div class="abTag">一款为学生党定制的自习时钟</div>'), '关于页缺产品全名 / slogan（设计台草稿文案）');
   assert.ok(/<img class="abLogo" src="assets\/icons\/app-icon-192\.png"/.test(html), '关于页图标未沿用现有图标');
-  assert.ok(html.includes('id="aboutVer">v2.5.0<'), '关于页缺版本号');
-  assert.ok(html.includes('class="aboutIntroText"') && html.includes('专注当下，静候时辰。<br>化屏为时，律己以待。'),
-    '关于页一句话介绍应两句各占一行（设计台草稿文案，两句一换行）');
+  assert.ok(html.includes('id="aboutVer">v2.5.1<'), '关于页缺版本号');
+  const abPhrases = ['专注当下', '静候时辰', '化屏为时', '律己以待'];
+  assert.ok(html.includes('class="aboutIntroText"') &&
+    abPhrases.every((p) => html.includes('<span class="abPhrase">' + p + '</span>')) &&
+    !html.includes('专注当下，静候时辰。<br>'),
+    '关于页四句短语应拆成四个 .abPhrase 一排显示（不再是两句两行）');
   assert.ok(!html.includes('class="aboutTags"') && !html.includes('class="abMetaList"') && !html.includes('产品介绍'),
     '关于页仍残留长介绍 / 功能标签 / 应用信息');
   const abPane = html.slice(html.indexOf('id="tab-about"'), html.indexOf('<!-- /sBody -->'));
@@ -2599,10 +2605,29 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
     '关于页缺作者 GitHub 主页链接');
   assert.ok(html.includes('data-ic="github"') && /github:\s*\{[^}]*vb:\s*'0 0 16 16'/.test(read('util.js')),
     'GitHub 图标未进 ICONS');
-  assert.ok(css.includes('#tab-about.active {') && /#tab-about\.active \{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(css),
-    '关于页头部 / 作者未做左右并排各占 1/2');
-  assert.ok(/\.aboutHero\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css),
+  assert.ok(css.includes('#tab-about.active {') && /#tab-about\.active \{[^}]*position:\s*relative;[^}]*display:\s*block;/.test(css),
+    '关于页未改成缺角卡片布局（左块整宽 + 作者卡右上定位）');
+  assert.ok(/\.aboutHeroMain\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css),
     '关于页头部没有居中竖排');
+  assert.ok(/\.abShape \{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/.test(css),
+    '缺角卡片底板未用绝对定位的内联 SVG（且不挡设计台选中）');
+  assert.ok(/\.abTag \{[^}]*margin:\s*11px 0 0;[^}]*color:\s*var\(--white-55\)/.test(css) &&
+    !/\.abTag \{[^}]*position:\s*absolute/.test(css),
+    'slogan 应移到左列底部（版本号下方、跟随左列居中），不再绝对定位在底边');
+  assert.ok(/\.aboutIntroText \{[^}]*position:\s*absolute;[^}]*left:\s*0;[^}]*right:\s*0;[^}]*top:\s*var\(--ab-arm-top[^}]*display:\s*flex/.test(css) &&
+    /\.aboutIntroText::before \{[^}]*width:\s*calc\(50% \+ 7px\)/.test(css) &&
+    /\.abPhrase \{[^}]*flex:\s*1 1 0/.test(css) &&
+    /\.abPhrase \+ \.abPhrase::before \{[^}]*border-radius:\s*50%/.test(css),
+    '四句短语应一排放在卡片底部通栏横条（四等分 + 圆点分隔 + 上沿细分隔线）');
+  assert.ok(app.includes('const layoutAboutShape = () =>') &&
+    app.includes("aboutPath.setAttribute('d', p)") && app.includes("aboutSvg.setAttribute('viewBox'") &&
+    app.includes("setProperty('--ab-arm-top'") && app.includes("if (btn.dataset.tab === 'about') runAboutShape();"),
+    '缺角卡片缺少按实际尺寸实时重算 L 形路径的逻辑');
+  assert.ok(app.includes('const nx = W - aw - gap;'),
+    '缺角左边界没有给作者卡让出 10px 间距（L 形卡与作者卡之间应留正常间隔）');
+  assert.ok(app.includes('const mh = aboutMain ? aboutMain.offsetHeight : 0;') &&
+    app.includes('const ny = Math.max(ah, mh) + gap;') && app.includes('armH = 54'),
+    '底部横条高度未按左列内容 / 作者卡较高者计算（左列会与横条重叠）');
   assert.ok(/\.abAuthorName\s*\{[^}]*font-weight:\s*700[^}]*font-synthesis:\s*none/.test(css),
     '作者名 TRG 未显式调用字体粗版（700 + font-synthesis: none）');
   assert.ok(/\.abAuthorName\s*\{[^}]*letter-spacing:\s*\.02em/.test(css), '作者名 TRG 字距未收紧');
@@ -2610,9 +2635,9 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
   assert.ok(/\.abAvatar \{[^}]*width: 72px; height: 72px;/.test(css) && /width="72" height="72"/.test(html),
     '作者头像偏小（应与头部图标同大 72px）');
   assert.ok(/\.aboutAuthorHead\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css) &&
-    /#tab-about > \.aboutAuthor \{[^}]*justify-self:\s*stretch[^}]*justify-content:\s*center/.test(css) &&
+    /#tab-about > \.aboutAuthor \{[^}]*position:\s*absolute;[^}]*top:\s*0;[^}]*right:\s*0;[^}]*width:\s*calc\(50% - 5px\);[^}]*justify-content:\s*center/.test(css) &&
     /\.abGithub \{[^}]*margin:\s*14px 0 0/.test(css),
-    '作者卡片未做居中竖排（头像 → 名字 → 备注 → 按钮），或未在并排卡片内垂直居中');
+    '作者卡片未缩短贴右上（嵌进缺角）或内容未居中竖排（头像 → 名字 → 备注 → 按钮）');
   assert.ok(!/\.abLogo\s*\{[^}]*pointer-events:\s*none/.test(css),
     '关于页图标仍设 pointer-events: none（设计台点击会穿透、选不中它）');
   assert.ok(app.includes("const verEl = $('#aboutVer')"), '关于页版本号未取 U.VERSION');
@@ -2752,8 +2777,8 @@ check('v2.4.2：选类栏常态只露图标、悬停展开图标文字并排', (
   assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sTabBtn \{ height: 38px; min-width: 38px; padding: 0 2px \}[\s\S]*?\.sTabLabel \{ width: auto;/.test(css),
     '触控端选类栏文字备注未常显 / 未并排');
   /* 顶部标题跟随当前分类 */
-  assert.ok(app.includes("appearance: '字体设置'") && app.includes("'date-todo': '目标与待办设置'") && app.includes("about: '关于'"),
-    '设置标题未按分类映射');
+  assert.ok(app.includes("appearance: '字体'") && app.includes("backdrop: '外观'") && app.includes("focus: '专注'") && app.includes("'date-todo': '待办'") && app.includes("about: '关于'"),
+    '设置标题未按分类映射为两个字的主名称（字体 / 外观 / 专注 / 待办 / 关于）');
   assert.ok(app.includes('setTabTitle(btn.dataset.tab)'), '切换分类时未同步顶部标题');
 });
 
@@ -2767,10 +2792,17 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
   assert.ok(!/background|border:|box-shadow|border-radius/.test(header), '顶栏仍残留视觉阴影 / 底色（应只靠边距分区）');
   const title = css.slice(css.indexOf('.sTitle {'), css.indexOf('.sHeader h2'));
   assert.ok(/border-radius: 999px;/.test(title), '标题区域未做成和底栏同形的圆角胶囊');
-  assert.ok(/height: 42px; padding: 0 22px;/.test(title), '标题胶囊高度 / 左右内边距不对');
-  assert.ok(/background-color: rgba\(14, 18, 25, \.52\);/.test(title) && /border: \.5px solid rgba\(255, 255, 255, \.17\);/.test(title),
-    '标题胶囊缺少底栏同款液态玻璃底 / 细描边');
-  assert.ok(/backdrop-filter: blur\(22px\) saturate\(190%\)/.test(title), '标题胶囊缺少毛玻璃');
+  assert.ok(/height: 42px; padding: 0 24px;/.test(title), '标题胶囊高度 / 左右内边距不对');
+  assert.ok(/background-color: var\(--pill-bg, rgba\(255, 255, 255, \.02\)\);/.test(title) &&
+    /border: \.5px solid var\(--pill-border, rgba\(255, 255, 255, \.20\)\);/.test(title) &&
+    /rgb\(255 255 255 \/ var\(--pill-hi, \.12\)\)/.test(title) &&
+    !/rgba\(14, 18, 25, \.52\)/.test(title),
+    '标题胶囊未做自适应配色（应走 --pill-* 变量，深色底用暗玻璃 / 明亮底用通透浅玻璃）');
+  assert.ok(app.includes('function applyTitleTone()') && app.includes('function bgTitleLuma(') &&
+    app.includes("setProperty('--pill-bg'") && app.includes("setProperty('--pill-hi'") &&
+    app.includes('applyTitleTone();'),
+    '标题胶囊缺少按壁纸亮度自适应写 --pill-* 变量的逻辑');
+  assert.ok(/backdrop-filter: blur\(16px\) saturate\(160%\)/.test(title), '标题胶囊缺少毛玻璃');
   /* 正文：只留 12px 内边距，去掉暗底 / 描边 / 内阴影 */
   const content = css.slice(css.indexOf('.sContent {'), css.indexOf('.sSearchResults {'));
   assert.ok(/padding: 12px 12px 0;/.test(content), '正文缺少内边距');
@@ -2858,4 +2890,71 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
     '底栏圆钮 / 关闭钮缺少非绿色的贴边焦点环覆盖（全局绿色外描边会包成绿圈）');
   assert.ok(/reopenBtn\.addEventListener\('click', \(e\) => \{[\s\S]*?if \(e\.detail > 0\) reopenBtn\.blur\(\);/.test(app),
     '点击引导按钮后未在鼠标点击时主动失焦（引导关闭后按键盘会冒出焦点环）');
+});
+
+check('图标 1 / 2 / 3：深色主图标、浅色动态切换、备案图标索引', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  const sw = read('sw.js');
+  /* 1 深色（墨夜·琥珀段）主图标；2 浅色（素笺·朱砂段）；3 备案（墨夜·青段） */
+  ['assets/icons/app-icon-192.png', 'assets/icons/app-icon-512.png',
+    'assets/icons/app-icon-maskable-512.png', 'assets/icons/apple-touch-icon-180.png',
+    'assets/icons/app-icon.svg',
+    'assets/icons/app-icon-light-192.png', 'assets/icons/app-icon-light-512.png',
+    'assets/icons/app-icon-light-maskable-512.png', 'assets/icons/apple-touch-icon-light-180.png',
+    'assets/icons/app-icon-light.svg',
+    'assets/icons/alternates/icon-3-cyan-192.png', 'assets/icons/alternates/icon-3-cyan-512.png',
+    'assets/icons/alternates/icon-3-cyan-maskable-512.png', 'assets/icons/alternates/icon-3-cyan-180.png',
+    'assets/icons/alternates/icon-3-cyan.svg', 'assets/icons/alternates/INDEX.md'
+  ].forEach((f) => assert.ok(fs.existsSync(path.join(ROOT, f)), '缺少图标资源：' + f));
+  const svg1 = read('assets/icons/app-icon.svg');
+  const svg2 = read('assets/icons/app-icon-light.svg');
+  const svg3 = read('assets/icons/alternates/icon-3-cyan.svg');
+  assert.ok(svg1.includes('#E9B15F') && svg1.includes('#F1ECDD') && svg1.includes('#1C3D31'),
+    '图标 1 配色不对（应墨夜底 + 月白环 + 琥珀段）');
+  assert.ok(svg2.includes('#C0523A') && svg2.includes('#24312B') && svg2.includes('#F7F1E5'),
+    '图标 2 配色不对（应纸底 + 墨环 + 朱砂段）');
+  assert.ok(svg3.includes('#6FC9B9') && svg3.includes('#E9B15F') && svg3.includes('#F1ECDD'),
+    '图标 3 配色不对（应墨夜底 + 月白环 + 青段 + 琥珀针）');
+  /* 右上 1/4 段：dash 211.5 + 圆头，rotate 279.15（12 点 → 3 点） */
+  [svg1, svg2, svg3].forEach((s) => {
+    assert.ok(s.includes('stroke-dasharray="211.5 850.4"') && s.includes('rotate(279.15 256 256)'),
+      '图标右上 1/4 段参数不一致（应为 12 点 → 3 点、圆头收口）');
+  });
+  /* 关于页图标按系统深浅动态切换，初始仍为深色版（避免结构断言失效） */
+  assert.ok(/<img class="abLogo" src="assets\/icons\/app-icon-192\.png"/.test(html),
+    '关于页图标初始 src 应保持深色版 app-icon-192.png');
+  assert.ok(app.includes("ABOUT_ICON_LIGHT = 'assets/icons/app-icon-light-192.png'") &&
+    app.includes("matchMedia('(prefers-color-scheme: light)')") &&
+    app.includes('function initAboutIcon()') && app.includes('mq.addEventListener') &&
+    app.includes('initAboutIcon();') && app.includes('applyAboutIcon();'),
+    '关于页图标缺少按系统深浅动态切换 / 监听变化');
+  assert.ok(html.includes('media="(prefers-color-scheme: light)" href="assets/icons/apple-touch-icon-light-180.png"'),
+    '缺少浅色 apple-touch-icon 声明');
+  assert.ok(sw.includes("'./assets/icons/app-icon-light-192.png'"), 'SW 预缓存缺浅色关于页图标');
+  /* PNG 实际像素尺寸必须与文件名一致（曾因无头 Chrome 小窗截图裁切，192/180 只存了左上角） */
+  const pngSize = (f) => {
+    const b = fs.readFileSync(path.join(ROOT, f));
+    assert.ok(b.slice(1, 4).toString('ascii') === 'PNG', '不是合法 PNG：' + f);
+    return [b.readUInt32BE(16), b.readUInt32BE(20)];
+  };
+  [['assets/icons/app-icon-512.png', 512], ['assets/icons/app-icon-192.png', 192],
+    ['assets/icons/apple-touch-icon-180.png', 180], ['assets/icons/app-icon-maskable-512.png', 512],
+    ['assets/icons/app-icon-light-512.png', 512], ['assets/icons/app-icon-light-192.png', 192],
+    ['assets/icons/apple-touch-icon-light-180.png', 180], ['assets/icons/app-icon-light-maskable-512.png', 512],
+    ['assets/icons/alternates/icon-3-cyan-512.png', 512], ['assets/icons/alternates/icon-3-cyan-192.png', 192],
+    ['assets/icons/alternates/icon-3-cyan-180.png', 180], ['assets/icons/alternates/icon-3-cyan-maskable-512.png', 512]
+  ].forEach(([f, n]) => {
+    const [w, h] = pngSize(f);
+    assert.ok(w === n && h === n, `图标尺寸不符：${f} 实际 ${w}x${h}，应为 ${n}x${n}`);
+  });
+  /* 标签页图标：改用新缺口环钟 favicon.svg（默认浅色 / 深色切换），不再用旧的内联时钟 */
+  assert.ok(html.includes('<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg'),
+    '标签页图标未改用 favicon.svg');
+  assert.ok(!html.includes('rel="icon" href="data:image/svg+xml'), '标签页仍残留旧内联时钟图标');
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/icons/favicon.svg')), '缺少 favicon.svg');
+  const fav = read('assets/icons/favicon.svg');
+  assert.ok(fav.includes('#E9B15F') && fav.includes('#C0523A') && fav.includes('prefers-color-scheme: dark'),
+    'favicon.svg 应同时包含深色（墨夜）/浅色（素笺）两套配色并随系统切换');
+  assert.ok(sw.includes("'./assets/icons/favicon.svg'"), 'SW 预缓存缺 favicon.svg');
 });

@@ -603,7 +603,7 @@
     savedText = textEl.textContent;
     savedNext = nextBtn ? nextBtn.textContent : '下一步';
     titleEl.textContent = '设置分四类';
-    textEl.textContent = '字体 / 外观 / 专注 / 目标与待办。点一个看看，看完点「继续」。';
+    textEl.textContent = '字体 / 外观 / 专注 / 待办。点一个看看，看完点「继续」。';
     if (nextBtn) nextBtn.textContent = '继续';
     placeTipBySettings();
   }

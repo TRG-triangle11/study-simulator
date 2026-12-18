@@ -511,6 +511,89 @@
     return pct;
   }
 
+  /* ===== 顶部标题胶囊自适应（2026-12-18 晚）=====
+     用户：深色壁纸下标题胶囊太亮，要自适应。按壁纸在「标题胶囊背后那一带」的平均亮度，
+     写一组 CSS 变量（--pill-hi/mid/lo 高光三段 alpha、--pill-bg 底色、--pill-border 描边、
+     --pill-edge 内高光、--pill-shadow 外影、hover 两项）：
+       · 深色底（纯黑 / 夜景）→ 深色玻璃，和底栏三件套同一套暗底，融进面板不发亮；
+       · 明亮底（浅色 / 彩色壁纸）→ 通透浅玻璃（原来的样子）。
+     壁纸、暗化、裁剪变化都会重算（都走 applyBg），采样结果按 url+裁剪缓存。 */
+  const _bgLumaCache = new Map();
+  function bgTitleLuma(url) {
+    if (url === 'black') return Promise.resolve(0);
+    /* 彩色渐变壁纸：按顶部中间实际渲染色估算（紫 + 蓝高光叠在深底上） */
+    if (url === 'aurora') return Promise.resolve(0.38);
+    const crop = bgCropOf(state.settings.bg);
+    const key = url + '|' + (crop ? [crop.x, crop.y, crop.w, crop.h].join(',') : '');
+    if (_bgLumaCache.has(key)) return Promise.resolve(_bgLumaCache.get(key));
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.onload = () => {
+        try {
+          const N = 24, cv = document.createElement('canvas');
+          cv.width = N; cv.height = N;
+          const ctx = cv.getContext('2d', { willReadFrequently: true });
+          /* 和 CSS 的 background-size: cover / position: center 同一套裁切（裁剪框也算进去） */
+          const sx = crop ? crop.x * img.naturalWidth : 0;
+          const sy = crop ? crop.y * img.naturalHeight : 0;
+          const sw = crop ? crop.w * img.naturalWidth : img.naturalWidth;
+          const sh = crop ? crop.h * img.naturalHeight : img.naturalHeight;
+          const k = Math.max(N / sw, N / sh);
+          const dw = sw * k, dh = sh * k;
+          ctx.drawImage(img, sx, sy, sw, sh, (N - dw) / 2, (N - dh) / 2, dw, dh);
+          const d = ctx.getImageData(0, 0, N, N).data;
+          /* 只量屏幕上方中间那一条：x 30%–70%、y 0–25%（面板与标题胶囊就在这一带） */
+          let sum = 0, cnt = 0;
+          for (let y = 0; y < N; y++) {
+            if ((y + 0.5) / N > 0.25) break;
+            for (let x = 0; x < N; x++) {
+              const wx = (x + 0.5) / N;
+              if (wx < 0.30 || wx > 0.70) continue;
+              const i = (y * N + x) * 4;
+              sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+              cnt++;
+            }
+          }
+          const L = cnt ? sum / cnt : 0;
+          _bgLumaCache.set(key, L);
+          resolve(L);
+        } catch (e) { resolve(0); }
+      };
+      img.onerror = () => resolve(0);
+      img.crossOrigin = 'anonymous';
+      img.src = url;
+    });
+  }
+  let _titleToneGen = 0;
+  function applyTitleTone() {
+    if (!settingsBox) return;
+    const gen = ++_titleToneGen;
+    const raw = resolveBg(state.settings.bg);
+    const solid = isSolidBg(raw);
+    const dimV = U.clamp(state.settings.dim, 0, 1, 0.62);
+    bgTitleLuma(raw).then((L) => {
+      if (gen !== _titleToneGen) return;
+      /* 胶囊背后实际看到的亮度：暗化遮罩（约 40% 深色）→ 面板 62% 深色 tint → 顶部高光 */
+      const aV = solid ? 0 : dimV * 0.40;
+      const lv = L * (1 - aV) + 0.03 * aV;
+      const lp = lv * 0.38 + 0.0465;
+      const ls = lp * 0.87 + 0.13;
+      const t = U.clamp((ls - 0.20) / 0.18, 0, 1); /* 0 = 深色底，1 = 明亮底 */
+      const lerp = (a, b) => a + (b - a) * t;
+      const rgb = [Math.round(lerp(14, 255)), Math.round(lerp(18, 255)), Math.round(lerp(25, 255))].join(', ');
+      settingsBox.style.setProperty('--pill-hi', lerp(0.055, 0.12).toFixed(3));
+      settingsBox.style.setProperty('--pill-mid', lerp(0.012, 0.02).toFixed(3));
+      settingsBox.style.setProperty('--pill-lo', lerp(0.03, 0.05).toFixed(3));
+      settingsBox.style.setProperty('--pill-bg', 'rgba(' + rgb + ', ' + lerp(0.34, 0.02).toFixed(3) + ')');
+      settingsBox.style.setProperty('--pill-border', 'rgba(255, 255, 255, ' + lerp(0.13, 0.20).toFixed(3) + ')');
+      settingsBox.style.setProperty('--pill-edge', 'rgba(255, 255, 255, ' + lerp(0.11, 0.20).toFixed(3) + ')');
+      settingsBox.style.setProperty('--pill-shadow', '0 2px 14px rgba(0, 0, 0, ' + lerp(0.26, 0.16).toFixed(3) + ')');
+      settingsBox.style.setProperty('--pill-bg-hover', 'rgba(' + rgb + ', ' + lerp(0.48, 0.10).toFixed(3) + ')');
+      settingsBox.style.setProperty('--pill-border-hover', 'rgba(255, 255, 255, ' + lerp(0.20, 0.30).toFixed(3) + ')');
+    });
+  }
+
   /* v1.11.7：设置页「选择壁纸」框的底层缩略图（不打开浮窗也能看清用的是哪张）。
      直接按壁纸 id 解析出 url（内置相对路径 / 自定义 blob 都能用），
      不等主背景加载完成，打开设置的那一下就是对的；纯黑壁纸只留深色底。 */
@@ -601,6 +684,7 @@
     var dimV = U.clamp(state.settings.dim, 0, 1, 0.62);
     /* 程序画的壁纸（纯黑 / 彩色）本身没有细节要压，压暗只会把彩色压成灰 */
     elVignette.style.opacity = isSolidBg(resolveBg(state.settings.bg)) ? 0 : dimV;
+    applyTitleTone();
     syncWindowRainBackdrop();
     renderBgThumb();
     /* 参数化裁剪：即使壁纸没换（url === _appliedBg）也要重算，改完裁剪框立即生效 */
@@ -2384,10 +2468,10 @@
   function initSettingsTabs() {
     const tabBtns = document.querySelectorAll('.sTabBtn');
     const titleEl = document.querySelector('.sTitle h2');
-    /* 顶部标题跟随当前分类：字体设置 / 外观设置 / 专注设置 / 目标与待办设置；关于页就叫「关于」 */
+    /* 顶部标题跟随当前分类，只留两个字的主名称：字体 / 外观 / 专注 / 待办 / 关于 */
     const TAB_TITLES = {
-      appearance: '字体设置', backdrop: '外观设置', focus: '专注设置',
-      'date-todo': '目标与待办设置', about: '关于'
+      appearance: '字体', backdrop: '外观', focus: '专注',
+      'date-todo': '待办', about: '关于'
     };
     const titlePill = titleEl ? titleEl.closest('.sTitle') : null;
     const setTabTitle = (tab) => {
@@ -2407,6 +2491,66 @@
     };
     const activeTab = document.querySelector('.sTabBtn.active');
     if (activeTab) setTabTitle(activeTab.dataset.tab);
+
+    /* 关于页缺角卡片（2026-12-18 晚 / 深夜）：左块是「缺右上角」的矩形玻璃卡，作者卡缩短后
+       嵌在右上缺角里；底部通栏横条放四句短语（.aboutIntroText）。路径按实际尺寸实时重算
+       （内联 SVG 的 viewBox / path 由这里写入；缺角 = 作者卡宽高各向外扩 10px，
+       同时保证不低于左列内容高度，左列与底部横条互不挤压） */
+    const aboutPane = document.getElementById('tab-about');
+    const aboutHero = aboutPane ? aboutPane.querySelector('.aboutHero') : null;
+    const aboutSvg = aboutHero ? aboutHero.querySelector('.abShape') : null;
+    const aboutPath = aboutSvg ? aboutSvg.querySelector('path') : null;
+    const aboutMain = aboutHero ? aboutHero.querySelector('.aboutHeroMain') : null;
+    const aboutAuthor = aboutPane ? aboutPane.querySelector('.aboutAuthor') : null;
+    const layoutAboutShape = () => {
+      if (!aboutPane || !aboutHero || !aboutSvg || !aboutPath || !aboutAuthor) return;
+      if (!aboutPane.offsetWidth) return; /* 面板未打开 / 不在关于页时量不到尺寸，等切过来再画 */
+      const W = aboutHero.offsetWidth;
+      const aw = aboutAuthor.offsetWidth;
+      const ah = aboutAuthor.offsetHeight;
+      const mh = aboutMain ? aboutMain.offsetHeight : 0;
+      if (!W || !aw || !ah) return;
+      const gap = 10, r = 14, ri = 12, armH = 54;
+      /* 缺角左边界 = 作者卡左缘再往左让 10px（与左块之间留出正常的卡片间距）；
+         缺角下边界 = 作者卡底部 / 左列内容底部取高者，再留 10px 间隙 */
+      const nx = W - aw - gap;
+      const ny = Math.max(ah, mh) + gap;
+      /* 卡片高度 = 缺角下边界 + 底部通栏横条（四句短语一排） */
+      aboutHero.style.minHeight = Math.ceil(ny + armH) + 'px';
+      const H = aboutHero.offsetHeight;
+      aboutSvg.setAttribute('viewBox', '-0.5 -0.5 ' + (W + 1) + ' ' + (H + 1));
+      const p = [
+        'M', r, 0,
+        'L', nx - r, 0,
+        'A', r, r, 0, 0, 1, nx, r,              /* 缺角上沿：外凸圆角 */
+        'L', nx, ny - ri,
+        'A', ri, ri, 0, 0, 0, nx + ri, ny,      /* 缺角内凹圆角 */
+        'L', W - r, ny,
+        'A', r, r, 0, 0, 1, W, ny + r,          /* 延伸底边右上外凸圆角 */
+        'L', W, H - r,
+        'A', r, r, 0, 0, 1, W - r, H,
+        'L', r, H,
+        'A', r, r, 0, 0, 1, 0, H - r,
+        'L', 0, r,
+        'A', r, r, 0, 0, 1, r, 0,
+        'Z'
+      ].join(' ');
+      aboutPath.setAttribute('d', p);
+      aboutHero.style.setProperty('--ab-arm-top', ny + 'px');
+    };
+    const runAboutShape = () => requestAnimationFrame(layoutAboutShape);
+    runAboutShape();
+    if (aboutPane) {
+      if (window.ResizeObserver) {
+        const aboutRO = new ResizeObserver(() => { if (aboutPane.offsetWidth) runAboutShape(); });
+        aboutRO.observe(aboutPane);
+        if (aboutAuthor) aboutRO.observe(aboutAuthor);
+        if (aboutMain) aboutRO.observe(aboutMain);
+      }
+      window.addEventListener('resize', runAboutShape);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(runAboutShape);
+    }
+
     tabBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         tabBtns.forEach((b) => b.classList.remove('active'));
@@ -2419,6 +2563,7 @@
         if (targetPane) targetPane.classList.add('active');
         /* v1.11.1：预览块在其它页时是隐藏的（宽度为 0），回到本页要按实际宽度重算字号 */
         if (btn.dataset.tab === 'appearance') renderClockPreview();
+        if (btn.dataset.tab === 'about') runAboutShape();
       });
     });
     /* 选类栏弹性引擎（2026-12-17 晚定稿：更稳、不滑手）：
@@ -2744,10 +2889,34 @@
     /* v2.4.2（辰笺）：版本号集中到「设置 → 关于」，取 util.js 的 VERSION 避免手改对不上 */
     const verEl = $('#aboutVer');
     if (verEl && U.VERSION) verEl.textContent = 'v' + U.VERSION;
+    applyAboutIcon();
+  }
+
+  /* 关于页图标跟随系统深浅动态切换：深色 → 图标 1（墨夜），浅色 → 图标 2（素笺）。
+     主界面本身固定深色，但系统切浅色时关于页图标要跟着换（运行中实时响应）。 */
+  const ABOUT_ICON_DARK = 'assets/icons/app-icon-192.png';
+  const ABOUT_ICON_LIGHT = 'assets/icons/app-icon-light-192.png';
+  function applyAboutIcon() {
+    const img = document.querySelector('.abLogo');
+    if (!img) return;
+    let light = false;
+    try { light = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches); } catch (e) {}
+    const want = light ? ABOUT_ICON_LIGHT : ABOUT_ICON_DARK;
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+  }
+  function initAboutIcon() {
+    applyAboutIcon();
+    try {
+      const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
+      if (!mq) return;
+      if (mq.addEventListener) mq.addEventListener('change', applyAboutIcon);
+      else if (mq.addListener) mq.addListener(applyAboutIcon);
+    } catch (e) { /* 老环境无 matchMedia 时保持默认深色图标 */ }
   }
 
   function openSettings() {
     refreshSettings();
+    applyTitleTone();
     /* 白噪音浮窗层级高于设置面板，打开设置前先收起，免得两块叠在一起 */
     const ambPanel = $('#ambientPanel');
     if (ambPanel) ambPanel.classList.remove('show');
@@ -3562,6 +3731,7 @@
         }
         state.settings.dim = pct / 100;
         elVignette.style.opacity = state.settings.dim;
+        applyTitleTone();
         $('#dimVal').textContent = pct + '%';
       });
       dimRange.addEventListener('change', () => {
@@ -4265,6 +4435,7 @@
 
     preloadFonts();
     applyFont(); syncSize(); applyFlip(); applySecStyle(); syncSecStyleButtons();
+    initAboutIcon();   // 关于页图标按系统深浅选 1 / 2 并监听切换
     applyDate(); applyMottoSetting(); renderTodos();
     /* v2.3.0：启动时就把「倒计时位置」「触控反馈」按存档摆好 —— 之前只在打开设置时
        才应用，方案 B 的用户刷新后会看到倒计时还挂在日期下面 */

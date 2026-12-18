@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- 辰笺标签页图标：缺口环钟，圆角裁切。默认浅色（图标 2 素笺），系统深色时切图标 1 墨夜。 -->
+  <defs>
+    <clipPath id="clip"><rect width="512" height="512" rx="112"/></clipPath>
+    <linearGradient id="bgL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F7F1E5"/>
+      <stop offset="1" stop-color="#E7DCC6"/>
+    </linearGradient>
+    <linearGradient id="bgD" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1C3D31"/>
+      <stop offset="1" stop-color="#0A1814"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#clip)">
+    <g class="lt">
+      <rect width="512" height="512" fill="url(#bgL)"/>
+      <circle cx="256" cy="256" r="169" fill="none" stroke="#24312B" stroke-width="54"/>
+      <circle cx="256" cy="256" r="169" fill="none" stroke="#C0523A" stroke-width="54" stroke-linecap="round" stroke-dasharray="211.5 850.4" transform="rotate(279.15 256 256)"/>
+      <line x1="256" y1="256" x2="256" y2="150" stroke="#C0523A" stroke-width="24" stroke-linecap="round"/>
+      <line x1="256" y1="256" x2="328" y2="298" stroke="#C0523A" stroke-width="24" stroke-linecap="round"/>
+      <circle cx="256" cy="256" r="18" fill="#C0523A"/>
+    </g>
+    <g class="dk" style="display:none">
+      <rect width="512" height="512" fill="url(#bgD)"/>
+      <circle cx="256" cy="256" r="169" fill="none" stroke="#F1ECDD" stroke-width="54"/>
+      <circle cx="256" cy="256" r="169" fill="none" stroke="#E9B15F" stroke-width="54" stroke-linecap="round" stroke-dasharray="211.5 850.4" transform="rotate(279.15 256 256)"/>
+      <line x1="256" y1="256" x2="256" y2="150" stroke="#FBF7EC" stroke-width="24" stroke-linecap="round"/>
+      <line x1="256" y1="256" x2="328" y2="298" stroke="#FBF7EC" stroke-width="24" stroke-linecap="round"/>
+      <circle cx="256" cy="256" r="18" fill="#E9B15F"/>
+    </g>
+  </g>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .lt { display: none; }
+      .dk { display: inline !important; }
+    }
+  </style>
+</svg>

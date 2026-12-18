@@ -552,21 +552,28 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
   display: flex; align-items: center; margin-bottom: 10px;
   min-height: 42px;
 }
-/* 标题胶囊：和底栏选类胶囊同一套液态玻璃外形（斜向高光 + 半透底 + 模糊 + 内高光边），
-   文字区域框成一个圆角矩形；绝对居中，右侧关闭钮不参与它的定位 */
+/* 标题胶囊：和底栏同款的液态玻璃外形（竖向高光 + 模糊 + 内高光边），
+   文字区域框成一个圆角矩形；绝对居中，右侧关闭钮不参与它的定位。
+   2026-12-18 晚：改成自适应配色（app.js applyTitleTone 按壁纸亮度写 CSS 变量）——
+   深色底 → 深色玻璃（和底栏三件套同一套暗底，融进面板不发亮）；
+   明亮底 → 通透浅玻璃（只留极淡的白色高光与描边，不在浅色 / 彩色壁纸上像块补丁）。
+   下面 var() 的兜底值就是「明亮底」这一套，JS 还没算出亮度时先用它。 */
 .sTitle {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1);
   display: inline-flex; align-items: center; justify-content: center;
-  height: 42px; padding: 0 22px;
+  height: 42px; padding: 0 24px;
   white-space: nowrap; pointer-events: auto; cursor: default;
   border-radius: 999px;
-  background-image: linear-gradient(158deg, rgba(255, 255, 255, .13) 0%,
-                    rgba(255, 255, 255, .028) 46%, rgba(255, 255, 255, .075) 100%);
-  background-color: rgba(14, 18, 25, .52);
-  backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%);
-  border: .5px solid rgba(255, 255, 255, .17);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .17), inset 0 -1px 0 rgba(255, 255, 255, .05),
-              0 0 24px rgba(0, 0, 0, .32);
+  background-image: linear-gradient(180deg,
+                    rgb(255 255 255 / var(--pill-hi, .12)) 0%,
+                    rgb(255 255 255 / var(--pill-mid, .02)) 46%,
+                    rgb(255 255 255 / var(--pill-lo, .05)) 100%);
+  background-color: var(--pill-bg, rgba(255, 255, 255, .02));
+  backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: .5px solid var(--pill-border, rgba(255, 255, 255, .20));
+  box-shadow: inset 0 1px 0 var(--pill-edge, rgba(255, 255, 255, .20)), inset 0 -1px 0 rgba(255, 255, 255, .05),
+              var(--pill-shadow, 0 2px 14px rgba(0, 0, 0, .16));
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
   /* 弹性互动（2026-12-17）：整条 transform 一起过渡（不能用独立的 scale 属性——
      它会把 transform 里的 translate(-50%,-50%) 一起缩放，胶囊会往左上偏）。
      同一条带回弹的曲线进 / 出：悬停先鼓一下再落回，移开也带一次轻颤；按下缩一点 */
@@ -576,8 +583,8 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 @media (hover: hover) {
   .sTitle:hover {
     transform: translate(-50%, -50%) scale(1.055);
-    background-color: rgba(24, 30, 40, .62);
-    border-color: rgba(255, 255, 255, .24);
+    background-color: var(--pill-bg-hover, rgba(255, 255, 255, .10));
+    border-color: var(--pill-border-hover, rgba(255, 255, 255, .30));
   }
 }
 .sTitle:active { transform: translate(-50%, -50%) scale(.97); }
@@ -590,8 +597,8 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
   100% { transform: translate(-50%, -50%) scale(1) }
 }
 .sTitle.is-pop { animation: sTitlePop .46s cubic-bezier(.3, .7, .4, 1); }
-/* 标题会随分类变成「字体设置 / 目标与待办设置 / 关于」，窄屏用 clamp 自动缩小字号与字距，
-   给右侧关闭钮让出空间，不互相压到 */
+/* 标题会随分类变成「字体 / 外观 / 专注 / 待办 / 关于」（只留两个字的主名称），
+   窄屏用 clamp 自动缩小字号与字距，给右侧关闭钮让出空间，不互相压到 */
 .sHeader h2 { font-size: clamp(13px, 3.4vw, 20px); font-weight: 600; letter-spacing: clamp(.01em, .5vw, .1em); line-height: 1.15; }
 /* 关闭钮：2026-12-17 改成正圆（36px），与底栏圆钮同款圆润反馈 */
 .sClose {
@@ -2316,14 +2323,42 @@ input, textarea {
    2026-12-18：按设计台草稿更新文案；作者卡片去掉「作者」标题与引言，改成居中的竖排名片：
    头像 → 名字 → 备注（制作人）→ GitHub 按钮，依次往下排。
    图标 .abLogo 不再设 pointer-events: none —— 那会让设计台点击时穿透到父卡片、选不中它。
-   2026-12-18 晚：头部与作者两块左右并排，各占 1/2（两列等高，作者内容在卡片内垂直居中）。 */
+   2026-12-18 晚：改成「缺角卡片 + 作者短卡」：
+   - 左块（头部）是一张缺了右上角的 L 形玻璃卡：.aboutHero 铺满整块区域，
+     .abShape 内联 SVG 画圆角 L 形（路径由 app.js layoutAboutShape 按实际尺寸实时重算，
+     1px 描边 + 4% 白底，和其它 bento 卡片同一套材质）；
+   - 作者卡缩短高度、贴右上角，嵌进左块缺掉的角；缺角比作者卡宽高各多 10px，
+     两张卡之间留出和 bento 网格一致的 10px 间距（之前缺角左边贴着作者卡、间距为 0）；
+   - 2026-12-18 深夜：slogan（.abTag）改到左列底部（版本号下方），不再占右半底边；
+     两句介绍拆成四句（专注当下 / 静候时辰 / 化屏为时 / 律己以待），
+     一排放进卡片底部通栏横条（.aboutIntroText 占住 --ab-arm-top 以下整宽，四等分 + 圆点分隔）。 */
 #tab-about.active {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px; align-content: start;
+  position: relative;
+  display: block;
 }
-#tab-about > .aboutHero { padding: 24px 16px 20px }
-.aboutHero {
+#tab-about > .aboutHero {
+  position: relative;
+  display: flex; align-items: flex-start;
+  width: 100%;
+  min-height: 282px;
+  padding: 0;
+  background: none; border: 0; border-radius: 0;
+}
+/* 缺角 L 形底板：与其它 bento 卡片同一套材质；pointer-events:none 不挡设计台选中卡片本体 */
+.abShape {
+  position: absolute; left: -.5px; top: -.5px;
+  width: calc(100% + 1px); height: calc(100% + 1px);
+  pointer-events: none; overflow: visible;
+  fill: rgba(255, 255, 255, .04);
+  stroke: var(--white-08);
+  stroke-width: 1;
+}
+/* 左半列：图标 → 辰笺 → 版本号 → slogan（顶对齐，给底部通栏横条让位） */
+.aboutHeroMain {
+  position: relative; z-index: 1;
+  flex: 0 0 auto;
+  width: calc(50% - 5px);
+  padding: 24px 12px 0;
   display: flex; flex-direction: column; align-items: center;
   text-align: center;
 }
@@ -2347,21 +2382,44 @@ input, textarea {
   font-variant-numeric: tabular-nums; color: var(--white-70);
   background: var(--white-05); border: 1px solid var(--white-10);
 }
+/* slogan：移到左列底部（版本号下方），跟着左列居中排 */
 .abTag {
-  margin-top: 8px;
-  font-size: 12.5px; line-height: 1.5;
-  color: var(--white-55); letter-spacing: .08em;
+  margin: 11px 0 0;
+  padding: 0 8px;
+  font-size: 12px; line-height: 1.5;
+  color: var(--white-55); letter-spacing: .06em; text-align: center;
 }
+/* 四句短语：卡片底部通栏横条（--ab-arm-top 以下整宽），四等分居中 + 圆点分隔；
+   上沿补一条左半段的细分隔线，与缺角内缘（右半段 SVG 描边）接成一条完整横线 */
 .aboutIntroText {
-  width: 100%; margin: 13px 0 0; padding-top: 12px;
-  border-top: 1px solid var(--white-08);
-  text-align: center; font-size: 13px; line-height: 1.7;
-  color: var(--white-72); letter-spacing: .03em;
+  position: absolute; z-index: 1;
+  left: 0; right: 0;
+  top: var(--ab-arm-top, 222px); bottom: 0;
+  margin: 0; padding: 0 10px;
+  display: flex; align-items: center;
+  border: 0; width: auto;
 }
-/* 作者卡片：占满自己那半列（与头部卡片左右并排、等高），内容自上而下居中排列 */
+.aboutIntroText::before {
+  content: ''; position: absolute; left: 0; top: 0;
+  width: calc(50% + 7px); height: 1px; transform: translateY(-.5px);
+  background: var(--white-08);
+}
+.abPhrase {
+  position: relative; flex: 1 1 0; min-width: 0;
+  text-align: center; white-space: nowrap;
+  font-size: 12.5px; line-height: 1.5;
+  color: var(--white-62); letter-spacing: .08em;
+}
+.abPhrase + .abPhrase::before {
+  content: ''; position: absolute; left: 0; top: 50%;
+  width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%;
+  background: var(--white-22);
+}
+/* 作者卡片：缩短高度、贴右上角，正好嵌进左块缺掉的角；内容居中竖排 */
 #tab-about > .aboutAuthor {
-  justify-self: stretch; width: auto; max-width: 100%;
-  padding: 22px 16px 20px;
+  position: absolute; top: 0; right: 0; z-index: 2;
+  width: calc(50% - 5px);
+  padding: 20px 16px;
   display: flex; flex-direction: column; justify-content: center;
 }
 .aboutAuthorHead {

@@ -41,8 +41,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="辰笺">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
-<title>辰笺 · 自习时钟｜专注当下，静候时辰</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cstyle%3Ecircle%2Cpath%7Bstroke%3A%231a1a1a%7D%40media%20%28prefers-color-scheme%3Adark%29%7Bcircle%2Cpath%7Bstroke%3A%23ffffff%7D%7D%3C%2Fstyle%3E%3Ccircle%20cx%3D%2750%27%20cy%3D%2750%27%20r%3D%2746%27%20fill%3D%27none%27%20stroke-width%3D%277%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L50%2022%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3Cpath%20d%3D%27M50%2050%20L66%2056%27%20stroke-width%3D%276%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E">
+<link rel="apple-touch-icon" sizes="180x180" media="(prefers-color-scheme: light)" href="assets/icons/apple-touch-icon-light-180.png">
+<title>辰笺</title>
+<!-- 标签页图标：新缺口环钟（favicon.svg，默认浅色素笺 / 系统深色切墨夜）；PNG 兜底 -->
+<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg?v=2.5.1">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/app-icon-192.png?v=2.5.1">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1">
@@ -72,7 +75,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.5.0">
+<link rel="stylesheet" href="style.css?v=2.5.1">
 </head>
 <body>
 
@@ -605,17 +608,28 @@
       </div>
     </div>
 
-    <!-- v2.4.2（辰笺）：关于 —— 头部（图标 / 产品名 / 版本号 / slogan / 一句话介绍）+ 作者
+    <!-- v2.4.2（辰笺）：关于 —— 头部（图标 / 产品名 / 版本号 / slogan / 四句短语）+ 作者
          2026-12-16 重做：头部居中竖排；2026-12-17：介绍句并入头部卡片，作者加 GitHub 头像；
          2026-12-18：按设计台草稿更新文案，作者卡片改居中竖排名片（头像 → 名字 → 备注 → 按钮），
-         去掉「作者」小标题与引言 -->
+         去掉「作者」小标题与引言；晚：头部卡改成「缺右上角」的 L 形玻璃卡（.abShape 内联 SVG，
+         由 layoutAboutShape 按实际尺寸实时生成路径），作者卡缩短贴右上嵌进缺角；
+         深夜：slogan 移到左列底部（版本号下方），四句短语拆成一排放进卡片底部通栏横条
+         （原 L 形向下延伸的那一段变成整宽页脚） -->
     <div class="sTabPane" id="tab-about">
       <div class="sGroup aboutWide aboutHero">
-        <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
-        <div class="abName">辰笺</div>
-        <span class="abVer" id="aboutVer">v2.5.0</span>
-        <div class="abTag">一款为学生党定制的自习时钟</div>
-        <p class="aboutIntroText">专注当下，静候时辰。<br>化屏为时，律己以待。</p>
+        <svg class="abShape" aria-hidden="true" focusable="false" preserveAspectRatio="none"><path d=""></path></svg>
+        <div class="aboutHeroMain">
+          <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
+          <div class="abName">辰笺</div>
+          <span class="abVer" id="aboutVer">v2.5.1</span>
+          <div class="abTag">一款为学生党定制的自习时钟</div>
+        </div>
+        <div class="aboutIntroText">
+          <span class="abPhrase">专注当下</span>
+          <span class="abPhrase">静候时辰</span>
+          <span class="abPhrase">化屏为时</span>
+          <span class="abPhrase">律己以待</span>
+        </div>
       </div>
       <div class="sGroup aboutWide aboutAuthor">
         <div class="aboutAuthorHead">
@@ -657,7 +671,7 @@
         <button class="sTabBtn active" data-tab="appearance" role="tab"><span class="sTabIc" data-ic="tabFont"></span><span class="sTabLabel">字体</span></button>
         <button class="sTabBtn" data-tab="backdrop" role="tab"><span class="sTabIc" data-ic="tabLook"></span><span class="sTabLabel">外观</span></button>
         <button class="sTabBtn" data-tab="focus" role="tab"><span class="sTabIc" data-ic="tabFocus"></span><span class="sTabLabel">专注</span></button>
-        <button class="sTabBtn" data-tab="date-todo" role="tab"><span class="sTabIc" data-ic="tabTodo"></span><span class="sTabLabel">目标与待办</span></button>
+        <button class="sTabBtn" data-tab="date-todo" role="tab"><span class="sTabIc" data-ic="tabTodo"></span><span class="sTabLabel">待办</span></button>
         <button class="sTabBtn" data-tab="about" role="tab"><span class="sTabIc" data-ic="tabAbout"></span><span class="sTabLabel">关于</span></button>
       </div>
 
@@ -864,18 +878,18 @@
 <div id="coachChips" aria-hidden="true"></div>
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.5.0"></script>
-<script src="db.js?v=2.5.0"></script>
-<script src="sound.js?v=2.5.0"></script>
-<script src="ambient.js?v=2.5.0"></script>
-<script src="particles.js?v=2.5.0"></script>
-<script src="window-rain.js?v=2.5.0"></script>
-<script src="intro.js?v=2.5.0"></script>
-<script src="tour.js?v=2.5.0"></script>
-<script src="pulse.js?v=2.5.0"></script>
-<script src="tips.js?v=2.5.0"></script>
-<script src="coach.js?v=2.5.0"></script>
-<script src="app.js?v=2.5.0"></script>
+<script src="util.js?v=2.5.1"></script>
+<script src="db.js?v=2.5.1"></script>
+<script src="sound.js?v=2.5.1"></script>
+<script src="ambient.js?v=2.5.1"></script>
+<script src="particles.js?v=2.5.1"></script>
+<script src="window-rain.js?v=2.5.1"></script>
+<script src="intro.js?v=2.5.1"></script>
+<script src="tour.js?v=2.5.1"></script>
+<script src="pulse.js?v=2.5.1"></script>
+<script src="tips.js?v=2.5.1"></script>
+<script src="coach.js?v=2.5.1"></script>
+<script src="app.js?v=2.5.1"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
