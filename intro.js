@@ -338,7 +338,8 @@
     cv.style.width = W + 'px';
     cv.style.height = H + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cloudDpr = Math.min(1.5, dpr);
+    /* 词云带子位图按设备像素比 1:1 渲染（原来封顶 1.5，iPad 2x 屏上会被放大 1.33 倍发糊） */
+    cloudDpr = dpr;
   }
 
   function famFor(lang, serif) {

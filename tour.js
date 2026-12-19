@@ -9,7 +9,7 @@
   'use strict';
 
   var TAU = Math.PI * 2;
-  var SERIF = '"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun","宋体",serif';
+  var SERIF = '"Tour Serif","Noto Serif SC","Songti SC","STSong","Source Han Serif SC","SimSun","宋体",serif';
   var GEO = '"Outfit","Jost","Avenir Next","Segoe UI",sans-serif';
 
   /* 与开场动画同一套思路：浅色底用深蓝线稿，深色底整体系翻成浅蓝。

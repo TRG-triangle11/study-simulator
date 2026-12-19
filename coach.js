@@ -29,7 +29,7 @@
   /* 等 app.js 的 500ms 悬停延迟 + 面板 320ms 滑出 */
   var HOVER_WAIT = 640;
 
-  var root = null, spot = null, tip = null, stepEl = null, titleEl = null, textEl = null;
+  var root = null, spot = null, tip = null, stepEl = null, titleEl = null, textEl = null, tryEl = null;
   var nextBtn = null, skipBtn = null, cursorEl = null, chipsEl = null;
   var idx = 0, active = false, timers = [], playToken = 0;
   /* 高亮框临时改圈另一个目标（待办从边缘挪到面板、白噪音从按钮挪到浮窗） */
@@ -112,10 +112,8 @@
       no: 4, sel: '#ambientBtn', place: 'right', radius: '50%', gap: 18, enter: 'tr',
       /* 浮窗打开后，圈才放大到整个浮窗 —— 那才是「打开后的完整界面」 */
       demoSel: '#ambientPanel', demoPlace: 'right', demoRadius: 18,
-      /* 功能关着时音量键是 display:none：按它在左下角的位置画一个占位圈 */
-      fallback: function () {
-        return { x: 28, y: window.innerHeight - 68, w: 46, h: 46 };
-      },
+      /* 不再写死兜底坐标：音量键在演示开始时会被 setDemo(true) 放出来，
+         框直接量它的真实矩形（含安全区 / 触控端放大后的尺寸） */
       demo: function (on) { setDemo(on); },
       title: '白噪音',
       text: '点这个音量键，挑一个场景陪着你。',
@@ -468,6 +466,13 @@
     tip.dataset.place = place;
   }
 
+  /* 「轮到你试试吧！」单独一枚发光胶囊：演完交给用户时才出现，不混进正文 */
+  function setTry(on) {
+    if (!tryEl) return;
+    if (on) tryEl.removeAttribute('hidden');
+    else tryEl.setAttribute('hidden', '');
+  }
+
   /* 演完了：提示卡挪到右下角，把画面让给用户自己试 */
   function placeTipCorner() {
     if (!tip) return;
@@ -496,7 +501,7 @@
     hideCursor();
     /* 设置介绍态：卡片本来就贴在面板旁边，只补一句、不挪走 */
     if (paused) {
-      if (textEl) textEl.textContent = textEl.textContent.replace(/（试试吧！）$/, '') + '（试试吧！）';
+      setTry(true);
       if (nextBtn) nextBtn.textContent = '继续';
       return;
     }
@@ -515,6 +520,54 @@
     if (spot) spot.style.opacity = on ? '' : '0';
   }
 
+  /* 高亮框几何：按目标实际矩形 + 8px 留白动态算，不写死尺寸。
+     靠屏幕边时不再为了给描边留 6px 而把框夹进目标里（那会「框不全」）——
+     宁可描边贴边，也要整圈包住目标。 */
+  var lastSpot = { x: -1, y: -1, w: -1, h: -1 };
+  function spotGeom(r, step) {
+    var W = window.innerWidth, H = window.innerHeight;
+    var pad = 8;
+    var x = Math.max(0, r.x - pad);
+    var y = Math.max(0, r.y - pad);
+    var right = Math.min(W, r.x + r.w + pad);
+    var bottom = Math.min(H, r.y + r.h + pad);
+    if (x > r.x) x = r.x;
+    if (y > r.y) y = r.y;
+    if (right < r.x + r.w) right = r.x + r.w;
+    if (bottom < r.y + r.h) bottom = r.y + r.h;
+    var w = Math.max(2, right - x);
+    var h = Math.max(2, bottom - y);
+    var radius = (demoOn && panelOpen && step.demoRadius) ? step.demoRadius : (step.radius || 16);
+    if (typeof radius === 'number') radius = Math.min(radius, h / 2);
+    return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h), radius: radius };
+  }
+  function applySpotGeom(g) {
+    if (!spot) return;
+    spot.style.left = g.x + 'px';
+    spot.style.top = g.y + 'px';
+    spot.style.width = g.w + 'px';
+    spot.style.height = g.h + 'px';
+    spot.style.borderRadius = (g.radius === '50%') ? '50%' : g.radius + 'px';
+    lastSpot = g;
+  }
+
+  /* 目标在动画里会移动 / 变大小（模式栏滑入、浮窗展开、切换模式时宽度变化），
+     高亮框每 90ms 对一次实际矩形，始终整圈包住目标，而不是只在切步时量一次 */
+  function syncSpot() {
+    if (!active || paused || handoff || !spot || spotOff) return;
+    var step = STEPS[idx];
+    if (!step) return;
+    var r = targetRect(step);
+    if (!r) return;
+    var g = spotGeom(r, step);
+    if (Math.abs(g.x - lastSpot.x) < 0.5 && Math.abs(g.y - lastSpot.y) < 0.5 &&
+        Math.abs(g.w - lastSpot.w) < 0.5 && Math.abs(g.h - lastSpot.h) < 0.5) return;
+    applySpotGeom(g);
+    var place = (demoOn && panelOpen && step.demoPlace) ? step.demoPlace : step.place;
+    placeTip({ x: g.x, y: g.y, w: g.w, h: g.h }, place, step.gap);
+    if (chipSel) setChips(chipSel);
+  }
+
   function paint() {
     var step = STEPS[idx];
     if (!step) return false;
@@ -524,29 +577,16 @@
       if (handoff) { setSpot(false); placeTipCorner(); return true; }
       next(); return false;
     }
-    var W = window.innerWidth, H = window.innerHeight;
-    /* 框贴在目标外面一圈（8px），但四边都夹进视口：离边留 6px，
-       描边（::after inset -3px）才整条落在屏内，不会「贴着边就看不见」 */
-    var pad = 8, M = 6;
-    var x = Math.max(M, r.x - pad);
-    var y = Math.max(M, r.y - pad);
-    var right = Math.min(W - M, r.x + r.w + pad);
-    var bottom = Math.min(H - M, r.y + r.h + pad);
-    var w = Math.max(2, right - x);
-    var h = Math.max(2, bottom - y);
-    var radius = (demoOn && panelOpen && step.demoRadius) ? step.demoRadius : (step.radius || 16);
-    spot.style.left = Math.round(x) + 'px';
-    spot.style.top = Math.round(y) + 'px';
-    spot.style.width = Math.round(w) + 'px';
-    spot.style.height = Math.round(h) + 'px';
-    spot.style.borderRadius = (radius === '50%' || typeof radius === 'number') ? (radius === '50%' ? '50%' : radius + 'px') : radius;
+    var g = spotGeom(r, step);
+    applySpotGeom(g);
     stepEl.textContent = step.no + ' / ' + TOTAL;
     titleEl.textContent = step.title;
     var baseText = typeof step.text === 'function' ? step.text() : step.text;
-    textEl.textContent = handoff ? baseText + '（试试吧！）' : baseText;
+    textEl.textContent = baseText;
+    setTry(handoff);
     nextBtn.textContent = (idx === STEPS.length - 1) ? '知道了' : (handoff ? '继续' : '下一步');
     var place = (demoOn && panelOpen && step.demoPlace) ? step.demoPlace : step.place;
-    placeTip({ x: x, y: y, w: w, h: h }, place, step.gap);
+    placeTip({ x: g.x, y: g.y, w: g.w, h: g.h }, place, step.gap);
     if (handoff) placeTipCorner();
     /* 浮窗里那几个小框也跟着重排 */
     if (chipSel) setChips(chipSel);
@@ -618,7 +658,7 @@
           var tab = btn.getAttribute('data-tab');
           for (var k = 0; k < TAB_INTRO.length; k++) {
             if (TAB_INTRO[k][0] === tab) {
-              textEl.textContent = TAB_INTRO[k][1] + (handoff ? '（试试吧！）' : '');
+              textEl.textContent = TAB_INTRO[k][1];
               placeTipBySettings();
               return;
             }
@@ -672,6 +712,7 @@
     setChips(null);
     paused = false;
     handoff = false;
+    setTry(false);
     focusSel = null;
     spotOff = false;
     if (spot) spot.style.opacity = '';
@@ -710,6 +751,7 @@
     if (!active) return;
     /* 离开这一步：演示期间打开的东西**直接消失**，不做「指针滑过去点掉」的动画 */
     handoff = false;
+    setTry(false);
     paused = false;
     closeSettingsDirect();
     closeAmbientPanel();
@@ -725,6 +767,7 @@
     playToken++;
     todoLock = false;
     handoff = false;
+    setTry(false);
     focusSel = null;
     panelOpen = false;
     clearTimers();
@@ -816,6 +859,7 @@
     stepEl = document.getElementById('coachStep');
     titleEl = document.getElementById('coachTitle');
     textEl = document.getElementById('coachText');
+    tryEl = document.getElementById('coachGo');
     nextBtn = document.getElementById('coachNext');
     skipBtn = document.getElementById('coachSkip');
     cursorEl = document.getElementById('coachCursor');
@@ -832,6 +876,7 @@
     document.addEventListener('webkitfullscreenchange', onViewportChange);
     watchSettings();
     watchTabs();
+    setInterval(syncSpot, 90);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -10,6 +10,11 @@
 @font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 500; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-medium.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-medium.woff2') format('woff2'); }
 @font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-bold.woff2') format('woff2'); }
 @font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 900; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-black.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-black.woff2') format('woff2'); }
+/* 补充分片：上面 6 个主分片按 UI 字符集裁剪（各 1304 字），缺少「辰」「笺」「款」「党」四个字，
+   之前关于页产品名 / slogan 里的这些字会回退到系统字体（iPad 上变成苹方）。
+   这里用同族同字重 + unicode-range 追加官方完整字体裁出的字形（各约 1KB），命中时优先用这份分片 */
+@font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-bold-extra.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-bold-extra.woff2') format('woff2'); unicode-range: U+7B3A, U+8FB0; }
+@font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-regular-extra.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-regular-extra.woff2') format('woff2'); unicode-range: U+515A, U+6B3E; }
 
 /* 以下字体为固定字重：400/700 声明各自文件，避免浏览器合成粗体造成字形失真 */
 @font-face { font-family: 'DSEG7 Classic'; font-style: normal; font-weight: 400; font-display: block; src: url('assets/fonts/dseg7-classic-400-normal.woff2') format('woff2'); }
@@ -59,10 +64,23 @@
 @font-face { font-family: 'Intro Sans JP'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-sans-jp-400.woff2?v=fonts2') format('woff2'); }
 @font-face { font-family: 'Intro Serif KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-serif-kr-400.woff2?v=fonts2') format('woff2'); }
 @font-face { font-family: 'Intro Sans KR'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/intro-sans-kr-400.woff2?v=fonts2') format('woff2'); }
+/* 功能介绍页大标题专用宋体（Noto Serif SC 子集，只含 4 页标题与副标题用字；iPad 没有系统宋体，用它保证与电脑一致） */
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-106.woff2?v=fonts1') format('woff2'); unicode-range: U+b0,U+2191,U+2460-2461,U+25c6,U+300e,U+4e1b,U+4e7e,U+4ed5,U+4ef2,U+4f10,U+4f1e,U+4f50,U+4fa6,U+4faf,U+5021,U+50f5,U+5179,U+5180,U+51d1,U+522e,U+52a3,U+52c3,U+52cb,U+5300,U+5319,U+5320,U+5349,U+5395,U+53d9,U+541e,U+5428,U+543e,U+54c0,U+54d2,U+570b,U+5858,U+58f6,U+5974,U+59a5,U+59e8,U+59ec,U+5a36,U+5a9a,U+5ab3,U+5b99,U+5baa,U+5ce1,U+5d14,U+5d4c,U+5dc5,U+5de2,U+5e99,U+5e9e,U+5f18,U+5f66,U+5f70,U+6070,U+60d5,U+60e7,U+6101,U+611a,U+6241,U+6252,U+626f,U+6296,U+62bc,U+62cc,U+63a9,U+644a,U+6454,U+64a9,U+64b8,U+6500,U+6572,U+65a5,U+65a9,U+65ec,U+660f,U+6749,U+6795,U+67ab,U+68da,U+6912,U+6bbf,U+6bef,U+6cab,U+6cca,U+6ccc,U+6cfc,U+6d3d,U+6d78,U+6dee,U+6e17,U+6e34,U+6e83,U+6ea2,U+6eb6,U+6f20,U+6fa1,U+707f,U+70d8,U+70eb,U+714c,U+714e,U+7235,U+7239,U+73ca,U+743c,U+745c,U+7624,U+763e,U+76f2,U+77db,U+77e9,U+780d,U+7838,U+7845,U+78ca,U+796d,U+7a84,U+7aed,U+7b3c,U+7eb2,U+7f05,U+7f20,U+7f34,U+7f62,U+7fc5,U+7fd8,U+7ff0,U+800d,U+8036,U+80ba,U+80be,U+80c0-80c1,U+8155,U+817a,U+8180,U+81e3,U+8206,U+8247,U+8270,U+8299,U+8304,U+8393,U+83b9,U+83ca,U+840d,U+8427,U+8469,U+8471,U+84c4,U+84ec,U+853d,U+8681-8682,U+8721,U+8854,U+88d5,U+88f9,U+8bc0,U+8c0a,U+8c29,U+8c2d,U+8d41,U+8dea,U+8eb2,U+8f9f,U+903b,U+903e,U+9102,U+9493,U+94a5,U+94f8,U+95ef,U+95f7,U+9706,U+9709,U+9774,U+9887,U+98a0,U+9e64,U+9f9f,U+e601,U+e603; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-111.woff2?v=fonts1') format('woff2'); unicode-range: U+4e4c,U+4e88,U+4ea1,U+4ea6,U+4ed3-4ed4,U+4eff,U+4f30,U+4fa7,U+4fc4,U+4fd7,U+500d,U+504f,U+5076-5077,U+517d,U+5192,U+51c9,U+51ef,U+5238,U+5251,U+526a,U+52c7,U+52df,U+52ff,U+53a6,U+53a8,U+53ec,U+5410,U+559d,U+55b7,U+5634,U+573e,U+5783,U+585e,U+586b,U+58a8,U+5999,U+59d3,U+5a1c,U+5a46,U+5b54-5b55,U+5b85,U+5b8b,U+5b8f,U+5bbf,U+5bd2,U+5c16,U+5c24,U+5e05,U+5e45,U+5e7c,U+5e84,U+5f03,U+5f1f,U+5f31,U+5f84,U+5f90,U+5fbd,U+5fc6,U+5fd9,U+5fe7,U+6052,U+6062,U+6089,U+60a3,U+60d1,U+6167,U+622a,U+6234,U+624e,U+6269,U+626c,U+62b5,U+62d2,U+6325,U+63e1,U+643a,U+6446,U+6562,U+656c,U+65e2,U+65fa,U+660c,U+6628,U+6652,U+6668,U+6676,U+66fc,U+66ff,U+6717,U+676d,U+67aa,U+67d4,U+6843,U+6881,U+68d2,U+695a,U+69fd,U+6a2a,U+6b8a,U+6c60,U+6c64,U+6c9f,U+6caa,U+6cc9,U+6ce1,U+6cfd,U+6d1b,U+6d1e,U+6d6e,U+6de1,U+6e10,U+6e7f,U+6f5c,U+704c,U+7070,U+7089,U+70b8,U+718a,U+71c3,U+723d,U+732a,U+73cd,U+7518,U+756a,U+75af,U+75be,U+75c7,U+76d2,U+76d7,U+7763,U+78e8,U+795d,U+79df,U+7c4d,U+7d2f,U+7ee9,U+7f13,U+7f8a,U+8000,U+8010,U+80af,U+80f6,U+80f8,U+8212,U+8273,U+82f9,U+83ab,U+83b1,U+83f2,U+8584,U+871c,U+8861,U+888b,U+88c1,U+88e4,U+8bd1,U+8bf1,U+8c31,U+8d5a,U+8d75-8d76,U+8de8,U+8f85,U+8fa3,U+8fc5,U+9006,U+903c,U+904d,U+9075,U+9178,U+9274,U+950b,U+9526,U+95ea,U+9636,U+9686,U+978b,U+987f,U+9a7e,U+9b42,U+9e1f,U+9ea6,U+9f13,U+9f84,U+ff5e; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-112.woff2?v=fonts1') format('woff2'); unicode-range: U+23,U+3d,U+4e01,U+4e39,U+4e73,U+4ecd,U+4ed9,U+4eea,U+4f0a,U+4f1f,U+4f5b,U+4fa0,U+4fc3,U+501f,U+50a8,U+515a,U+5175,U+51a0,U+51c0,U+51e1,U+51e4,U+5200,U+520a,U+5224,U+523a,U+52aa,U+52b1,U+52b3,U+5348,U+5353,U+5360,U+5371,U+5377,U+539a,U+541b,U+5434,U+547c,U+54e6,U+5510,U+5531,U+5609,U+56f0,U+56fa,U+5733,U+574f,U+5851,U+5854,U+5899,U+58c1,U+592e,U+5939,U+5976,U+5986,U+59bb,U+5a18,U+5a74,U+5b59,U+5b87,U+5b97,U+5ba0,U+5bab,U+5bbd-5bbe,U+5bf8,U+5c0a,U+5c3a,U+5c4a,U+5e16,U+5e1d,U+5e2d,U+5e8a,U+6015,U+602a,U+6050,U+6069,U+6162,U+61c2,U+6293,U+6297,U+62b1,U+62bd,U+62df,U+62fc,U+6302,U+635f,U+638c,U+63ed,U+6458,U+6469,U+6563,U+6620,U+6653,U+6696-6697,U+66dd,U+675f,U+676f-6770,U+67d0,U+67d3,U+684c,U+6865,U+6885,U+68b0,U+68ee,U+690d,U+6b23,U+6b32,U+6bd5,U+6c89,U+6d01,U+6d25,U+6d89,U+6da6,U+6db2,U+6df7,U+6ed1,U+6f02,U+70c8,U+70df,U+70e7,U+7126,U+7236,U+7259,U+731c,U+745e,U+74e3,U+751a,U+751c,U+7532,U+7545,U+75db,U+7761,U+7a0d,U+7b51,U+7ca4,U+7cd6,U+7d2b,U+7ea0,U+7eb9,U+7ed8,U+7f18,U+7f29,U+8033,U+804a,U+80a4-80a5,U+80e1,U+817f,U+829d,U+82e6,U+8336,U+840c,U+8499,U+864e,U+8651,U+865a,U+88ad,U+89e6,U+8bd7,U+8bfa,U+8c37,U+8d25,U+8d38,U+8ddd,U+8fea,U+9010,U+9012,U+906d,U+907f-9080,U+90d1,U+9177,U+91ca,U+94fa,U+9501,U+9634-9635,U+9694,U+9707,U+9738,U+9769,U+9a7b,U+9a97,U+9aa8,U+9b3c,U+9c81,U+9ed8; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-113.woff2?v=fonts1') format('woff2'); unicode-range: U+26,U+3c,U+d7,U+4e4e,U+4e61,U+4e71,U+4ebf,U+4ee4,U+4f26,U+5012,U+51ac,U+51b0,U+51b2,U+51b7,U+5218,U+521a,U+5220,U+5237,U+523b,U+526f,U+5385,U+53bf,U+53e5,U+53eb,U+53f3,U+53f6,U+5409,U+5438,U+54c8,U+54e5,U+552f,U+5584,U+5706,U+5723,U+5750,U+575a,U+5987-5988,U+59b9,U+59d0,U+59d4,U+5b88,U+5b9c,U+5bdf,U+5bfb,U+5c01,U+5c04,U+5c3e,U+5c4b,U+5c4f,U+5c9b,U+5cf0,U+5ddd,U+5de6,U+5de8,U+5e01,U+5e78,U+5e7b,U+5e9c,U+5ead,U+5ef6,U+5f39,U+5fd8,U+6000,U+6025,U+604b,U+6076,U+613f,U+6258,U+6263,U+6267,U+6298,U+62a2,U+62e5,U+62ec,U+6311,U+6377,U+6388-6389,U+63a2,U+63d2,U+641e,U+642d,U+654f,U+6551,U+6597,U+65cf,U+65d7,U+65e7,U+6682,U+66f2,U+671d,U+672b,U+6751,U+6768,U+6811,U+6863,U+6982,U+6bd2,U+6cf0,U+6d0b,U+6d17,U+6d59,U+6dd8,U+6dfb,U+6e7e,U+6f6e,U+6fb3,U+706f,U+719f,U+72af,U+72d0,U+72d7,U+732b,U+732e,U+7389,U+73e0,U+7530,U+7687,U+76d6,U+76db,U+7840,U+786c,U+79cb,U+79d2,U+7a0e,U+7a33,U+7a3f,U+7a97,U+7ade-7adf,U+7b26,U+7e41,U+7ec3,U+7f3a,U+8089,U+80dc,U+811a,U+8131,U+8138,U+821e,U+8349,U+83dc,U+8457,U+867d,U+86cb,U+8a89,U+8ba8,U+8bad,U+8bef,U+8bfe,U+8c6a,U+8d1d,U+8d4f,U+8d62,U+8dd1,U+8df3,U+8f6e,U+8ff9,U+900f,U+9014,U+9057,U+9192,U+91ce,U+9488,U+94a2,U+9547,U+955c,U+95f2,U+9644,U+964d,U+96c4-96c5,U+96e8,U+96f6-96f7,U+9732,U+9759,U+9760,U+987a,U+989c,U+9910,U+996d-996e,U+9b54,U+9e21,U+9ebb,U+9f50; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-114.woff2?v=fonts1') format('woff2'); unicode-range: U+7e,U+2026,U+4e03,U+4e25,U+4e30,U+4e34,U+4e45,U+4e5d,U+4e89,U+4eae,U+4ed8,U+4f11,U+4f19,U+4f24,U+4f34,U+4f59,U+4f73,U+4f9d,U+4fb5,U+5047,U+505c,U+5170,U+519c,U+51cf,U+5267,U+5356,U+5374,U+5382,U+538b,U+53e6,U+5426,U+542b,U+542f,U+5462,U+5473,U+554a,U+5566,U+5708,U+571f,U+5757,U+57df,U+57f9,U+5802,U+590f,U+591c,U+591f,U+592b,U+5965,U+5979,U+5a01,U+5a5a,U+5b69,U+5b81,U+5ba1,U+5ba3,U+5c3c,U+5c42,U+5c81,U+5de7,U+5dee,U+5e0c,U+5e10,U+5e55,U+5e86,U+5e8f,U+5ea7,U+5f02,U+5f52,U+5f81,U+5ff5,U+60ca,U+60e0,U+6279,U+62c5,U+62ff,U+63cf,U+6444,U+64cd,U+653b,U+65bd,U+65e9,U+665a,U+66b4,U+66fe,U+6728,U+6740,U+6742,U+677e,U+67b6,U+680f,U+68a6,U+68c0,U+699c,U+6b4c,U+6b66,U+6b7b,U+6bcd,U+6bdb,U+6c38,U+6c47,U+6c49,U+6cb3,U+6cb9,U+6ce2,U+6d32,U+6d3e,U+6d4f,U+6e56,U+6fc0,U+7075,U+7206,U+725b,U+72c2,U+73ed,U+7565,U+7591,U+7597,U+75c5,U+76ae,U+76d1,U+76df,U+7834,U+7968,U+7981,U+79c0,U+7a7f,U+7a81,U+7ae5,U+7b14,U+7c89,U+7d27,U+7eaf,U+7eb3,U+7eb8,U+7ec7,U+7ee7,U+7eff,U+7f57,U+7ffb,U+805a,U+80a1,U+822c,U+82cf,U+82e5,U+8363,U+836f,U+84dd,U+878d,U+8840,U+8857,U+8863,U+8865,U+8b66,U+8bb2,U+8bda,U+8c01,U+8c08,U+8c46,U+8d1f,U+8d35,U+8d5b,U+8d5e,U+8da3,U+8ddf,U+8f93,U+8fdd,U+8ff0,U+8ff7,U+8ffd,U+9000,U+9047,U+9152,U+949f,U+94c1,U+94f6,U+9646,U+9648,U+9669,U+969c,U+96ea,U+97e9,U+987b,U+987e,U+989d,U+9970,U+9986,U+9c7c,U+9c9c; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-115.woff2?v=fonts1') format('woff2'); unicode-range: U+25,U+4e14,U+4e1d,U+4e3d,U+4e49,U+4e60,U+4e9a,U+4eb2,U+4ec5,U+4efd,U+4f3c,U+4f4f,U+4f8b,U+4fbf,U+5019,U+5145,U+514b,U+516b,U+516d,U+5174,U+5178,U+517b,U+5199,U+519b,U+51b3,U+51b5,U+5207,U+5212,U+5219,U+521d,U+52bf,U+533b,U+5343,U+5347,U+534a,U+536b,U+5370,U+53e4,U+53f2,U+5403,U+542c,U+547d,U+54a8,U+54cd,U+54ea,U+552e,U+56f4,U+5747,U+575b,U+5883,U+589e,U+5931,U+5947,U+5956-5957,U+5a92,U+5b63,U+5b83,U+5ba4,U+5bb3,U+5bcc,U+5c14,U+5c1a,U+5c3d,U+5c40,U+5c45,U+5c5e,U+5df4,U+5e72,U+5e95,U+5f80,U+5f85,U+5fb7,U+5fd7,U+601d,U+626b,U+627f,U+62c9,U+62cd,U+6309,U+63a7,U+6545,U+65ad,U+65af,U+65c5,U+666e,U+667a,U+670b,U+671b,U+674e,U+677f,U+6781,U+6790,U+6797,U+6821,U+6838-6839,U+697c,U+6b27,U+6b62,U+6bb5,U+6c7d,U+6c99,U+6d4e,U+6d6a,U+6e29,U+6e2f,U+6ee1,U+6f14,U+6f2b,U+72b6,U+72ec,U+7387,U+7533,U+753b,U+76ca,U+76d8,U+7701,U+773c,U+77ed,U+77f3,U+7814,U+793c,U+79bb,U+79c1,U+79d8,U+79ef,U+79fb,U+7a76,U+7b11,U+7b54,U+7b56,U+7b97,U+7bc7,U+7c73,U+7d20,U+7eaa,U+7ec8,U+7edd,U+7eed,U+7efc,U+7fa4,U+804c,U+8058,U+80cc,U+8111,U+817e,U+826f,U+8303,U+843d,U+89c9,U+89d2,U+8ba2,U+8bbf,U+8bc9,U+8bcd,U+8be6,U+8c22,U+8c61,U+8d22,U+8d26-8d27,U+8d8a,U+8f6f,U+8f7b,U+8f83,U+8f91,U+8fb9,U+8fd4,U+8fdc,U+9002,U+94b1,U+9519,U+95ed,U+961f,U+9632-9633,U+963f,U+968f-9690,U+96be,U+9876,U+9884,U+98de,U+9988,U+9999,U+9ec4,U+ff1b; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-116.woff2?v=fonts1') format('woff2'); unicode-range: U+2b,U+40,U+3000,U+300a-300b,U+4e16,U+4e66,U+4e70,U+4e91-4e92,U+4e94,U+4e9b,U+4ec0,U+4eca,U+4f01,U+4f17-4f18,U+4f46,U+4f4e,U+4f9b,U+4fee,U+503c,U+5065,U+50cf,U+513f,U+5148,U+518d,U+51c6,U+51e0,U+5217,U+529e-529f,U+5341,U+534f,U+5361,U+5386,U+53c2,U+53c8,U+53cc,U+53d7-53d8,U+5404,U+5411,U+5417,U+5427,U+5468,U+559c,U+5668,U+56e0,U+56e2,U+56ed,U+5740,U+57fa,U+58eb,U+5904,U+592a,U+59cb,U+5a31,U+5b58,U+5b9d,U+5bc6,U+5c71,U+5dde,U+5df1,U+5e08,U+5e26,U+5e2e,U+5e93,U+5e97,U+5eb7,U+5f15,U+5f20,U+5f3a,U+5f62,U+5f69,U+5f88,U+5f8b,U+5fc5,U+600e,U+620f,U+6218,U+623f,U+627e,U+628a,U+62a4,U+62db,U+62e9,U+6307,U+6362,U+636e,U+64ad,U+6539,U+653f,U+6548,U+6574,U+6613,U+6625,U+663e,U+666f,U+672a,U+6750,U+6784,U+6a21,U+6b3e,U+6b65,U+6bcf,U+6c11,U+6c5f,U+6d4b,U+6df1,U+706b,U+7167,U+724c,U+738b,U+73a9,U+73af,U+7403,U+7537,U+754c,U+7559,U+767d,U+7740,U+786e,U+795e,U+798f,U+79f0,U+7aef,U+7b7e,U+7bb1,U+7ea2,U+7ea6,U+7ec4,U+7ec6,U+7ecd,U+7edc,U+7ef4,U+8003,U+80b2,U+81f3-81f4,U+822a,U+827a,U+82f1,U+83b7,U+8425,U+89c2,U+89c8,U+8ba9,U+8bb8,U+8bc6,U+8bd5,U+8be2,U+8be5,U+8bed,U+8c03,U+8d23,U+8d2d,U+8d34,U+8d70,U+8db3,U+8fbe,U+8fce,U+8fd1,U+8fde,U+9001,U+901f-9020,U+90a3,U+914d,U+91c7,U+94fe,U+9500,U+952e,U+9605,U+9645,U+9662,U+9664,U+9700,U+9752,U+975e,U+97f3,U+9879,U+9886,U+98df,U+9a6c,U+9a8c,U+9ed1,U+9f99; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-117.woff2?v=fonts1') format('woff2'); unicode-range: U+4e,U+201c-201d,U+3010-3011,U+4e07,U+4e1c,U+4e24,U+4e3e,U+4e48,U+4e50,U+4e5f,U+4e8b-4e8c,U+4ea4,U+4eab-4eac,U+4ecb,U+4ece,U+4ed6,U+4ee3,U+4ef6-4ef7,U+4efb,U+4f20,U+4f55,U+4f7f,U+4fdd,U+505a,U+5143,U+5149,U+514d,U+5171,U+5177,U+518c,U+51fb,U+521b,U+5229,U+522b,U+52a9,U+5305,U+5317,U+534e,U+5355,U+5357,U+535a,U+5373,U+539f,U+53bb,U+53ca,U+53cd,U+53d6,U+53e3,U+53ea,U+53f0,U+5458,U+5546,U+56db,U+573a,U+578b,U+57ce,U+58f0,U+590d,U+5934,U+5973,U+5b57,U+5b8c,U+5b98,U+5bb9,U+5bfc,U+5c06,U+5c11,U+5c31,U+5c55,U+5df2,U+5e03,U+5e76,U+5e94,U+5efa,U+5f71,U+5f97,U+5feb,U+6001,U+603b,U+60f3,U+611f,U+6216,U+624d,U+6253,U+6295,U+6301,U+6392,U+641c,U+652f,U+653e,U+6559,U+6599,U+661f,U+671f,U+672f,U+6761,U+67e5,U+6807,U+6837,U+683c,U+6848,U+6b22,U+6b64,U+6bd4,U+6c14,U+6c34,U+6c42,U+6ca1,U+6d41,U+6d77,U+6d88,U+6e05,U+6e38,U+6e90,U+7136,U+7231,U+7531,U+767e,U+76ee,U+76f4,U+771f,U+7801,U+793a,U+79cd,U+7a0b,U+7a7a,U+7acb,U+7ae0,U+7b2c,U+7b80,U+7ba1,U+7cbe,U+7d22,U+7ea7,U+7ed3,U+7ed9,U+7edf,U+7f16,U+7f6e,U+8001,U+800c,U+8272,U+8282,U+82b1,U+8350,U+88ab,U+88c5,U+897f,U+89c1,U+89c4,U+89e3,U+8a00,U+8ba1,U+8ba4,U+8bae-8bb0,U+8bbe,U+8bc1,U+8bc4,U+8bfb,U+8d28,U+8d39,U+8d77,U+8d85,U+8def,U+8eab,U+8f66,U+8f6c,U+8f7d,U+8fd0,U+9009,U+90ae,U+90fd,U+91cc-91cd,U+91cf,U+95fb,U+9650,U+96c6,U+9891,U+98ce,U+ff1f; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-118.woff2?v=fonts1') format('woff2'); unicode-range: U+d,U+3e,U+5f,U+7c,U+a0,U+a9,U+4e09-4e0b,U+4e0d-4e0e,U+4e13,U+4e1a,U+4e2a,U+4e3a-4e3b,U+4e4b,U+4e86,U+4e8e,U+4ea7,U+4eba,U+4ee5,U+4eec,U+4f1a,U+4f4d,U+4f53,U+4f5c,U+4f60,U+4fe1,U+5165,U+5168,U+516c,U+5173,U+5176,U+5185,U+51fa,U+5206,U+5230,U+5236,U+524d,U+529b,U+52a0-52a1,U+52a8,U+5316,U+533a,U+53cb,U+53d1,U+53ef,U+53f7-53f8,U+5408,U+540c-540e,U+544a,U+548c,U+54c1,U+56de,U+56fd-56fe,U+5728,U+5730,U+5907,U+5916,U+591a,U+5927,U+5929,U+597d,U+5982,U+5b50,U+5b66,U+5b89,U+5b9a,U+5b9e,U+5ba2,U+5bb6,U+5bf9,U+5c0f,U+5de5,U+5e02,U+5e38,U+5e73-5e74,U+5e7f,U+5ea6,U+5f00,U+5f0f,U+5f53,U+5f55,U+5fae,U+5fc3,U+6027,U+606f,U+60a8,U+60c5,U+610f,U+6210-6211,U+6237,U+6240,U+624b,U+6280,U+62a5,U+63a5,U+63a8,U+63d0,U+6536,U+6570,U+6587,U+65b9,U+65e0,U+65f6,U+660e,U+662d,U+662f,U+66f4,U+6700,U+670d,U+672c,U+673a,U+6743,U+6765,U+679c,U+682a,U+6b21,U+6b63,U+6cbb,U+6cd5,U+6ce8,U+6d3b,U+70ed,U+7247-7248,U+7269,U+7279,U+73b0,U+7406,U+751f,U+7528,U+7535,U+767b,U+76f8,U+770b,U+77e5,U+793e,U+79d1,U+7ad9,U+7b49,U+7c7b,U+7cfb,U+7ebf,U+7ecf,U+7f8e,U+8005,U+8054,U+80fd,U+81ea,U+85cf,U+884c,U+8868,U+8981,U+89c6,U+8bba,U+8bdd,U+8bf4,U+8bf7,U+8d44,U+8fc7,U+8fd8-8fd9,U+8fdb,U+901a,U+9053,U+90e8,U+91d1,U+957f,U+95e8,U+95ee,U+95f4,U+9762,U+9875,U+9898,U+9996,U+9ad8,U+ff01,U+ff08-ff09; }
+@font-face { font-family: 'Tour Serif'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/tour-serif-119.woff2?v=fonts1') format('woff2'); unicode-range: U+20-22,U+27-2a,U+2c-3b,U+3f,U+41-4d,U+4f-5d,U+61-7b,U+7d,U+ab,U+ae,U+b2,U+b7,U+bb,U+df-e5,U+e7-ea,U+ec-ed,U+f1-f4,U+f6,U+f9-fa,U+fc,U+101,U+103,U+113,U+12b,U+148,U+14d,U+16b,U+1ce,U+1d0,U+300-301,U+1ebf,U+1ec7,U+2013-2014,U+2039-203a,U+2122,U+3001-3002,U+3042,U+3044,U+3046,U+3048,U+304a-3055,U+3057,U+3059-305b,U+305d,U+305f-3061,U+3063-306b,U+306d-3073,U+3075-3076,U+3078-3079,U+307b,U+307e-307f,U+3081-308d,U+308f,U+3092-3093,U+30a1-30a4,U+30a6-30bb,U+30bd,U+30bf-30c1,U+30c3-30c4,U+30c6-30cb,U+30cd-30d7,U+30d9-30e1,U+30e3-30e7,U+30e9-30ed,U+30ef,U+30f3,U+30fb-30fc,U+4e00,U+4e2d,U+65b0,U+65e5,U+6708-6709,U+70b9,U+7684,U+7f51,U+ff0c,U+ff0e,U+ff1a; }
+
 
 /* ===== CSS 变量 ===== */
 :root {
   /* 默认字体：全面嵌入 HarmonyOS Sans SC */
+  --ui-s: 1;
   --font-body: "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-clock: "HarmonyOS Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 
@@ -1065,7 +1083,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 .tourTitle {
   margin: 0;
-  font-family: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", "宋体", serif;
+  /* 统一宋体：优先用随项目分发的 Tour Serif（Noto Serif SC 子集），
+     Windows / macOS / iPad 看到的是同一套字形（iPad 没有系统宋体，以前会掉成苹方） */
+  font-family: "Tour Serif", "Noto Serif SC", "Songti SC", "STSong", "Source Han Serif SC", "SimSun", "宋体", serif;
   font-size: clamp(44px, 7.4vw, 96px);
   font-weight: 400; line-height: 1.1; letter-spacing: .04em;
   color: #15334f;
@@ -1508,13 +1528,15 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .17), inset 0 -1px 0 rgba(255, 255, 255, .05),
               0 0 24px rgba(0, 0, 0, .32);
   overflow-x: auto; scrollbar-width: none;
-  transition: opacity .2s ease, transform .26s var(--ease-out);
+  /* 收起搜索时选类胶囊延迟 0.1s 再淡入：搜索条此时已缩掉大半，不会和长条叠在一起 */
+  transition: opacity .2s ease .1s, transform .26s var(--ease-out) .1s;
 }
 /* 搜索悬停向左弹出，不再推挤选类胶囊 / 引导钮（那两条 translate 让位规则已删） */
-/* 搜索展开时：选类胶囊淡出并略缩，把整条底栏让给输入框 */
+/* 搜索展开时：选类胶囊立即淡出并略缩，把整条底栏让给输入框（不延迟） */
 #settingsBox.search-open .sDock > .sTabs {
   opacity: 0; pointer-events: none;
   transform: translate(-50%, -50%) scale(.9);
+  transition: opacity .16s ease, transform .22s var(--ease-out);
 }
 .sTabs::-webkit-scrollbar { display: none; }
 .sTabBtn {
@@ -1575,6 +1597,18 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 0 4px rgba(0, 0, 0, .20);
 }
 .sTabBtn.active:hover::before { background-color: rgba(255, 255, 255, .24); }
+/* 触控端拖动选类的指示胶囊（app.js 只在触控端创建 .sTabPill）：
+   按住左右滑动时跟着手指走的玻璃薄片 + 柔和投影，宽高/位置由弹簧逐帧写入；
+   松手后淡出，由目标按钮的 .active 薄片接手，所以它只在 .is-dragging 时出现 */
+.sTabPill {
+  position: absolute; left: 0; top: 7px; height: calc(100% - 14px);
+  width: 0; z-index: 0; border-radius: 999px; pointer-events: none;
+  background-color: rgba(255, 255, 255, .22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(255, 255, 255, .06),
+              0 6px 16px rgba(0, 0, 0, .34), 0 1px 3px rgba(0, 0, 0, .30);
+  opacity: 0; will-change: transform, width;
+  transition: opacity .16s ease;
+}
 /* 引导圆钮（底栏右侧，与搜索圆钮对称）：42px 正圆（与选类按钮常态正圆同径、
    同款 24px 图标），同一套液态玻璃；钉在底栏右端，悬停时向右外侧伸长显示「引导」文字，
    图标留在原地不跟着跑（伸出的部分落在面板右侧留白里，不会压到选类胶囊） */
@@ -1716,7 +1750,11 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   display: flex; align-items: center; justify-content: center; gap: .06em;
   font-family: var(--font-clock); font-weight: var(--clock-weight, 700);
   font-synthesis: none; font-variant-numeric: tabular-nums;
-  color: #fff; line-height: 1.1; min-height: 72px; padding: 12px 16px;
+  color: #fff; line-height: 1.1; padding: 12px 16px;
+  /* 固定框高：不跟着字号变高变矮，只有里面的时钟缩放（字号到 200 时预览 110px，
+     翻页框内容约 154px + 上下 padding 24 = 178px，184px 放得下）；小字号时时钟在框内
+     垂直居中，不会缩成一条 */
+  height: 184px; overflow: hidden;
   background: rgba(0,0,0,.30);
   border-radius: 13px;
 }
@@ -1868,11 +1906,13 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   padding-left: 6px; padding-right: 6px;
 }
 /* 名称仍是 sGroup 的直接子元素（搜索索引靠 :scope > .sLabel 取它），
-   视觉上绝对定位到胶囊正中间（76px = 胶囊 top 15 + 高 122/2）；
+   视觉上绝对定位到胶囊正中间（胶囊中心 = 卡片中心 - 9px：vBody 居中时下方还要
+   留出数值一行 + 间距，所以胶囊比卡片中心高 9px；写死 76px 在触控端面板拉宽 /
+   卡片被网格拉伸后会对不上，竖排字就飘到胶囊上半截甚至出边）。
    用 data-short 显示短名、完整名只进搜索。 */
 #tab-backdrop > #dimGroup > .sLabel,
 #tab-backdrop > #blurGroup > .sLabel {
-  position: absolute; left: 50%; top: 76px; transform: translate(-50%, -50%);
+  position: absolute; left: 50%; top: calc(50% - 9px); transform: translate(-50%, -50%);
   z-index: 2; pointer-events: none;
   writing-mode: vertical-rl; text-orientation: upright;
   font-size: 0; line-height: 1.1;
@@ -2318,91 +2358,63 @@ input, textarea {
 /* ===== v2.4.2（辰笺）：设置 → 关于 =====
    原来面板左下角的版本号与右下角的作者署名已删，集中到这一页。
    2026-12-16 按用户设计台调整重做：头部居中竖排（图标 → 产品名 → 版本号 → slogan）。
-   2026-12-17：一句话介绍并入头部卡片（细线分隔）；作者卡片加 GitHub 头像，
-   TRG 显式调用字体自带的 Bold 字重（700 + font-synthesis: none，不用浏览器合成粗体）。
+   2026-12-17：作者卡片加 GitHub 头像，TRG 显式调用字体自带的 Bold 字重
+   （700 + font-synthesis: none，不用浏览器合成粗体）。
    2026-12-18：按设计台草稿更新文案；作者卡片去掉「作者」标题与引言，改成居中的竖排名片：
    头像 → 名字 → 备注（制作人）→ GitHub 按钮，依次往下排。
    图标 .abLogo 不再设 pointer-events: none —— 那会让设计台点击时穿透到父卡片、选不中它。
-   2026-12-18 晚：改成「缺角卡片 + 作者短卡」：
-   - 左块（头部）是一张缺了右上角的 L 形玻璃卡：.aboutHero 铺满整块区域，
-     .abShape 内联 SVG 画圆角 L 形（路径由 app.js layoutAboutShape 按实际尺寸实时重算，
-     1px 描边 + 4% 白底，和其它 bento 卡片同一套材质）；
-   - 作者卡缩短高度、贴右上角，嵌进左块缺掉的角；缺角比作者卡宽高各多 10px，
-     两张卡之间留出和 bento 网格一致的 10px 间距（之前缺角左边贴着作者卡、间距为 0）；
-   - 2026-12-18 深夜：slogan（.abTag）改到左列底部（版本号下方），不再占右半底边；
-     两句介绍拆成四句（专注当下 / 静候时辰 / 化屏为时 / 律己以待），
-     一排放进卡片底部通栏横条（.aboutIntroText 占住 --ab-arm-top 以下整宽，四等分 + 圆点分隔）。 */
+   2026-12-18 晚曾改成「缺角 L 形卡 + 作者嵌右上角 + 底部通栏四句」；
+   2026-12-19：按用户要求去掉不规则形状，拆成三块：头部（时钟图标）与作者名片左右两列并排，
+   四句短语独占下面一整行（grid 两列 + 通栏第三块，间距 10px 与 bento 网格一致）。
+   傍晚：两卡按同一节奏对齐——图片 72px 同阴影 / 主名称同字号同字重 / 备注行同字号同色 /
+   底部胶囊同高同材质；介绍（slogan）上移作备注、版本号胶囊移到最底部。 */
 #tab-about.active {
-  position: relative;
-  display: block;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
 }
 #tab-about > .aboutHero {
-  position: relative;
-  display: flex; align-items: flex-start;
-  width: 100%;
-  min-height: 282px;
-  padding: 0;
-  background: none; border: 0; border-radius: 0;
-}
-/* 缺角 L 形底板：与其它 bento 卡片同一套材质；pointer-events:none 不挡设计台选中卡片本体 */
-.abShape {
-  position: absolute; left: -.5px; top: -.5px;
-  width: calc(100% + 1px); height: calc(100% + 1px);
-  pointer-events: none; overflow: visible;
-  fill: rgba(255, 255, 255, .04);
-  stroke: var(--white-08);
-  stroke-width: 1;
-}
-/* 左半列：图标 → 辰笺 → 版本号 → slogan（顶对齐，给底部通栏横条让位） */
-.aboutHeroMain {
-  position: relative; z-index: 1;
-  flex: 0 0 auto;
-  width: calc(50% - 5px);
-  padding: 24px 12px 0;
-  display: flex; flex-direction: column; align-items: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center;
+  padding: 24px 16px 22px;
 }
 .abLogo {
   flex: 0 0 auto; width: 72px; height: 72px; border-radius: 18px;
   display: block; object-fit: cover;
   border: 1px solid var(--white-16);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .18);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .16);
   user-select: none; -webkit-user-select: none;
 }
+/* 主名称：与作者名同一字体栈 / 字号（22px / 700）；汉字字距略放开一点，避免两字挨太紧 */
 .abName {
-  margin-top: 13px;
-  font-size: 26px; font-weight: 600; line-height: 1.18;
+  margin-top: 14px;
+  font-family: var(--font-body);
+  font-size: 22px; font-weight: 700; font-synthesis: none; line-height: 1.2;
   /* 居中排时 letter-spacing 会在末字右侧多留一份间距，用 padding-left 抵消才能真居中 */
-  letter-spacing: .22em; padding-left: .22em; color: #fff;
+  letter-spacing: .16em; padding-left: .16em; color: #fff;
 }
-.abVer {
-  margin-top: 8px; white-space: nowrap;
-  padding: 3px 10px; border-radius: 999px;
-  font-size: 11.5px; line-height: 1.5; letter-spacing: .04em;
-  font-variant-numeric: tabular-nums; color: var(--white-70);
-  background: var(--white-05); border: 1px solid var(--white-10);
-}
-/* slogan：移到左列底部（版本号下方），跟着左列居中排 */
+/* 备注行（slogan）：主名称下方，与作者卡「制作人」同字号同色 */
 .abTag {
-  margin: 11px 0 0;
+  margin: 8px 0 0;
   padding: 0 8px;
   font-size: 12px; line-height: 1.5;
   color: var(--white-55); letter-spacing: .06em; text-align: center;
 }
-/* 四句短语：卡片底部通栏横条（--ab-arm-top 以下整宽），四等分居中 + 圆点分隔；
-   上沿补一条左半段的细分隔线，与缺角内缘（右半段 SVG 描边）接成一条完整横线 */
-.aboutIntroText {
-  position: absolute; z-index: 1;
-  left: 0; right: 0;
-  top: var(--ab-arm-top, 222px); bottom: 0;
-  margin: 0; padding: 0 10px;
-  display: flex; align-items: center;
-  border: 0; width: auto;
+/* 版本号胶囊：最底部，比 GitHub 按钮收小一号（24px 高 / 11px 字），同材质同圆角 */
+.abVer {
+  margin-top: 16px; white-space: nowrap;
+  display: inline-flex; align-items: center;
+  height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 11px; line-height: 1; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums; color: var(--white-75);
+  background: var(--white-05); border: 1px solid var(--white-10);
 }
-.aboutIntroText::before {
-  content: ''; position: absolute; left: 0; top: 0;
-  width: calc(50% + 7px); height: 1px; transform: translateY(-.5px);
-  background: var(--white-08);
+/* 四句短语：下面通栏一整行（跨两列），四等分居中 + 圆点分隔 */
+#tab-about > .aboutIntroText {
+  grid-column: 1 / -1;
+  margin: 0; padding: 14px 10px;
+  display: flex; align-items: center;
 }
 .abPhrase {
   position: relative; flex: 1 1 0; min-width: 0;
@@ -2412,14 +2424,12 @@ input, textarea {
 }
 .abPhrase + .abPhrase::before {
   content: ''; position: absolute; left: 0; top: 50%;
-  width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%;
+  width: 3px; height: 3px; margin-top: -1.5px; margin-left: -1.5px; border-radius: 50%;
   background: var(--white-22);
 }
-/* 作者卡片：缩短高度、贴右上角，正好嵌进左块缺掉的角；内容居中竖排 */
+/* 作者卡片：与头部左右并排（等高），内容居中竖排；内边距与头部一致 */
 #tab-about > .aboutAuthor {
-  position: absolute; top: 0; right: 0; z-index: 2;
-  width: calc(50% - 5px);
-  padding: 20px 16px;
+  padding: 24px 16px 22px;
   display: flex; flex-direction: column; justify-content: center;
 }
 .aboutAuthorHead {
@@ -2431,7 +2441,7 @@ input, textarea {
   display: block; overflow: hidden;
   margin-bottom: 14px;
   border: 1px solid var(--white-16);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .16);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .16);
   transition: border-color .18s;
 }
 .abAvatar:hover { border-color: var(--white-30) }
@@ -2439,21 +2449,24 @@ input, textarea {
   display: block; width: 100%; height: 100%; object-fit: cover;
   user-select: none; -webkit-user-select: none; pointer-events: none;
 }
+/* 主名称：与产品名同字号（22px / 700） */
 .abAuthorName {
   font-family: var(--font-body);
-  font-size: 20px; line-height: 1.2; color: #fff;
+  font-size: 22px; line-height: 1.2; color: #fff;
   /* 用户嫌 TRG 三个字母之间空得太开：字距从 .14em 收到 .02em；
      字重直接取 HarmonyOS 的 Bold 文件（700），并禁止浏览器合成粗体 */
   font-weight: 700; font-synthesis: none; letter-spacing: .02em;
 }
+/* 备注行：与产品卡 slogan 同字号同色 */
 .abAuthorRole {
-  margin-top: 4px;
-  font-size: 11.5px; line-height: 1.2; color: var(--white-45); letter-spacing: .08em;
+  margin-top: 8px;
+  font-size: 12px; line-height: 1.5; color: var(--white-55); letter-spacing: .06em;
 }
+/* 底部胶囊：与版本号同高（28px）同材质同圆角 */
 .abGithub {
-  margin: 14px 0 0; display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 11px; border-radius: 8px;
-  font-size: 12px; line-height: 1; letter-spacing: .02em; text-decoration: none;
+  margin: 12px 0 0; display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; padding: 0 12px; border-radius: 999px;
+  font-size: 12px; line-height: 1; letter-spacing: .04em; text-decoration: none;
   color: var(--white-75); background: var(--white-05);
   border: 1px solid var(--white-10);
   transition: color .18s, background .18s, border-color .18s;
@@ -2598,7 +2611,9 @@ html.seg-font .segOnly { display: flex; }
   position: absolute; left: 0; top: 50%; z-index: 3;
   transform: translateY(-50%);
   display: flex; align-items: center; justify-content: flex-start;
-  width: var(--side, 42px); height: var(--side, 42px); min-width: 0; margin: 0; padding: 0 9px;
+  /* 左内边距不写在这里（写 40px 会把 42px 的圆钮撑到 52px：border-box 下宽度不能小于 padding）；
+     占位字起点统一交给 input 的 margin-left: 40px，圆钮 / 悬停短框 / 展开长条三态位置完全一致 */
+  width: var(--side, 42px); height: var(--side, 42px); min-width: 0; margin: 0; padding: 0 10px 0 0;
   border: .5px solid rgba(255, 255, 255, .17); border-radius: 999px;
   background-image: linear-gradient(180deg, rgba(255,255,255,.13) 0%,
                     rgba(255,255,255,.028) 46%, rgba(255,255,255,.075) 100%);
@@ -2607,26 +2622,43 @@ html.seg-font .segOnly { display: flex; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .17), inset 0 -1px 0 rgba(255, 255, 255, .05),
               0 0 24px rgba(0, 0, 0, .32);
   color: var(--white-75);
-  transition: left .3s cubic-bezier(.34, 1.4, .5, 1),
-              width .3s cubic-bezier(.34, 1.4, .5, 1),
-              border-color .2s ease, background-color .2s ease, color .12s;
+  /* left / width 由 app.js 的搜索弹簧逐帧写入（桌面与触控同一套物理，见 initTabsSettings 搜索弹簧）；
+     这里不能再给 left / width 加 transition，否则会和逐帧写入打架、变成死板的固定曲线 */
+  transition: border-color .2s ease, background-color .2s ease, color .12s;
 }
+/* 按下圆钮：和底栏选类按钮（.sTabBtn:active）同款轻压反馈；展开后的长条不缩 */
+.sSearch:not(.expanded):active { transform: translateY(-50%) scale(.97); }
 /* 扩大响应区：圆钮外扩 9px 的隐形热区（鼠标擦边不立刻收回） */
 .sSearch:not(.expanded)::before {
   content: ''; position: absolute; inset: -9px; border-radius: 999px;
 }
 /* 悬停（未展开）：右缘钉在原位（left + width = --side），整条向左弹出短搜索框（--pop） */
-.sSearch:not(.expanded):hover,
-.sSearch:not(.expanded).is-peek,
-.sSearch:not(.expanded):has(.sSearchToggle:focus-visible) {
-  left: calc(var(--side, 42px) - var(--pop, 96px));
-  width: var(--pop, 96px); color: #fff;
-  border-color: rgba(255, 255, 255, .24);
-  background-color: rgba(24, 30, 40, .62);
+/* 悬停只在有 hover 的设备生效：触控端点一下会一直挂在 :hover 上，
+   原来会先向左弹一下再展开（两段动画叠在一起），看着卡顿 */
+@media (hover: hover) {
+  .sSearch:not(.expanded):hover {
+    left: calc(var(--side, 42px) - var(--pop, 96px));
+    width: var(--pop, 96px); color: #fff;
+    border-color: rgba(255, 255, 255, .24);
+    background-color: rgba(24, 30, 40, .62);
+  }
 }
-/* 点击展开：宽度由 JS 写入的 --dock-w 决定（≈ 底栏常态总宽），占满底栏 */
+/* 键盘焦点 / 指针停滞的短搜索框预览：只对有 hover 的设备生效。
+   触控端点一下按钮后按钮会进入 :focus-visible，如果这里不限定 hover，
+   收起长条的那一帧会先跳到向左弹出的短框位置（left = 42 - 96 = -54px），
+   再缩回圆钮——就是 iPad 上「收回去时向最左边卡一下」的根因 */
+@media (hover: hover) {
+  .sSearch:not(.expanded).is-peek,
+  .sSearch:not(.expanded):has(.sSearchToggle:focus-visible) {
+    left: calc(var(--side, 42px) - var(--pop, 96px));
+    width: var(--pop, 96px); color: #fff;
+    border-color: rgba(255, 255, 255, .24);
+    background-color: rgba(24, 30, 40, .62);
+  }
+}
+/* 点击展开：宽度由 JS 弹簧写入（目标 = --dock-w，≈ 底栏常态总宽），占满底栏 */
 .sSearch.expanded {
-  left: 0; width: var(--dock-w); padding: 0 10px 0 40px; justify-content: flex-start;
+  left: 0; width: var(--dock-w); padding: 0 10px 0 0; justify-content: flex-start;
   border-color: rgba(255, 255, 255, .24); border-radius: 999px;
   background-color: rgba(20, 25, 33, .82);
   color: #fff;
@@ -2648,31 +2680,41 @@ html.seg-font .segOnly { display: flex; }
   color: inherit; fill: none; stroke: currentColor;
   stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
 }
-/* 悬停占位字：和展开后输入框的 placeholder 同一位置（left 40px，距图标墨迹右缘约 10px）、同一灰色，
-   淡入 + 轻推；绝对定位不参与布局，不挤图标 */
+/* 悬停占位字：和展开后输入框的 placeholder 同一位置（left 40px，距图标墨迹右缘约 10px）、同一灰色；
+   绝对定位不参与布局，不挤图标。不再做 -6px 的横向滑入：收起长条时输入框 placeholder
+   淡出、这个 label 淡入，两者位置完全重合（盒左 + 40px），文字不会向右漂移 */
 .sSearchLabel {
-  position: absolute; left: 40px; top: 50%; transform: translate(-6px, -50%);
+  position: absolute; left: 40px; top: 50%; transform: translate(0, -50%);
   display: block; width: 26px; height: 1em;
   color: var(--white-40);
   font-size: 13px; line-height: 1; letter-spacing: .02em; white-space: nowrap;
   opacity: 0; pointer-events: none;
-  transition: opacity .2s ease, transform .3s cubic-bezier(.34, 1.4, .5, 1);
+  transition: opacity .2s ease;
 }
-.sSearch:not(.expanded):hover .sSearchLabel,
-.sSearch:not(.expanded).is-peek .sSearchLabel,
-.sSearch:not(.expanded):has(.sSearchToggle:focus-visible) .sSearchLabel {
-  opacity: 1; transform: translate(0, -50%);
+@media (hover: hover) {
+  .sSearch:not(.expanded):hover .sSearchLabel {
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .sSearch:not(.expanded).is-peek .sSearchLabel,
+  .sSearch:not(.expanded):has(.sSearchToggle:focus-visible) .sSearchLabel {
+    opacity: 1;
+  }
 }
 .sSearch.expanded .sSearchLabel { opacity: 0; }
 /* 收起时输入框占 0 宽且不可点击，展开后才淡入 */
 .sSearch input {
   flex: 1 1 auto; min-width: 0; width: 0; opacity: 0; pointer-events: none;
-  height: 100%; padding: 0; margin: 0;
+  height: 100%; padding: 0; margin: 0 0 0 40px;
   border: none; outline: none; background: transparent; -webkit-appearance: none; appearance: none;
   color: #fff; font-size: 13px; letter-spacing: .02em; font-family: inherit;
-  transition: opacity .16s ease .08s;
+  /* 收起：快速淡出、不带延迟（和悬停 label 在同一位置交叉，不会出现两个「搜索」错位）；
+     展开：延迟淡入（等长条展开一点再出现）。
+     触控端的「收起立即隐藏」覆盖写在 @media (hover: none) 里，别改到公共规则上 */
+  transition: opacity .12s ease;
 }
-.sSearch.expanded input { opacity: 1; pointer-events: auto; }
+.sSearch.expanded input { opacity: 1; pointer-events: auto; transition: opacity .16s ease .08s; }
 .sSearch input::placeholder { color: var(--white-40); }
 .sSearch input::-webkit-search-cancel-button { display: none; }
 .sSearchClear {
@@ -2950,23 +2992,376 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   .bgScrollArrow:hover { transform: translateY(-50%) }
   .calPopBtn:hover { transform: none; box-shadow: none }
   #fsBtn:hover, #clock:hover { transform: none }
-  /* 底栏在触控端没有 hover：选类 / 引导的文字备注常显（图标 + 文字并排），
-     三个组件一起收紧，390 宽下「搜索 + 五类 + 引导」仍排成一行不溢出 */
-  .sDock { --side: 39px; --gap: 6px }
-  /* 触控端图标 16px，left 同步改成 11px：圆心 = 0.5 + 11 + 8 = 19.5px，正好是 39px 圆钮中心 */
-  .sSearchToggle { left: 11px; width: 16px; height: 16px }
-  .sSearchIcon { width: 16px; height: 16px }
-  /* 触控端图标只有 16px，展开时输入框左内边距相应收窄，占位字与图标保持约 9px 间距 */
-  .sSearch.expanded { padding: 0 10px 0 35px }
-  .sGuide { left: auto; right: 0; width: auto; height: 39px; min-width: 39px; padding: 0 6px }
-  .sGuideIc { width: 16px; height: 16px }
-  .sGuideLabel { width: auto; height: 1em; margin-left: 1px; opacity: 1; transform: none; font-size: 9px; line-height: 1 }
-  .sTabs { left: calc(var(--side) + var(--gap)); transform: translateY(-50%); gap: 1px; padding: 0 }
-  #settingsBox.search-open .sDock > .sTabs { transform: translateY(-50%) scale(.9) }
-  .sTabBtn { height: 38px; min-width: 38px; padding: 0 2px }
-  .sTabIc { width: 15px; height: 15px }
-  .sTabLabel { width: auto; height: 1em; margin-left: 1px; opacity: 1; transform: none; font-size: 9px; line-height: 1 }
+  /* ===== 触控端设置面板 / 底栏（2026-12-19 重做）=====
+     触控端没有 hover，所以不做「小圆钮 + 9px 小字」的压缩形态：
+     按 iPad 分辨率整体放大（--ui-s 由 app.js 按视口算），底栏改成和电脑同款的
+     液态玻璃胶囊——每颗按钮常态就带图标 + 文字，搜索 / 引导也是同高胶囊，放松好点。
+     底栏选类胶囊支持按住左右滑动，像鼠标移动那样逐颗高亮放大（见 app.js initTabsSpring）。 */
+  /* 2026-12-19：底栏加宽到放松的胶囊形态后，原 580px 面板只比底栏宽一点，
+     底栏几乎贴着面板左右边（实测只剩 7~13px，比内边距还小）。
+     拉宽到 680px / 96vw，底栏两侧各留出 55~80px 呼吸位 */
+  #settingsBox {
+    width: min(96vw, calc(680px * var(--ui-s)));
+    padding: calc(14px * var(--ui-s)) calc(16px * var(--ui-s));
+  }
+  .sHeader { min-height: calc(46px * var(--ui-s)); margin-bottom: 10px; }
+  .sTitle { height: calc(46px * var(--ui-s)); padding: 0 calc(26px * var(--ui-s)); }
+  .sTitle h2 { font-size: calc(20px * var(--ui-s)); }
+  .sClose { width: calc(44px * var(--ui-s)); height: calc(44px * var(--ui-s)); font-size: calc(19px * var(--ui-s)); }
+  .sDock { --side: calc(48px * var(--ui-s)); --gap: 10px; --dock-h: var(--side); }
+  /* 触控端底栏三块不等宽（搜索是圆钮、引导是带字胶囊），选类胶囊改为钉在搜索钮
+     右侧 --gap 处，而不是居中——居中会把胶囊往右推、压到引导胶囊上 */
+  .sTabs {
+    left: calc(var(--side) + var(--gap)); transform: translate(0, -50%);
+    height: var(--side); padding: 4px; gap: 4px;
+    /* 触控端不需要横向滚动，放开裁剪让指示胶囊的投影能透出来 */
+    overflow: visible;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #settingsBox.search-open .sDock > .sTabs { transform: translate(0, -50%) scale(.9); }
+  /* 触控端指示胶囊常驻：选中与按住拖动共用同一枚玻璃薄片（点击切换分类时从旧位置
+     平滑滑到新按钮，不再淡出 / 重新出现造成闪现）；按钮自带的选中 / 高亮薄片在触控端
+     一律透明，让胶囊成为唯一高亮。按住时禁用 :active 的 scale(.97)，让 JS 写的弹性放大生效 */
+  .sTabPill { opacity: 1; }
+  .sTabs.is-dragging .sTabBtn:active { transform: none; }
+  .sTabBtn.active::before,
+  .sTabBtn.is-hot::before,
+  .sTabBtn.active.is-hot::before { background-color: transparent; box-shadow: none; }
+  .sTabBtn {
+    height: calc(var(--side) - 8px); min-width: 0;
+    padding: 0 calc(13px * var(--ui-s)); font-size: calc(14px * var(--ui-s));
+  }
+  .sTabIc { width: calc(21px * var(--ui-s)); height: calc(21px * var(--ui-s)); }
+  .sTabLabel {
+    width: auto; height: 1em; margin-left: calc(6px * var(--ui-s));
+    opacity: 1; transform: none; font-size: calc(14px * var(--ui-s)); line-height: 1;
+  }
+  .sTabBtn:hover { color: var(--white-75); }
+  .sTabBtn:hover::before { background-color: transparent; }
+  .sTabBtn.active, .sTabBtn.active:hover, .sTabBtn.is-hot { color: #fff; }
+  .sTabBtn.active:hover::before { background-color: transparent; box-shadow: none; }
+  /* 触控端搜索：点一下直接从圆钮向右展开成整条（去掉 :hover 那一段）；
+     宽度 / 按下弹性 / 展开脉冲全部由 app.js 的搜索弹簧逐帧驱动（和选类按钮同一套物理），
+     这里不再写 width / left 的 transition（会和逐帧写入打架，变成死板的 CSS 弹出）；
+     裁掉溢出内容：收起时输入框占位字「搜索」不会从缩小的圆钮里漏出来 */
+  .sSearch {
+    padding: 0; overflow: hidden;
+    transition: border-color .2s ease, background-color .2s ease, color .12s;
+  }
+  /* 跟手拖动时不能让浏览器把横向滑动抢去滚动 / 触发侧滑返回：
+     收起态整颗圆钮与放大镜按钮禁掉 touch-action（展开后输入框仍可正常选字） */
+  .sSearch:not(.expanded), .sSearchToggle {
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  .sSearch.expanded {
+    transition: border-color .2s ease, background-color .2s ease, color .12s;
+  }
+  .sSearchToggle { left: calc(13px * var(--ui-s)); width: calc(22px * var(--ui-s)); height: calc(22px * var(--ui-s)); }
+  .sSearchIcon { width: 100%; height: 100%; }
+  .sSearchLabel { left: calc(46px * var(--ui-s)); font-size: calc(13px * var(--ui-s)); display: none; }
+  .sSearch.expanded { padding: 0 calc(14px * var(--ui-s)) 0 calc(46px * var(--ui-s)); }
+  /* 触控端收起时输入框立即隐藏（transition: none），否则长条已缩回圆钮、占位字还在淡出会漏出来；
+     展开时才延迟淡入。这两条只在触控端生效，桌面端保留公共规则的淡入淡出 */
+  .sSearch input { font-size: calc(15px * var(--ui-s)); margin-left: 0; transition: none; }
+  .sSearch.expanded input { transition: opacity .14s ease .1s; }
+  .sGuide {
+    left: auto; right: 0; width: auto; height: var(--side); min-width: var(--side);
+    padding: 0 calc(14px * var(--ui-s));
+  }
+  .sGuide:hover { width: auto; }
+  .sGuideIc { width: calc(21px * var(--ui-s)); height: calc(21px * var(--ui-s)); }
+  .sGuideLabel {
+    width: auto; height: 1em; margin-left: calc(6px * var(--ui-s));
+    opacity: 1; transform: none; font-size: calc(14px * var(--ui-s)); line-height: 1;
+  }
   .sBody { padding-bottom: 12px }
+  /* 主界面模式栏 / 全屏钮在触控端也放大一点，好点 */
+  .modeBtn { padding: 8px 16px; font-size: 13px; }
+  #fsBtn { width: 50px; height: 50px; }
+
+  /* ===== 触控端设置内容适配（2026-12-19）=====
+     面板拉宽到 680*ui-s 后，内容区还是桌面尺寸：日期 / 时长步进器的箭头只有
+     17px 宽、7px 图标，手指很难点中；横向滑条是 4px 细轨 + 18px 圆点，拖不准。
+     这里按 --ui-s 统一放大可交互控件，并把横向滑条改成和外观页「暗化 / 模糊」
+     竖条同材质的实心胶囊条——只是横过来。 */
+  /* 横向滑条：整条实心胶囊（已填充 accent，未填充半透明），无可见圆点，
+     整条可点可拖（和暗化 / 模糊竖胶囊一个道理）；排除那两根竖胶囊。
+     厚度 24px * ui-s：原来 32 太厚，在 816 宽面板里像两条大色块压着正文，收窄后更轻 */
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange) {
+    height: calc(24px * var(--ui-s));
+    border-radius: 999px;
+    background-size: 100% 100%;
+    background-image: linear-gradient(to right,
+      var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
+      rgba(255,255,255,.15) var(--fill, 50%), rgba(255,255,255,.15) 100%);
+    box-shadow: inset 0 0 0 1px var(--white-10);
+    transition: transform .12s ease;
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: calc(24px * var(--ui-s)); height: calc(24px * var(--ui-s));
+    border-radius: 50%; background: transparent; border: none; box-shadow: none; opacity: 0;
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-moz-range-thumb {
+    width: calc(24px * var(--ui-s)); height: calc(24px * var(--ui-s));
+    border-radius: 50%; background: transparent; border: none; box-shadow: none; opacity: 0;
+  }
+  /* 按下时轻微鼓起，给一点触控反馈 */
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active { transform: scaleY(1.06); }
+  /* 禁用态（粗细滑条在没有粗体字重时）：轨道退回中性灰，不残留 accent 填充 */
+  #settingsBox .sBody .dSlider.is-disabled input[type=range],
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled {
+    background-image: linear-gradient(rgba(255,255,255,.14), rgba(255,255,255,.14));
+  }
+
+  /* 步进器：整体放大，箭头热区从 17×15 提到 ~38×24（手指可点），箭头图标跟着字号放大 */
+  .numStepper { height: calc(42px * var(--ui-s)); border-radius: calc(11px * var(--ui-s)); }
+  .numStepper.sm { height: calc(40px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
+  .nsInput { width: calc(52px * var(--ui-s)); font-size: calc(16px * var(--ui-s)); }
+  .nsInput.sm { font-size: calc(15px * var(--ui-s)); }
+  .nsBtns { width: calc(34px * var(--ui-s)); }
+  .numStepper.sm .nsBtns { width: calc(32px * var(--ui-s)); }
+  .nsArrow { font-size: calc(12px * var(--ui-s)); }
+  .numStepper.sm .nsArrow { font-size: calc(12px * var(--ui-s)); }
+  /* 目标日期的年 / 月 / 日输入框在 HTML 里带内联 width（48 / 32px），触控端用 !important 盖掉 */
+  .dateAdjustRow .numStepper.sm .nsInput.sm { width: calc(44px * var(--ui-s)) !important; }
+  .dateAdjustRow { gap: calc(8px * var(--ui-s)); }
+  .datePart { gap: calc(5px * var(--ui-s)); }
+  .timeSteppers { gap: calc(8px * var(--ui-s)); }
+  .dateUnit, .timeUnit { font-size: calc(14px * var(--ui-s)); }
+  .dateAdjustRow .calPopBtn {
+    width: calc(40px * var(--ui-s)); height: calc(40px * var(--ui-s));
+    border-radius: calc(10px * var(--ui-s)); font-size: calc(18px * var(--ui-s));
+  }
+  .chimeBtn { width: calc(40px * var(--ui-s)); height: calc(40px * var(--ui-s)); }
+  .chimeBtn svg { width: calc(19px * var(--ui-s)); height: calc(19px * var(--ui-s)); }
+  .chimeRow { gap: calc(12px * var(--ui-s)); }
+  .targetNameInput {
+    width: calc(120px * var(--ui-s));
+    padding: calc(8px * var(--ui-s)) calc(10px * var(--ui-s));
+    font-size: calc(15px * var(--ui-s)); border-radius: calc(10px * var(--ui-s));
+  }
+  .targetAffix { font-size: calc(14px * var(--ui-s)); }
+
+  /* 开关：整颗放大一档（含圆点与位移），44×24 → 52×29 */
+  .switch { width: calc(52px * var(--ui-s)); height: calc(29px * var(--ui-s)); }
+  .switch .slider::before {
+    width: calc(23px * var(--ui-s)); height: calc(23px * var(--ui-s));
+    left: calc(3px * var(--ui-s)); top: calc(3px * var(--ui-s));
+  }
+  .switch input:checked + .slider::before { transform: translateX(calc(23px * var(--ui-s))); }
+  .switch.sm { width: calc(42px * var(--ui-s)); height: calc(24px * var(--ui-s)); }
+  .switch.sm .slider::before {
+    width: calc(18px * var(--ui-s)); height: calc(18px * var(--ui-s));
+    left: calc(3px * var(--ui-s)); top: calc(3px * var(--ui-s));
+  }
+  .switch.sm input:checked + .slider::before { transform: translateX(calc(18px * var(--ui-s))); }
+
+  /* 分段控件（显示模式 / 距离·目标·还有 / 日期上方·时间下方 等）与两枚小按钮 */
+  .sideOpts, .posOpts { padding: calc(2px * var(--ui-s)); border-radius: calc(13px * var(--ui-s)); }
+  .sideOpt, .posOpt {
+    min-height: calc(40px * var(--ui-s)); font-size: calc(15px * var(--ui-s));
+    border-radius: calc(11px * var(--ui-s));
+  }
+  .sideOpt { padding: 0 calc(16px * var(--ui-s)); }
+  .posOpt { padding: 0 calc(14px * var(--ui-s)); }
+  .noisePlay { height: calc(38px * var(--ui-s)); padding: 0 calc(15px * var(--ui-s)); font-size: calc(14.5px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
+  .noisePresets .ambPresetBtn { padding: calc(9px * var(--ui-s)) calc(2px * var(--ui-s)); font-size: calc(13.5px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
+  /* 屏幕动态效果：粒子选项胶囊与雨滴参数（内联 padding / margin / 滑条宽都要 !important 盖） */
+  #settingsBox .particleOpts { gap: calc(8px * var(--ui-s)); margin-top: calc(12px * var(--ui-s)); }
+  #settingsBox .particleOpt {
+    min-height: calc(44px * var(--ui-s)); padding: calc(10px * var(--ui-s)) 0;
+    font-size: calc(14.5px * var(--ui-s)); border-radius: calc(11px * var(--ui-s));
+  }
+  #rainParamsBox {
+    margin-top: calc(14px * var(--ui-s)) !important;
+    padding: calc(12px * var(--ui-s)) calc(14px * var(--ui-s)) !important;
+    border-radius: calc(12px * var(--ui-s)) !important;
+  }
+  #rainParamsBox .toggleRow { margin-bottom: calc(12px * var(--ui-s)) !important; }
+  #rainParamsBox input[type=range] { width: calc(170px * var(--ui-s)) !important; }
+  .stAddOpen { padding: calc(8px * var(--ui-s)) calc(14px * var(--ui-s)); font-size: calc(14.5px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
+  .stAddOpen .ic { width: calc(12px * var(--ui-s)); height: calc(12px * var(--ui-s)); }
+
+  /* 内容区文字跟着放大一档，和放大的控件保持比例；同时把灰色小字提亮一档
+     （行距放宽后如果字还是 13px 的灰字，看起来又小又淡，和放大的控件不配套） */
+  .sBody .tName { font-size: calc(16px * var(--ui-s)); }
+  .sBody .sLabel { font-size: calc(16px * var(--ui-s)); color: var(--white-85); }
+  .sBody .sLabel.sizeLbl { font-size: calc(16px * var(--ui-s)); color: var(--white-90); }
+  .sBody .sectHead .sectName { font-size: calc(16px * var(--ui-s)); }
+  .sBody .dHead { font-size: calc(16px * var(--ui-s)); }
+  .sBody .subToggle span { font-size: calc(15px * var(--ui-s)); }
+  /* 「显示年份 / 显示月日 / 显示星期」的 span 字号在公共规则里带 ID 优先级，这里同样用 ID 覆盖 */
+  #dateShowGroup .subToggle span { font-size: calc(15px * var(--ui-s)); }
+  .sBody .noiseCap, .sBody .noiseVal { font-size: calc(14px * var(--ui-s)); }
+  .sBody .noiseCap { color: var(--white-80); }
+  .sBody .noiseVal { width: auto; min-width: calc(46px * var(--ui-s)); }
+  .sBody .miniHint { font-size: calc(12.5px * var(--ui-s)); color: var(--white-60); }
+  /* 字体 / 壁纸入口的文案：公共规则是 12px / 11px 的灰字，触控端一并放大提亮 */
+  .sBody .compactEntry .feName { font-size: calc(14px * var(--ui-s)); color: var(--white-80); }
+  .sBody .compactEntry .feCur { font-size: calc(13.5px * var(--ui-s)); color: var(--white-80); }
+  .sBody .compactEntry .feCurLabel { font-size: calc(12px * var(--ui-s)); color: var(--white-60); }
+  /* 日期栏 / 倒计时字号的滑条在触控端放开 260px 上限：胶囊条太短显得空，铺满列宽更好拖 */
+  #settingsBox .sBody .sizeRow input[type=range] { max-width: calc(420px * var(--ui-s)); }
+  /* 白噪音分类竖条与变体圆圈也放大一档，手指点得中 */
+  #settingsBox .ambCats { gap: calc(3px * var(--ui-s)); grid-auto-rows: calc(38px * var(--ui-s)); }
+  #settingsBox .ambCat { font-size: calc(14.5px * var(--ui-s)); }
+  #settingsBox .ambVar { font-size: calc(13.5px * var(--ui-s)); gap: calc(6px * var(--ui-s)); }
+  #settingsBox .ambVar .vIc { width: min(calc(36px * var(--ui-s)), 100%); }
+  #settingsBox .ambTrack .trLbl { font-size: calc(14px * var(--ui-s)); }
+  #settingsBox .stTodoEmpty {
+    font-size: calc(14.5px * var(--ui-s)); min-height: calc(84px * var(--ui-s));
+    border-radius: calc(12px * var(--ui-s));
+  }
+  #settingsBox .stTodoEmpty .ic { width: calc(14px * var(--ui-s)); height: calc(14px * var(--ui-s)); }
+
+  /* ===== 触控端排版：行距比 PC 宽一档（2026-12-19 晚）=====
+     PC 的 10px 行距 / 8px 标题间距是按 13px 字、24px 小控件配的；
+     触控端字号与控件放大到 1.2 倍后同样的间距挤成一团。这里把正文行、标题、
+     卡片内小分组、子开关的间距按 --ui-s 一起放宽，每行最小高度也对齐到
+     同一档（44*ui-s），只有开关的行不再比带步进器的行矮一截。 */
+  .sBody .toggles { gap: calc(15px * var(--ui-s)); }
+  /* 卡片之间的网格缝也放宽一档（10 → 12*ui-s），和卡片内边距比例协调 */
+  .sBody > .sTabPane.bento { gap: calc(12px * var(--ui-s)); }
+  /* 卡片内边距同步放宽：12/14/13 → 14/16/15 * ui-s，文字不再贴着卡片边 */
+  .sBody > .sTabPane > .sGroup {
+    padding: calc(14px * var(--ui-s)) calc(16px * var(--ui-s)) calc(15px * var(--ui-s));
+  }
+  #tab-about.active { gap: calc(12px * var(--ui-s)); }
+  .sBody .toggleRow { min-height: calc(44px * var(--ui-s)); }
+  .sBody .sLabel { margin-bottom: calc(10px * var(--ui-s)); }
+  .sBody .sectHead {
+    padding-bottom: calc(12px * var(--ui-s));
+    margin-bottom: calc(14px * var(--ui-s));
+  }
+  .sBody .toggles > .sGroup { margin-top: calc(14px * var(--ui-s)) !important; }
+  .sBody .stTodoHead .sLabel { margin-bottom: 0; }
+  .sBody .subToggle {
+    gap: calc(10px * var(--ui-s));
+    padding: calc(9px * var(--ui-s)) calc(12px * var(--ui-s));
+  }
+  /* 外观页三个子开关的 padding 在公共规则里带 ID 优先级，这里同样用 ID 覆盖 */
+  #dateShowGroup .subToggle { padding: calc(9px * var(--ui-s)) calc(12px * var(--ui-s)); }
+  .sBody .dateSub { gap: calc(10px * var(--ui-s)); }
+  .sBody .dateSliderRow { gap: calc(12px * var(--ui-s)); margin-top: calc(16px * var(--ui-s)); }
+  #dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: calc(10px * var(--ui-s)); }
+  .sBody #todoGroup .toggles { gap: calc(15px * var(--ui-s)) calc(26px * var(--ui-s)); }
+  .sBody .noiseTop { gap: calc(10px * var(--ui-s)); margin-bottom: calc(14px * var(--ui-s)); }
+  .sBody .noisePresets { margin-bottom: calc(12px * var(--ui-s)); }
+  /* 倒计时字号滑条：PC 限宽 340px，触控端跟着放大，别在半宽处截断 */
+  #countdownSizeGroup .sizeRow { max-width: calc(420px * var(--ui-s)); }
+  /* 目标名称输入框与同页分段控件（倒计时位置）等高，两行右端看起来才是一套 */
+  .targetNameInput { min-height: calc(44px * var(--ui-s)); }
+  /* 外观页「显示名句」卡被 grid 拉高后文字贴顶、下面空 40px；改为垂直居中 */
+  #tab-backdrop > #mottoGroup {
+    display: flex; flex-direction: column; justify-content: center;
+    padding: calc(10px * var(--ui-s)) calc(16px * var(--ui-s));
+  }
+  /* 外观页几张带 ID 内边距的卡片同样放宽（公共规则里是 ID 优先级，要逐条覆盖） */
+  #tab-backdrop > #dateShowGroup {
+    padding: calc(14px * var(--ui-s)) calc(16px * var(--ui-s)) calc(18px * var(--ui-s));
+  }
+  #tab-backdrop > #fxGroup, #tab-backdrop > #tapGroup {
+    padding: calc(10px * var(--ui-s)) calc(16px * var(--ui-s));
+  }
+  #tab-backdrop > #dimGroup, #tab-backdrop > #blurGroup {
+    padding: calc(10px * var(--ui-s)) calc(8px * var(--ui-s));
+  }
+  /* 关于页：卡片内文字同样放大一档，四句短语行拉开一点上下呼吸 */
+  #tab-about > .aboutHero, #tab-about > .aboutAuthor { padding: calc(26px * var(--ui-s)) calc(16px * var(--ui-s)); }
+  .abLogo, .abAvatar { width: calc(76px * var(--ui-s)); height: calc(76px * var(--ui-s)); }
+  .abAvatar { margin-bottom: calc(14px * var(--ui-s)); }
+  .abName { margin-top: calc(14px * var(--ui-s)); font-size: calc(22px * var(--ui-s)); }
+  .abTag, .abAuthorRole { margin-top: calc(8px * var(--ui-s)); font-size: calc(15px * var(--ui-s)); color: var(--white-80); }
+  .abVer {
+    height: calc(28px * var(--ui-s)); padding: 0 calc(11px * var(--ui-s));
+    margin-top: calc(16px * var(--ui-s)); font-size: calc(13.5px * var(--ui-s)); color: var(--white-85);
+  }
+  .abGithub {
+    height: calc(32px * var(--ui-s)); padding: 0 calc(13px * var(--ui-s));
+    margin-top: calc(12px * var(--ui-s)); font-size: calc(14.5px * var(--ui-s)); color: var(--white-85);
+  }
+  .abGithub .ic { width: calc(14px * var(--ui-s)); height: calc(14px * var(--ui-s)); }
+  #tab-about > .aboutIntroText { padding: calc(16px * var(--ui-s)) 10px; }
+  .abPhrase { font-size: calc(16px * var(--ui-s)); color: var(--white-80); }
+  .abPhrase + .abPhrase::before {
+    width: calc(4px * var(--ui-s)); height: calc(4px * var(--ui-s));
+    margin-top: calc(-2px * var(--ui-s)); margin-left: calc(-2px * var(--ui-s));
+  }
+
+  /* ===== 触控端浮层：日历 / 待办弹窗 / 待办列表项（2026-12-19 晚）=====
+     设置面板里的控件放大了，但浮在面板外的日历格子、待办新增弹窗、待办条目
+     还是桌面尺寸（日历格子 22px、弹窗按钮 30px 高），手指很难点中。这里一起按
+     --ui-s 放大；日历浮窗的位置由 app.js 按 offsetWidth/Height 动态算，会跟着自适应。 */
+  .datePickerPopover {
+    width: calc(340px * var(--ui-s));
+    padding: calc(14px * var(--ui-s)) calc(16px * var(--ui-s));
+    border-radius: calc(14px * var(--ui-s));
+  }
+  .dpHead { margin-bottom: calc(10px * var(--ui-s)); }
+  .dpTitle { font-size: calc(16px * var(--ui-s)); }
+  .dpNavBtn {
+    width: calc(38px * var(--ui-s)); height: calc(38px * var(--ui-s));
+    border-radius: calc(10px * var(--ui-s)); font-size: calc(20px * var(--ui-s));
+  }
+  .dpShortcuts { gap: calc(6px * var(--ui-s)); margin-bottom: calc(10px * var(--ui-s)); }
+  .dpPill {
+    padding: calc(8px * var(--ui-s)) 0; font-size: calc(13.5px * var(--ui-s));
+    border-radius: calc(8px * var(--ui-s));
+  }
+  .dpWeekdays { font-size: calc(13px * var(--ui-s)); color: var(--white-65); margin-bottom: calc(6px * var(--ui-s)); }
+  .dpDaysGrid { gap: calc(4px * var(--ui-s)); }
+  .dpDay { font-size: calc(15px * var(--ui-s)); border-radius: calc(9px * var(--ui-s)); }
+
+  #todoAddBox .taPanel {
+    width: min(calc(440px * var(--ui-s)), calc(100vw - 32px));
+    padding: calc(18px * var(--ui-s)) calc(20px * var(--ui-s)) calc(17px * var(--ui-s));
+    border-radius: calc(18px * var(--ui-s));
+  }
+  #todoAddBox .taHead { gap: calc(10px * var(--ui-s)); margin-bottom: calc(12px * var(--ui-s)); }
+  #todoAddBox .taTitle { font-size: calc(16px * var(--ui-s)); }
+  #todoAddBox .taClose {
+    width: calc(36px * var(--ui-s)); height: calc(36px * var(--ui-s));
+    border-radius: calc(10px * var(--ui-s));
+  }
+  #todoAddBox .taClose .ic { width: calc(14px * var(--ui-s)); height: calc(14px * var(--ui-s)); }
+  #todoAddBox #todoAddInput {
+    padding: calc(12px * var(--ui-s)) calc(14px * var(--ui-s));
+    border-radius: calc(12px * var(--ui-s)); font-size: calc(15px * var(--ui-s));
+  }
+  #todoAddBox .taSideRow { gap: calc(10px * var(--ui-s)); margin-top: calc(14px * var(--ui-s)); }
+  #todoAddBox .taSideLbl { font-size: calc(14.5px * var(--ui-s)); color: var(--white-75); }
+  #todoAddBox .taSideOpts { padding: calc(2px * var(--ui-s)); border-radius: calc(13px * var(--ui-s)); }
+  #todoAddBox .taSideOpts .sideOpt {
+    min-height: calc(40px * var(--ui-s)); padding: 0 calc(16px * var(--ui-s));
+    font-size: calc(15px * var(--ui-s)); border-radius: calc(11px * var(--ui-s));
+  }
+  #todoAddBox .taSideHint { font-size: calc(13px * var(--ui-s)); color: var(--white-60); }
+  #todoAddBox .taBtns { gap: calc(10px * var(--ui-s)); margin-top: calc(18px * var(--ui-s)); }
+  #todoAddBox .taCancel, #todoAddBox .taOk {
+    min-height: calc(44px * var(--ui-s)); padding: calc(10px * var(--ui-s)) calc(18px * var(--ui-s));
+    font-size: calc(15px * var(--ui-s)); border-radius: calc(11px * var(--ui-s));
+  }
+  #todoAddBox .taOk .ic { width: calc(13px * var(--ui-s)); height: calc(13px * var(--ui-s)); }
+
+  #settingsBox .stTodoList { gap: calc(8px * var(--ui-s)); }
+  #settingsBox .stTodoItem {
+    gap: calc(10px * var(--ui-s));
+    padding: calc(10px * var(--ui-s)) calc(12px * var(--ui-s));
+    border-radius: calc(11px * var(--ui-s));
+  }
+  #settingsBox .stTodoItem .ck {
+    flex-basis: calc(20px * var(--ui-s)); width: calc(20px * var(--ui-s)); height: calc(20px * var(--ui-s));
+  }
+  #settingsBox .stTodoItem .txt { font-size: calc(15px * var(--ui-s)); }
+  #settingsBox .stTodoItem .mv {
+    width: calc(34px * var(--ui-s)); height: calc(34px * var(--ui-s));
+    border-radius: calc(9px * var(--ui-s));
+  }
+  #settingsBox .stTodoItem .mv .ic { width: calc(15px * var(--ui-s)); height: calc(15px * var(--ui-s)); }
+  #settingsBox .stTodoItem .del { font-size: calc(16px * var(--ui-s)); padding: calc(4px * var(--ui-s)) calc(8px * var(--ui-s)); }
+  #settingsBox .stTodoColHead { font-size: calc(13px * var(--ui-s)); color: var(--white-70); }
+  #settingsBox .stTodoCnt { font-size: calc(13px * var(--ui-s)); color: var(--white-55); }
 }
 html[data-theme="dark"] #ambientBtn:hover { background: rgba(12, 16, 22, .8); color: #fff }
 
@@ -3111,6 +3506,29 @@ html[data-coach="1"] #fsBtn.coachDrop { animation: coachRiseIn .46s var(--ease-o
 .coachText {
   margin: 0; font-size: 12.5px; line-height: 1.68;
   color: var(--white-70); letter-spacing: .01em;
+}
+/* 演完后的「轮到你试试吧！」：从正文里拿出来，做成与标题同级的一行强调文字（不再是括号 / 小胶囊） */
+.coachGo {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 11px;
+  font-size: 15.5px; font-weight: 600; letter-spacing: .03em; line-height: 1.35;
+  color: #bfe6ff;
+  text-shadow: 0 0 16px rgba(150, 212, 255, .38);
+  animation: coachGoIn .38s var(--ease-out) both, coachGoGlow 2.4s ease-in-out .38s infinite;
+}
+.coachGo[hidden] { display: none; }
+.coachGoIc { display: inline-flex; width: 20px; height: 20px; color: #bfe6ff; flex: 0 0 auto; }
+.coachGoIc .ic { display: block; width: 20px; height: 20px; }
+@keyframes coachGoIn {
+  from { opacity: 0; transform: translateY(4px) }
+  to { opacity: 1; transform: none }
+}
+@keyframes coachGoGlow {
+  0%, 100% { opacity: 1; text-shadow: 0 0 16px rgba(150, 212, 255, .38) }
+  50% { opacity: .86; text-shadow: 0 0 22px rgba(150, 212, 255, .62) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coachGo { animation: none; }
 }
 .coachBtns { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 13px }
 .coachSkip {

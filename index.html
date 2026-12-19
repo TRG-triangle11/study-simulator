@@ -75,6 +75,20 @@
   } catch (e) {}
 })();
 </script>
+<script>
+/* 触控界面标记：真触控设备命中 (hover: none)；设计台「平板模式」与本地调试用 ?touch=1 强制。
+   写在样式表之前，避免第一帧闪成桌面布局。设计台会把它 CSS 里的 @media (hover: none)
+   改写成 html.touch-ui 注入，所以这个 class 就是两边的共同开关。 */
+(function () {
+  var q = location.search || '';
+  var m = window.matchMedia;
+  var force = /[?&]touch=1(?:&|$)/.test(q);
+  var off = /[?&]touch=0(?:&|$)/.test(q);
+  if (force || (!off && m && m('(hover: none)').matches)) {
+    document.documentElement.classList.add('touch-ui');
+  }
+})();
+</script>
 <link rel="stylesheet" href="style.css?v=2.5.1">
 </head>
 <body>
@@ -396,7 +410,7 @@
       <!-- v1.7.8：触摸设备的主界面模式切换（桌面仍用顶部模式栏与快捷键，此组自动隐藏） -->
       <div class="sGroup wide" id="modeSwitchGroup">
         <div class="sLabel">显示模式</div>
-        <div class="sideOpts" style="display:flex">
+        <div class="sideOpts">
           <button class="sideOpt active" data-mode="clock">时钟</button>
           <button class="sideOpt" data-mode="pomodoro">番茄钟</button>
           <button class="sideOpt" data-mode="stopwatch">正计时</button>
@@ -608,28 +622,19 @@
       </div>
     </div>
 
-    <!-- v2.4.2（辰笺）：关于 —— 头部（图标 / 产品名 / 版本号 / slogan / 四句短语）+ 作者
+    <!-- v2.4.2（辰笺）：关于 —— 左右两张卡片并排（时钟头部 / 作者名片）+ 四句短语通栏在下
          2026-12-16 重做：头部居中竖排；2026-12-17：介绍句并入头部卡片，作者加 GitHub 头像；
          2026-12-18：按设计台草稿更新文案，作者卡片改居中竖排名片（头像 → 名字 → 备注 → 按钮），
-         去掉「作者」小标题与引言；晚：头部卡改成「缺右上角」的 L 形玻璃卡（.abShape 内联 SVG，
-         由 layoutAboutShape 按实际尺寸实时生成路径），作者卡缩短贴右上嵌进缺角；
-         深夜：slogan 移到左列底部（版本号下方），四句短语拆成一排放进卡片底部通栏横条
-         （原 L 形向下延伸的那一段变成整宽页脚） -->
+         去掉「作者」小标题与引言；深夜曾试过「缺角 L 形卡 + 作者嵌右上角 + 底部通栏四句」；
+         2026-12-19：去掉不规则形状，拆成三块：时钟头部与作者名片左右并排，四句短语放下面通栏；
+         傍晚：两卡统一为「图片 → 主名称 → 备注 → 其他」四层节奏，介绍（slogan）上移为备注行、
+         版本号胶囊挪到最底部与 GitHub 按钮同级 -->
     <div class="sTabPane" id="tab-about">
       <div class="sGroup aboutWide aboutHero">
-        <svg class="abShape" aria-hidden="true" focusable="false" preserveAspectRatio="none"><path d=""></path></svg>
-        <div class="aboutHeroMain">
-          <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
-          <div class="abName">辰笺</div>
-          <span class="abVer" id="aboutVer">v2.5.1</span>
-          <div class="abTag">一款为学生党定制的自习时钟</div>
-        </div>
-        <div class="aboutIntroText">
-          <span class="abPhrase">专注当下</span>
-          <span class="abPhrase">静候时辰</span>
-          <span class="abPhrase">化屏为时</span>
-          <span class="abPhrase">律己以待</span>
-        </div>
+        <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
+        <div class="abName">辰笺</div>
+        <div class="abTag">一款为学生党定制的自习时钟</div>
+        <span class="abVer" id="aboutVer">v2.5.1</span>
       </div>
       <div class="sGroup aboutWide aboutAuthor">
         <div class="aboutAuthorHead">
@@ -638,6 +643,12 @@
           <span class="abAuthorRole">制作人</span>
           <a class="abGithub" href="https://github.com/TRG-triangle11" target="_blank" rel="noopener noreferrer" title="github.com/TRG-triangle11"><span data-ic="github"></span>GitHub 主页</a>
         </div>
+      </div>
+      <div class="sGroup aboutWide aboutIntroText">
+        <span class="abPhrase">专注当下</span>
+        <span class="abPhrase">静候时辰</span>
+        <span class="abPhrase">化屏为时</span>
+        <span class="abPhrase">律己以待</span>
       </div>
     </div>
     </div> <!-- /sBody -->
@@ -866,6 +877,8 @@
     </div>
     <h4 class="coachTitle" id="coachTitle"></h4>
     <p class="coachText" id="coachText"></p>
+    <!-- 演完交给用户时单独亮出的行动提示（不混在正文里） -->
+    <div class="coachGo" id="coachGo" hidden><span class="coachGoIc" data-ic="hand"></span><span>轮到你试试吧！</span></div>
     <div class="coachBtns">
       <button type="button" class="coachSkip" id="coachSkip">跳过</button>
       <button type="button" class="coachNext" id="coachNext">下一步</button>

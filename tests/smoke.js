@@ -350,6 +350,14 @@ check('秒数样式：开关 + 两档 + 常驻时钟预览，关闭即收起', (
   assert.ok(css.includes('.clockPreview .cpSecColon') && /\.clockPreview \.cpSecColon[\s\S]{0,160}font-size: \.42em/.test(css), '秒前冒号未固定为小号');
   const flipRule = (css.match(/\.clockPreview\.flip [^{]+\{[^}]*\}/) || [])[0] || '';
   assert.ok(!flipRule.includes('cpSecColon') && !flipRule.includes('cpColon'), '翻页框把冒号也包进去了');
+  // 预览框是固定高度的框：不跟着字号变高变矮，只有里面的时钟缩放
+  const pvRule = (css.match(/\n\.clockPreview \{[\s\S]*?\n\}/) || [])[0] || '';
+  assert.ok(/height: 184px;/.test(pvRule) && !/min-height/.test(pvRule), '时钟预览框不是固定高度（会随字号变高变矮）');
+  // 预览字号跟主时钟一样到 200（最大 110px），不再在 160 提前封顶；也不写内联 minHeight
+  const rcp = app.slice(app.indexOf('function renderClockPreview'), app.indexOf('function applyClockSize'));
+  assert.ok(/U\.clamp\(state\.settings\.size, 48, 200, 120\)/.test(rcp) && /U\.clamp\(px \* 0\.55, 22, 110\)/.test(rcp), '时钟预览字号范围未跟主时钟对齐（到 200 / 110px）');
+  assert.ok(!/minHeight/.test(rcp), '时钟预览仍在按字号改框高');
+  assert.ok(/fitToWidth\(elTime, U\.clamp\(state\.settings\.size, 48, 200, 120\), 30\)/.test(app), '主时钟字号范围被误改（应仍可到 200）');
   // 收起由 applySecStyle 统一驱动（开关、模式切换都走这里）
   const body = app.slice(app.indexOf('function applySecStyle'), app.indexOf('function syncSecStyleButtons'));
   assert.ok(body.includes("classList.toggle('collapsed', !showSec)"), '关闭秒针未收起选项');
@@ -600,6 +608,17 @@ check('v1.7.0：触摸端交互 + 设置内待办 + 字体子集', () => {
   });
   assert.ok(css.includes('harmonyos-sans-sc-regular.woff2?v='), '字体 URL 缺少版本参数');
   assert.ok(sw.includes('harmonyos-sans-sc-regular.woff2?v='), 'SW 外壳字体缺少版本参数');
+  // 补充字形分片：主分片（1304 字）缺「辰笺款党」，用同族同字重 + unicode-range 追加官方完整字体裁出的字形
+  [['bold', 'U+7B3A, U+8FB0'], ['regular', 'U+515A, U+6B3E']].forEach(([w, range]) => {
+    const f = 'assets/fonts/harmonyos-sans-sc-' + w + '-extra.woff2';
+    assert.ok(fs.existsSync(path.join(ROOT, f)) && fs.statSync(path.join(ROOT, f)).size < 4096,
+      f + ' 缺失或过大（应只有约 1KB）');
+    assert.ok(css.includes('harmonyos-sans-sc-' + w + '-extra.woff2?v=') &&
+      new RegExp("font-weight: " + (w === 'bold' ? 700 : 400) + ";[^}]*unicode-range: " + range.replace(/\+/g, '\\+')).test(css),
+      '缺少 ' + w + ' 补充分片声明（同族同字重 + unicode-range）');
+    assert.ok(sw.includes("'./assets/fonts/harmonyos-sans-sc-" + w + "-extra.woff2?v=fonts1'"),
+      'SW 预缓存缺 ' + w + ' 补充分片');
+  });
 });
 
 check('v1.7.2：PWA 黑边修复 + 按钮移位 + 数码管预览', () => {
@@ -1075,8 +1094,8 @@ check('v2.7.0：引导「先演一遍再交给你」（入场 / 收起 / 点击�
   assert.ok(coach.includes('function enterHandoff()') && coach.includes('hideCursor();'),
     '每一步演完没有收起指针');
   /* 演完 → 提示卡补「试试吧！」并挪到右下角，点继续才回原位 */
-  assert.ok(coach.includes('function placeTipCorner()') && coach.includes('（试试吧！）'),
-    '演完没有把提示卡交到右下角');
+  assert.ok(coach.includes('function placeTipCorner()') && coach.includes('function setTry(on)') && coach.includes('setTry(handoff)'),
+    '演完没有把提示卡交到右下角 / 没有亮出「试试吧」胶囊');
   assert.ok(coach.includes('var handoff = false;'), '缺少「演完交给用户」的状态');
 
   /* 2) 点击的缩放动画要看得出来 */
@@ -1120,7 +1139,11 @@ check('v2.4.0 收尾：引导交接 / 关闭直接消失 / 全屏按下态 / 无
   /* 演完 → 提示卡补「试试吧！」并挪到右下角，点继续才回原位 */
   assert.ok(coach.includes('function enterHandoff()') && coach.includes('function placeTipCorner()'),
     '演完没有把提示卡交到右下角');
-  assert.ok(coach.includes('（试试吧！）'), '提示卡没有补「试试吧」');
+  /* 「轮到你试试吧！」从正文里拿出来，单独一枚突出显示的胶囊（不混在 .coachText 里） */
+  assert.ok(!coach.includes('（试试吧！）'), '「试试吧」不应再拼进正文文案');
+  const htmlTry = read('index.html');
+  assert.ok(/<div class="coachGo" id="coachGo" hidden>[\s\S]*?轮到你试试吧！/.test(htmlTry), '缺少独立的「轮到你试试吧！」提示胶囊');
+  assert.ok(css.includes('.coachGo {') && css.includes('.coachGo[hidden] { display: none; }') && css.includes('@keyframes coachGoGlow'), '「试试吧」胶囊缺少突出显示的样式 / 发光动画');
   /* 关闭动作不再用指针：设置 / 弹窗 / 白噪音浮窗一律直接消失 */
   assert.ok(coach.includes('function closeSettingsDirect()') && coach.includes('function closeAmbientPanel()'),
     '关闭动作还是靠指针滑过去点');
@@ -1161,7 +1184,9 @@ check('iOS 控制中心风格竖滑块 + 名称嵌在胶囊内', () => {
   assert.ok(html.includes('<div class="sLabel" data-short="模糊">背景模糊度</div>'), '模糊名称结构不对');
   assert.ok(css.includes('content: attr(data-short)'), '短名未用 data-short 渲染');
   assert.ok(css.includes('font-size: 0; line-height: 1.1;'), '完整名未隐藏（会与短名重复显示）');
-  assert.ok(css.includes('top: 76px; transform: translate(-50%, -50%)'), '标注未移到缩小后胶囊正中');
+  /* 胶囊中心 = 卡片中心 - 9px（vBody 居中时下方还有数值一行），不再写死 76px：
+     面板拉宽 / 卡片被网格拉伸后写死的 76px 会偏到胶囊上半截 */
+  assert.ok(css.includes('top: calc(50% - 9px); transform: translate(-50%, -50%)'), '标注未与胶囊中心对齐');
   assert.ok(css.includes('font-size: 16px; font-weight: 700') && css.includes('letter-spacing: .16em'), '标注未用大字粗体拉开字距');
   // 胶囊：宽 46 / 高 156 / 圆角 23；thumb 透明
   assert.ok(/\.vRange \{\n  position: relative; flex: 0 0 auto;\n  height: 122px; width: 40px/.test(css), '胶囊尺寸不对');
@@ -1515,6 +1540,10 @@ check('日期卡滑块到底框线的间距与「粗细」那条一致', () => {
 check('v2.0.2：番茄钟「显示模式」整宽独占一行', () => {
   const html = read('index.html');
   assert.ok(/<div class="sGroup wide" id="modeSwitchGroup">/.test(html), '显示模式未加 wide，仍只占半行');
+  /* 分组胶囊底按内容宽度（inline-flex），不能有内联 display:flex 把它撑满整行、右边空出一大段灰底 */
+  assert.ok(/<div class="sideOpts">\s*<button class="sideOpt active" data-mode="clock">/.test(html) &&
+    !/<div class="sideOpts"[^>]*style=/.test(html),
+    '显示模式按钮组被内联 display:flex 撑满整行（右侧溢出一段空灰底）');
 });
 check('v2.0.2：壁纸浮窗改用 360px 缩略图，原图按需加载', () => {
   const app = read('app.js');
@@ -2250,10 +2279,11 @@ check('v2.5.0：引导改成独立界面（不拦点击 / 指针会动 / 强制�
   assert.ok(coach.includes('function closeSettingsDirect()'), '点「继续」时设置没有直接关掉');
   assert.ok(!/at:\s*'#sClose'/.test(coach), '第一步还在用指针滑过去点关闭');
 
-  /* 4) 高亮框四条边分别夹进视口（原来只收左上角，贴边会整块探出屏幕） */
-  assert.ok(coach.includes('var right = Math.min(W - M, r.x + r.w + pad)'), '高亮框右边界没有夹取');
-  assert.ok(coach.includes('var bottom = Math.min(H - M, r.y + r.h + pad)'), '高亮框下边界没有夹取');
-  assert.ok(coach.includes('var pad = 8, M = 6;'), '高亮框没有留出描边可见的余量');
+  /* 4) 高亮框按目标真实矩形动态算（不写死），贴边也完整包住目标，并持续跟踪动画后的位置 */
+  assert.ok(coach.includes('function spotGeom(r, step)') && coach.includes('var x = Math.max(0, r.x - pad)') && coach.includes('var right = Math.min(W, r.x + r.w + pad)'), '高亮框未按目标真实矩形动态计算 / 贴边仍会裁掉目标');
+  assert.ok(coach.includes('if (x > r.x) x = r.x;') && coach.includes('if (right < r.x + r.w) right = r.x + r.w;'), '贴边时高亮框仍可能包不住目标');
+  assert.ok(coach.includes('function syncSpot()') && coach.includes('setInterval(syncSpot, 90)'), '高亮框没有持续跟随目标（滑入 / 浮窗展开后会错位）');
+  assert.ok(!coach.includes('fallback: function ()') && !coach.includes('y: window.innerHeight - 68'), '引导仍写死兜底坐标');
 
   /* 5) 用户自己点进设置 → 聚光让开、介绍四个分类，关掉再回来 */
   assert.ok(coach.includes('function enterSettingsIntro()'), '缺少设置分类介绍');
@@ -2565,27 +2595,29 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
   assert.strictEqual(manifest.name, '辰笺 · 自习时钟', 'manifest 全名不对');
   assert.strictEqual(manifest.short_name, '辰笺', 'manifest 短名不对');
   assert.ok(!html.includes('自习模拟器'), '页面里仍残留旧名「自习模拟器」');
-  /* 关于页（2026-12-18 深夜）：左块是缺右上角的玻璃卡（缺角底板 → 图标 → 产品名 → 版本号 →
-     slogan），底部通栏横条放四句短语一排；作者卡缩短贴右上嵌进缺角 */
+  /* 关于页（2026-12-19 傍晚）：两卡统一「图片 → 主名称 → 备注 → 其他」节奏；
+     头部顺序：时钟图标 → 产品名 → slogan（备注）→ 版本号胶囊（底部） */
   assert.ok(html.includes('data-tab="about"') && html.includes('id="tab-about"'), '缺少关于分类');
   const abStart = html.indexOf('class="sGroup aboutWide aboutHero"');
-  const abShape = html.indexOf('class="abShape"', abStart);
   const abLogo = html.indexOf('class="abLogo"', abStart);
   const abName = html.indexOf('<div class="abName">辰笺</div>', abStart);
   const abVerPos = html.indexOf('id="aboutVer"', abStart);
   const abTag = html.indexOf('<div class="abTag">一款为学生党定制的自习时钟</div>', abStart);
-  const abIntro = html.indexOf('class="aboutIntroText"', abStart);
   const abHeroEnd = html.indexOf('class="sGroup aboutWide aboutAuthor"', abStart);
-  assert.ok(abStart > 0 && abShape > 0 && abShape < abLogo && abLogo < abName && abName < abVerPos
-    && abVerPos < abTag && abTag < abIntro && abIntro < abHeroEnd,
-    '关于页头部顺序应为 缺角底板 → 图标 → 产品名 → 版本号 → slogan → 底部四句短语 → 作者卡');
-  assert.ok(!html.includes('class="sGroup aboutWide aboutIntro"'), '介绍仍单独占第二块（应并入头部）');
+  const abAuthorEnd = html.indexOf('class="sGroup aboutWide aboutIntroText"', abStart);
+  assert.ok(abStart > 0 && abLogo > 0 && abLogo < abName && abName < abTag && abTag < abVerPos
+    && abVerPos < abHeroEnd && abHeroEnd < abAuthorEnd,
+    '关于页头部顺序应为 图标 → 产品名 → slogan（备注）→ 版本号（底部胶囊）');
+  assert.ok(!html.includes('class="abShape"') && !css.includes('.abShape') && !html.includes('aboutHeroMain'),
+    '关于页仍残留缺角 L 形底板（应拆成普通独立卡片）');
+  assert.ok(!app.includes('layoutAboutShape') && !app.includes('runAboutShape') && !app.includes('--ab-arm-top'),
+    'app.js 仍残留缺角 L 形路径计算（新布局纯 CSS 排版即可）');
   assert.ok(html.includes('<div class="abName">辰笺</div>'), '关于页缺产品名');
   assert.ok(html.includes('<div class="abTag">一款为学生党定制的自习时钟</div>'), '关于页缺产品全名 / slogan（设计台草稿文案）');
   assert.ok(/<img class="abLogo" src="assets\/icons\/app-icon-192\.png"/.test(html), '关于页图标未沿用现有图标');
   assert.ok(html.includes('id="aboutVer">v2.5.1<'), '关于页缺版本号');
   const abPhrases = ['专注当下', '静候时辰', '化屏为时', '律己以待'];
-  assert.ok(html.includes('class="aboutIntroText"') &&
+  assert.ok(html.includes('class="sGroup aboutWide aboutIntroText"') &&
     abPhrases.every((p) => html.includes('<span class="abPhrase">' + p + '</span>')) &&
     !html.includes('专注当下，静候时辰。<br>'),
     '关于页四句短语应拆成四个 .abPhrase 一排显示（不再是两句两行）');
@@ -2605,29 +2637,21 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
     '关于页缺作者 GitHub 主页链接');
   assert.ok(html.includes('data-ic="github"') && /github:\s*\{[^}]*vb:\s*'0 0 16 16'/.test(read('util.js')),
     'GitHub 图标未进 ICONS');
-  assert.ok(css.includes('#tab-about.active {') && /#tab-about\.active \{[^}]*position:\s*relative;[^}]*display:\s*block;/.test(css),
-    '关于页未改成缺角卡片布局（左块整宽 + 作者卡右上定位）');
-  assert.ok(/\.aboutHeroMain\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css),
+  assert.ok(/#tab-about\.active \{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\);[^}]*gap:\s*10px;/.test(css),
+    '关于页未做成「时钟 / 作者」左右两列 + 四句话通栏下面（grid 两列 + 10px 间距）');
+  assert.ok(/#tab-about > \.aboutHero \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*align-items:\s*center;/.test(css),
     '关于页头部没有居中竖排');
-  assert.ok(/\.abShape \{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/.test(css),
-    '缺角卡片底板未用绝对定位的内联 SVG（且不挡设计台选中）');
-  assert.ok(/\.abTag \{[^}]*margin:\s*11px 0 0;[^}]*color:\s*var\(--white-55\)/.test(css) &&
+  assert.ok(/\.abTag \{[^}]*margin:\s*8px 0 0;[^}]*color:\s*var\(--white-55\)/.test(css) &&
     !/\.abTag \{[^}]*position:\s*absolute/.test(css),
-    'slogan 应移到左列底部（版本号下方、跟随左列居中），不再绝对定位在底边');
-  assert.ok(/\.aboutIntroText \{[^}]*position:\s*absolute;[^}]*left:\s*0;[^}]*right:\s*0;[^}]*top:\s*var\(--ab-arm-top[^}]*display:\s*flex/.test(css) &&
-    /\.aboutIntroText::before \{[^}]*width:\s*calc\(50% \+ 7px\)/.test(css) &&
+    'slogan 应作为备注行放在主名称下方（版本号已移到最底部）');
+  assert.ok(/#tab-about > \.aboutIntroText \{[^}]*grid-column:\s*1 \/ -1;[^}]*display:\s*flex;[^}]*align-items:\s*center;/.test(css) &&
+    !/\.aboutIntroText \{[^}]*position:\s*absolute/.test(css) &&
     /\.abPhrase \{[^}]*flex:\s*1 1 0/.test(css) &&
     /\.abPhrase \+ \.abPhrase::before \{[^}]*border-radius:\s*50%/.test(css),
-    '四句短语应一排放在卡片底部通栏横条（四等分 + 圆点分隔 + 上沿细分隔线）');
-  assert.ok(app.includes('const layoutAboutShape = () =>') &&
-    app.includes("aboutPath.setAttribute('d', p)") && app.includes("aboutSvg.setAttribute('viewBox'") &&
-    app.includes("setProperty('--ab-arm-top'") && app.includes("if (btn.dataset.tab === 'about') runAboutShape();"),
-    '缺角卡片缺少按实际尺寸实时重算 L 形路径的逻辑');
-  assert.ok(app.includes('const nx = W - aw - gap;'),
-    '缺角左边界没有给作者卡让出 10px 间距（L 形卡与作者卡之间应留正常间隔）');
-  assert.ok(app.includes('const mh = aboutMain ? aboutMain.offsetHeight : 0;') &&
-    app.includes('const ny = Math.max(ah, mh) + gap;') && app.includes('armH = 54'),
-    '底部横条高度未按左列内容 / 作者卡较高者计算（左列会与横条重叠）');
+    '四句短语未放在下面通栏（跨两列、一排四等分、圆点分隔）');
+  assert.ok(/#tab-about > \.aboutAuthor \{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*justify-content:\s*center;/.test(css) &&
+    !/#tab-about > \.aboutAuthor \{[^}]*position:\s*absolute/.test(css),
+    '作者卡片应独立成块（不再绝对定位嵌进缺角）');
   assert.ok(/\.abAuthorName\s*\{[^}]*font-weight:\s*700[^}]*font-synthesis:\s*none/.test(css),
     '作者名 TRG 未显式调用字体粗版（700 + font-synthesis: none）');
   assert.ok(/\.abAuthorName\s*\{[^}]*letter-spacing:\s*\.02em/.test(css), '作者名 TRG 字距未收紧');
@@ -2635,9 +2659,22 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
   assert.ok(/\.abAvatar \{[^}]*width: 72px; height: 72px;/.test(css) && /width="72" height="72"/.test(html),
     '作者头像偏小（应与头部图标同大 72px）');
   assert.ok(/\.aboutAuthorHead\s*\{[^}]*flex-direction:\s*column[^}]*align-items:\s*center/.test(css) &&
-    /#tab-about > \.aboutAuthor \{[^}]*position:\s*absolute;[^}]*top:\s*0;[^}]*right:\s*0;[^}]*width:\s*calc\(50% - 5px\);[^}]*justify-content:\s*center/.test(css) &&
-    /\.abGithub \{[^}]*margin:\s*14px 0 0/.test(css),
-    '作者卡片未缩短贴右上（嵌进缺角）或内容未居中竖排（头像 → 名字 → 备注 → 按钮）');
+    /#tab-about > \.aboutAuthor \{[^}]*padding:\s*24px 16px 22px;[^}]*justify-content:\s*center;/.test(css) &&
+    /\.abGithub \{[^}]*margin:\s*12px 0 0/.test(css),
+    '作者卡片内容未居中竖排（头像 → 名字 → 备注 → 按钮）');
+  /* 两卡视觉节奏统一：主名称同字体栈同字号同字重（汉字字距 .16em 略放开）/ 备注行同字号同色 / 底部胶囊同材质 */
+  assert.ok(/\.abName \{[^}]*font-family:\s*var\(--font-body\);[^}]*font-size:\s*22px; font-weight:\s*700;[^}]*letter-spacing:\s*\.16em/.test(css) &&
+    /\.abAuthorName \{[^}]*font-family:\s*var\(--font-body\);[^}]*font-size:\s*22px;[^}]*font-weight:\s*700[^}]*letter-spacing:\s*\.02em/.test(css),
+    '左右主名称字体不一致（辰笺应与 TRG 同字体栈 / 22px / 700，汉字字距 .16em）');
+  assert.ok(/\.abTag \{[^}]*font-size:\s*12px;[^}]*color:\s*var\(--white-55\)/.test(css) &&
+    /\.abAuthorRole \{[^}]*margin-top:\s*8px;[^}]*font-size:\s*12px;[^}]*color:\s*var\(--white-55\)/.test(css),
+    '左右备注行不一致（slogan 与「制作人」应同为 12px / white-55）');
+  assert.ok(/\.abVer \{[^}]*height:\s*24px;[^}]*padding:\s*0 10px;[^}]*border-radius:\s*999px;[^}]*font-size:\s*11px/.test(css) &&
+    /\.abGithub \{[^}]*height:\s*28px;[^}]*padding:\s*0 12px;[^}]*border-radius:\s*999px;[^}]*font-size:\s*12px/.test(css),
+    '版本号应比 GitHub 按钮收小一号（24px 高 / 11px 字），GitHub 按钮保持 28px / 12px');
+  assert.ok(/\.abLogo \{[^}]*box-shadow:\s*0 6px 16px rgba\(0, 0, 0, \.34\)/.test(css) &&
+    /\.abAvatar \{[^}]*box-shadow:\s*0 6px 16px rgba\(0, 0, 0, \.34\)/.test(css),
+    '两张卡片顶部图片的投影不一致');
   assert.ok(!/\.abLogo\s*\{[^}]*pointer-events:\s*none/.test(css),
     '关于页图标仍设 pointer-events: none（设计台点击会穿透、选不中它）');
   assert.ok(app.includes("const verEl = $('#aboutVer')"), '关于页版本号未取 U.VERSION');
@@ -2774,12 +2811,181 @@ check('v2.4.2：选类栏常态只露图标、悬停展开图标文字并排', (
   const tabsBlock = css.slice(css.indexOf('.sTabs {'), css.indexOf('.sTabs::-webkit-scrollbar'));
   assert.ok(!/[;\s]width:\s*\d+px/.test(tabsBlock), '选类栏宽度不应写死 px（应由内容撑开）');
   assert.ok(/\.sTabs \{[\s\S]*?gap: 4px;[\s\S]*?padding: 0;/.test(tabsBlock), '选类胶囊未收紧成 42px 高（无内边距 + 41px 按钮 + 描边，与两侧圆钮视觉等大）');
-  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sTabBtn \{ height: 38px; min-width: 38px; padding: 0 2px \}[\s\S]*?\.sTabLabel \{ width: auto;/.test(css),
-    '触控端选类栏文字备注未常显 / 未并排');
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: calc\(48px \* var\(--ui-s\)\); --gap: 10px;[\s\S]*?\.sTabLabel \{[\s\S]*?opacity: 1;/.test(css),
+    '触控端选类栏应为放松的胶囊形态（图标 + 文字常显，按 --ui-s 缩放）');
+  /* 触控端底栏：按住滑动（长按滑动高亮）、搜索点一下直接展开不再先左弹、面板随分辨率放大 */
+  assert.ok(app.includes('const touchMode = !HOVER') && app.includes("el.addEventListener('pointerdown', touchDown)") && app.includes("el.addEventListener('pointermove', touchMove)") && app.includes('const openFor = (it) => (touchMode ? 1 :'),
+    '触控端选类栏缺少按住滑动的高亮放大逻辑');
+  assert.ok(app.includes('function applyUiScale()') && app.includes("setProperty('--ui-s'") && css.includes('--ui-s: 1;'), '缺少按分辨率自适应缩放（--ui-s）');
+  assert.ok(/@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\):hover \{/.test(css) && !/^\.sSearch:not\(\.expanded\):hover,/m.test(css),
+    '搜索悬停弹出仍对触控端生效（点击会先左弹再展开、卡顿）');
+  assert.ok(css.includes('.coachGo {') && !css.includes('（试试吧！）'), '「试试吧」应像标题一样单独突出显示，不混在正文');
   /* 顶部标题跟随当前分类 */
   assert.ok(app.includes("appearance: '字体'") && app.includes("backdrop: '外观'") && app.includes("focus: '专注'") && app.includes("'date-todo': '待办'") && app.includes("about: '关于'"),
     '设置标题未按分类映射为两个字的主名称（字体 / 外观 / 专注 / 待办 / 关于）');
   assert.ok(app.includes('setTabTitle(btn.dataset.tab)'), '切换分类时未同步顶部标题');
+});
+
+check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / 词云清晰度 / 引导框）', () => {
+  const css = read('style.css'), app = read('app.js'), tour = read('tour.js'), intro = read('intro.js'),
+    sw = read('sw.js'), coach = read('coach.js');
+  /* 触控端底栏三块不等宽（搜索圆钮 / 选类胶囊 / 引导带字胶囊）：
+     胶囊必须钉在搜索钮右侧 --gap 处，居中会往右压到引导胶囊上 */
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sTabs \{\s*left: calc\(var\(--side\) \+ var\(--gap\)\); transform: translate\(0, -50%\);/.test(css),
+    '触控端选类胶囊仍居中定位（底栏三块不等宽时会压到右侧引导胶囊）');
+  assert.ok(/#settingsBox\.search-open \.sDock > \.sTabs \{ transform: translate\(0, -50%\) scale\(\.9\); \}/.test(css),
+    '触控端搜索展开时选类胶囊淡出未保持左对齐（会往左跳一下）');
+  /* 底栏总宽随内容变化重算：字体加载完 / 缩放变化 / 弹簧回弹静止都要重算，否则胶囊长出底栏压住引导钮 */
+  assert.ok(app.includes('syncDockFn') && app.includes('tabsEl._restW || tabsEl.offsetWidth') &&
+    app.includes('new ResizeObserver(() => syncDockSize())'),
+    '底栏总宽（--dock-w）未在选类胶囊静止宽度变化时重算（胶囊会压到引导钮上）');
+  assert.ok(app.includes('if (!inside && !kbFocus) {') && app.includes("setDockExtraFn = (extra) =>"),
+    '底栏弹性撑开未区分「展开态静止」与「收起态静止」（指针压着时会把展开宽度记成静止宽度，底栏缩回去）');
+  /* 介绍页四个标题统一宋体：随项目分发的 Tour Serif（Noto Serif SC 分片），iPad 不再掉成系统字体 */
+  const serifFaces = (css.match(/@font-face \{ font-family: 'Tour Serif';/g) || []).length;
+  assert.ok(serifFaces >= 10, '介绍页宋体分片 @font-face 数量不足（应覆盖四个标题全部字符）');
+  assert.ok(/\.tourTitle \{[\s\S]*?font-family: "Tour Serif", "Noto Serif SC"/.test(css) && tour.includes('"Tour Serif"'),
+    '介绍页标题字体栈首位不是随项目分发的 Tour Serif（iPad 会掉成系统字体）');
+  assert.ok(sw.includes('./assets/fonts/tour-serif-106.woff2?v=fonts1') && sw.includes('./assets/fonts/tour-serif-119.woff2?v=fonts1'),
+    'Service Worker 未预缓存介绍页宋体分片（离线时介绍页会掉回系统字体）');
+  /* 词云画布按真实 DPR 出图，iPad 2x 屏不再用 1.5 倍位图拉伸发虚 */
+  assert.ok(/cloudDpr = dpr;/.test(intro) && !intro.includes('Math.min(1.5, dpr)'),
+    '词云画布仍被限制在 1.5 倍（iPad 2x 屏字会发虚）');
+  /* 引导高亮框动态跟随目标、且「轮到你试试吧！」是标题式强调 */
+  assert.ok(coach.includes('spotGeom') && coach.includes('syncSpot') && coach.includes('setInterval(syncSpot, 90)'),
+    '引导高亮框未动态跟随目标矩形（模式栏 / 浮窗展开后框不全）');
+  assert.ok(/\.coachGo \{[\s\S]*?font-size: 15\.5px;[\s\S]*?text-shadow:/.test(css) && !/\.coachGo \{[^}]*background-color/.test(css),
+    '「轮到你试试吧！」未做成与引导标题同级的强调文字（不应是胶囊底）');
+  /* 触控端面板加宽：底栏加宽后原 580px 面板只比底栏宽一点，底栏几乎贴着面板两边 */
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?#settingsBox \{\s*width: min\(96vw, calc\(680px \* var\(--ui-s\)\)\);/.test(css),
+    '触控端设置面板未拉宽（底栏会贴着面板左右边）');
+  /* 触控端设置内容适配：面板拉宽后不能只放大底栏 —— 横向滑条改成实心胶囊条、
+     步进器箭头热区放大到手指能点、开关 / 分段按钮 / 小按钮同步放大 */
+  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(24px \* var\(--ui-s\)\);[\s\S]*?background-size: 100% 100%;/.test(css) &&
+    /#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\)::-webkit-slider-thumb \{[\s\S]*?opacity: 0;/.test(css) &&
+    /\.numStepper\.sm \{ height: calc\(40px \* var\(--ui-s\)\);/.test(css) &&
+    /\.numStepper\.sm \.nsBtns \{ width: calc\(32px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.dateAdjustRow \.numStepper\.sm \.nsInput\.sm \{ width: calc\(44px \* var\(--ui-s\)\) !important; \}/.test(css) &&
+    /\.switch \{ width: calc\(52px \* var\(--ui-s\)\); height: calc\(29px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sideOpt, \.posOpt \{\s*min-height: calc\(40px \* var\(--ui-s\)\);/.test(css),
+    '触控端设置内容未做触控适配（横向滑条胶囊条 / 步进器箭头热区 / 开关 / 分段按钮）');
+  /* 触控端排版：行距比 PC 宽一档、滑条收窄到 24、卡片内边距与网格缝放宽、
+     显示名句卡垂直居中、目标名称输入框与分段控件等高、关于页文字放大 */
+  assert.ok(/\.sBody \.toggles \{ gap: calc\(15px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody \.toggleRow \{ min-height: calc\(44px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody > \.sTabPane\.bento \{ gap: calc\(12px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody > \.sTabPane > \.sGroup \{\s*padding: calc\(14px \* var\(--ui-s\)\) calc\(16px \* var\(--ui-s\)\) calc\(15px \* var\(--ui-s\)\);/.test(css) &&
+    /#tab-backdrop > #mottoGroup \{\s*display: flex; flex-direction: column; justify-content: center;/.test(css) &&
+    /\.targetNameInput \{ min-height: calc\(44px \* var\(--ui-s\)\); \}/.test(css) &&
+    /#countdownSizeGroup \.sizeRow \{ max-width: calc\(420px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.abPhrase \{ font-size: calc\(16px \* var\(--ui-s\)\); color: var\(--white-80\); \}/.test(css),
+    '触控端排版未放宽（正文行距 / 卡片内边距 / 名句卡居中 / 输入框等高 / 关于页字号）');
+  /* 触控端字号与行距配套：正文标题 16*ui-s、灰字标签提亮、子开关与入口文案放大；
+     否则行距放宽后字还是 13px 灰字，看起来又小又淡 */
+  assert.ok(/\.sBody \.tName \{ font-size: calc\(16px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody \.sLabel \{ font-size: calc\(16px \* var\(--ui-s\)\); color: var\(--white-85\); \}/.test(css) &&
+    /#dateShowGroup \.subToggle span \{ font-size: calc\(15px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody \.compactEntry \.feName \{ font-size: calc\(14px \* var\(--ui-s\)\); color: var\(--white-80\); \}/.test(css) &&
+    /\.sBody \.miniHint \{ font-size: calc\(12\.5px \* var\(--ui-s\)\); color: var\(--white-60\); \}/.test(css),
+    '触控端正文 / 灰字标签未跟着行距一起放大提亮');
+  /* 触控端浮层：日历格子、待办新增弹窗、待办条目同步放大；四句短语圆点居中在块边界 */
+  assert.ok(/\.datePickerPopover \{\s*width: calc\(340px \* var\(--ui-s\)\);/.test(css) &&
+    /#todoAddBox \.taSideOpts \.sideOpt \{\s*min-height: calc\(40px \* var\(--ui-s\)\);/.test(css) &&
+    /#settingsBox \.stTodoItem \.ck \{\s*flex-basis: calc\(20px \* var\(--ui-s\)\);/.test(css) &&
+    /\.abPhrase \+ \.abPhrase::before \{[\s\S]*?margin-left: -1\.5px;/.test(css),
+    '触控端浮层（日历 / 待办弹窗 / 待办条目）未放大，或四句短语分隔圆点未居中');
+  /* 外观页暗化 / 模糊的竖排标签：跟随胶囊居中（胶囊中心 = 卡片中心 - 9px），
+     不再写死 76px —— 面板拉宽 / 卡片被网格拉伸后竖排字会飘到胶囊上半截 */
+  assert.ok(/#tab-backdrop > #dimGroup > \.sLabel,\s*#tab-backdrop > #blurGroup > \.sLabel \{[\s\S]*?top: calc\(50% - 9px\);/.test(css) &&
+    !/top: 76px;/.test(css),
+    '外观页竖排标签仍写死 76px（卡片高度变化后会偏离胶囊 / 溢出）');
+  /* 触控端底栏：指示胶囊常驻作唯一选中态（点击切换时平滑滑到新按钮），按钮自带薄片透明；
+     按住只预览、松手才切换分类；两侧按钮不参与 */
+  assert.ok(/\.sTabPill \{[\s\S]*?border-radius: 999px;[\s\S]*?box-shadow:[\s\S]*?opacity: 0;/.test(css) &&
+    /@media \(hover: none\) \{[\s\S]*?\.sTabPill \{ opacity: 1; \}/.test(css) &&
+    /\.sTabBtn\.active::before,\s*\.sTabBtn\.is-hot::before,\s*\.sTabBtn\.active\.is-hot::before \{ background-color: transparent; box-shadow: none; \}/.test(css) &&
+    /\.sTabs \{\s*left: calc\(var\(--side\) \+ var\(--gap\)\);[\s\S]*?overflow: visible;/.test(css),
+    '触控端指示胶囊样式缺失（常驻 / 选中薄片让位 / 不裁剪投影）');
+  assert.ok(app.includes("pill.className = 'sTabPill'") && app.includes('el.insertBefore(pill, el.firstChild)') &&
+    app.includes('const pillTarget = () =>') &&
+    app.includes('step(pillX, pt.cx, dragging ? 300 : 230, dragging ? 0.72 : 0.84, dt)') &&
+    app.includes('step(pillW, pt.w, dragging ? 240 : 260, dragging ? 0.78 : 0.84, dt)'),
+    '触控端指示胶囊未按弹簧跟随手指 / 点击切换未用较柔弹簧滑到新按钮');
+  assert.ok(app.includes("el.classList.add('is-dragging')") && app.includes("el.classList.remove('is-dragging')") &&
+    app.includes('target.click()') && app.includes('blockClick') &&
+    app.includes("el.addEventListener('click', (e) => {") && app.includes('if (!blockClick) return;') &&
+    app.includes("el.addEventListener('click', () => { wake(); })") && !app.includes('initPillAtActive'),
+    '触控端直接点击按钮后未唤醒胶囊滑动（或拖动松手未提交切换 / 未拦截重复 click）');
+  assert.ok(app.includes('if (touchMode) it.btn.style.scale = (1 + 0.075 * h).toFixed(4)'),
+    '触控端按住预览缺少按钮整体弹性放大');
+  assert.ok(app.includes("el.addEventListener('pointerdown', touchDown)") && !app.includes("dockEl.addEventListener('pointerdown'"),
+    '拖动逻辑应只挂在选类胶囊（.sTabs）上，搜索 / 引导两个独立按钮不参与');
+  /* 触控端搜索：展开向右弹性过冲；收起不再向左跳（:focus-visible 短框预览只对 hover 设备生效，
+     --dock-w 的量测基准改为选类胶囊高度，不再受搜索过渡中途宽度影响） */
+  assert.ok(/@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\)\.is-peek,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \{/.test(css) &&
+    /@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\)\.is-peek \.sSearchLabel,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \.sSearchLabel \{/.test(css),
+    '短搜索框预览（is-peek / :focus-visible）仍对触控端生效（收起长条时会先向左跳一下）');
+  /* 触控端搜索弹簧：宽度不再走 CSS transition，改由 JS 弹簧逐帧驱动（展开过冲 / 收起顺滑），
+     按下圆钮 / 放大镜有弹性放大 + 上浮，展开瞬间图标有脉冲回弹 */
+  assert.ok(/\.sSearch \{\s*padding: 0; overflow: hidden;\s*transition: border-color \.2s ease, background-color \.2s ease, color \.12s;/.test(css) &&
+    /\.sSearch\.expanded \{\s*transition: border-color \.2s ease, background-color \.2s ease, color \.12s;/.test(css) &&
+    !/\.sSearch\.expanded \{\s*transition: left \.26s/.test(css),
+    '触控端搜索仍在使用 CSS width / left transition（死板弹出，没有弹簧物理）');
+  assert.ok(app.includes('const spTick = (now) =>') && app.includes('const spApply = () =>') &&
+    app.includes('spStep(spW, targetW, expanded ? 260 : 230, expanded ? 0.72 : 0.8, dt)') &&
+    app.includes('spStep(spPress, targetPress, 380, 0.7, dt)') &&
+    app.includes('spStep(spPulse, 0, 180, 0.55, dt)') &&
+    app.includes('spPulse.x = 1') &&
+    app.includes('spPulse.x = -0.6') &&
+    app.includes('if (!expanded && spW.x < side * 0.84) { spW.x = side * 0.84; spW.v = 0; }') &&
+    app.includes('searchEl.style.width = w.toFixed(2) + \'px\'') &&
+    app.includes('const roundness = expanded ? 0 :') &&
+    app.includes("searchEl.addEventListener('pointerdown', pullDown)") &&
+    app.includes("window.addEventListener('pointermove', pullMove)") &&
+    app.includes('spW.x = dx >= 0 ? Math.min(maxW, side + dx) : Math.max(side * 0.94, side + dx * 0.22)') &&
+    app.includes('spW.x = dx <= 0 ? Math.max(side, pullW0 + dx)') &&
+    app.includes('const closing = dx <= -36 || spW.x < pullW0 * 0.62') &&
+    app.includes('spBlockClick') &&
+    /\.sSearch:not\(\.expanded\), \.sSearchToggle \{\s*touch-action: none;/.test(css),
+    '触控端搜索缺少弹簧驱动 / 跟手拖动（按住拉开跟手、松手提交、放大镜向左拖收窄 / 未禁掉浏览器横向手势）');
+  /* 桌面端搜索同样走弹簧（和选类按钮一套物理）：悬停短框 / 点击展开长条逐帧积分，
+     不再用 CSS 的 width / left transition；悬停时图标放大 + 上浮同选类按钮的 hot 态 */
+  assert.ok(app.includes("window.matchMedia('(hover: hover)').matches") &&
+    app.includes('const spPeek = () =>') &&
+    app.includes('const spTarget = () =>') &&
+    app.includes('spStep(spW, tg.w, k, zeta, dt)') &&
+    app.includes('spStep(spL, tg.l, k, zeta, dt)') &&
+    app.includes('spStep(spHot, tg.hot, 170, 0.85, dt)') &&
+    app.includes('const k = expanded ? 150 : 190, zeta = expanded ? 0.82 : 0.86;') &&
+    app.includes("searchIcon.style.transform = `scale(${(1 + 0.12 * h).toFixed(3)})`") &&
+    app.includes('searchEl.style.left = spL.x.toFixed(2) + \'px\'') &&
+    /\.sSearch \{\n  position: absolute; left: 0; top: 50%; z-index: 3;[\s\S]*?transition: border-color \.2s ease, background-color \.2s ease, color \.12s;/.test(css) &&
+    !/\.sSearch \{\n  position: absolute; left: 0; top: 50%; z-index: 3;(?:(?!\n\})[\s\S])*?transition: (?:left|width)/.test(css) &&
+    /\.sSearch:not\(\.expanded\):active \{ transform: translateY\(-50%\) scale\(\.97\); \}/.test(css),
+    '桌面端搜索未接上弹簧（仍是 CSS width / left 固定曲线，比选类按钮快且硬）');
+  /* 桌面端收起时「搜索」二字不能错位向右漂：label 不再做 -6px 横向滑入，占位字起点统一交给 input 的
+     margin-left: 40px（圆钮 / 短框 / 长条三态一致，padding 不再跳变），收起时 placeholder 快速淡出、label 原位淡入 */
+  assert.ok(/\.sSearchLabel \{[\s\S]*?left: 40px;[\s\S]*?transform: translate\(0, -50%\);[\s\S]*?transition: opacity \.2s ease;/.test(css) &&
+    /\.sSearch \{\n  position: absolute; left: 0; top: 50%; z-index: 3;[\s\S]*?padding: 0 10px 0 0;/.test(css) &&
+    /\.sSearch input \{[^}]*margin: 0 0 0 40px;[^}]*transition: opacity \.12s ease;\s*\}/.test(css) &&
+    /@media \(hover: none\) \{[\s\S]*?\.sSearch input \{[^}]*margin-left: 0;/.test(css) &&
+    /\.sSearch\.expanded input \{ opacity: 1; pointer-events: auto; transition: opacity \.16s ease \.08s; \}/.test(css) &&
+    !/\.sSearchLabel \{[^}]*translate\(-6px/.test(css),
+    '桌面端收起时「搜索」二字仍会向右漂 / 与占位字错位（label 横向滑入或收起延迟淡出）');
+  /* 桌面端不能被触控适配带偏：输入框占位字仍走公共的淡入淡出，触控的「立即隐藏」只在 hover:none 里覆盖 */
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sSearch input \{ font-size: calc\(15px \* var\(--ui-s\)\); margin-left: 0; transition: none; \}/.test(css) &&
+    /@media \(hover: none\) \{[\s\S]*?\.sSearch\.expanded input \{ transition: opacity \.14s ease \.1s; \}/.test(css),
+    '触控端搜索占位字的隐藏 / 淡入规则丢失（收起时「搜索」二字会从圆钮里漏出来）');
+  const syncSeg = app.slice(app.indexOf('const syncDockSize ='), app.indexOf('setDockExtraFn = (extra)'));
+  assert.ok(syncSeg.includes('const sidePx = tabsEl.offsetHeight || 42;') &&
+    !syncSeg.includes('searchEl.offsetWidth'),
+    '触控端底栏宽度仍在量搜索框宽度（搜索收起过渡中会把 --dock-w 算大、整条底栏向左跳）');
+  /* 触控端搜索收起时占位字不能漏出来：输入框立即隐藏（transition: none）+ 圆钮裁剪溢出 + 隐藏桌面用 label */
+  assert.ok(/\.sSearch input \{[^}]*transition: none;/.test(css) &&
+    /\.sSearch\.expanded input \{[^}]*transition: opacity \.14s ease \.1s;/.test(css) &&
+    /\.sSearch \{\s*padding: 0; overflow: hidden;/.test(css) &&
+    /\.sSearchLabel \{[^}]*display: none; \}/.test(css),
+    '触控端搜索收起时占位字未立即隐藏 / 未裁剪溢出（「搜索」二字会闪现到圆钮外）');
 });
 
 check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套）', () => {
@@ -2833,13 +3039,14 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
     '引导圆钮悬停未展开「引导」文字');
   /* 搜索圆钮：悬停弹出「原来的搜索框缩短版」（--pop 96px，图标钉在原地 + 灰色占位字「搜索」），
      点击后占满底栏 + 引导/胶囊淡出 */
-  assert.ok(/--pop: 96px;/.test(dock) && /\.sSearch:not\(\.expanded\):hover,\s*\.sSearch:not\(\.expanded\)\.is-peek,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \{\s*left: calc\(var\(--side, 42px\) - var\(--pop, 96px\)\);\s*width: var\(--pop, 96px\);/.test(css),
-    '搜索圆钮悬停未向左弹出短搜索框（右缘钉住、left 取负，--pop 96px）');
+  assert.ok(/--pop: 96px;/.test(dock) && /@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\):hover \{\s*left: calc\(var\(--side, 42px\) - var\(--pop, 96px\)\);\s*width: var\(--pop, 96px\);/.test(css) && /\.sSearch:not\(\.expanded\)\.is-peek,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \{\s*left: calc\(var\(--side, 42px\) - var\(--pop, 96px\)\);/.test(css),
+    '搜索圆钮悬停未向左弹出短搜索框（右缘钉住、left 取负，--pop 96px，且只对 hover 设备生效）');
   assert.ok(/\.sSearchToggle \{\s*position: absolute; left: 8.5px;/.test(css) && !/hover \.sSearchToggle/.test(css),
     '搜索图标悬停时不应位移（必须钉在圆钮原位）');
   assert.ok(/\.sSearchLabel \{[\s\S]*?left: 40px;[\s\S]*?color: var\(--white-40\);/.test(css) &&
-    /\.sSearch\.expanded \{[\s\S]*?padding: 0 10px 0 40px;/.test(css) &&
-    /\.sSearch:not\(\.expanded\):hover \.sSearchLabel,\s*\.sSearch:not\(\.expanded\)\.is-peek \.sSearchLabel,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \.sSearchLabel \{\s*opacity: 1;/.test(css),
+    /\.sSearch input \{[^}]*margin: 0 0 0 40px;/.test(css) &&
+    /@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\):hover \.sSearchLabel \{\s*opacity: 1;/.test(css) &&
+    /\.sSearch:not\(\.expanded\)\.is-peek \.sSearchLabel,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \.sSearchLabel \{\s*opacity: 1;/.test(css),
     '搜索悬停未显示灰色占位字「搜索」，或占位字与图标间距 / 展开 placeholder 起点未对齐（应同为 40px）');
   assert.ok(!/translate: calc\(var\(--pop\) - var\(--side\)\) 0;/.test(css) && !/\.sDock > \.sSearch:not\(\.expanded\):hover ~ \.sTabs/.test(css),
     '搜索向左弹出后仍残留把选类胶囊 / 引导钮向右推开的规则');
@@ -2856,9 +3063,12 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
     /@keyframes sTitlePop \{[\s\S]*?\.sTitle\.is-pop \{ animation: sTitlePop/.test(css) &&
     app.includes("titlePill.classList.add('is-pop')"),
     '顶部标题胶囊缺少弹性悬停 / 切换回弹互动');
-  assert.ok(/\.sSearchToggle \{ left: 11px; width: 16px; height: 16px \}/.test(css), '触控端搜索图标未在 39px 圆钮内居中');
-  assert.ok(app.includes('el.offsetWidth - restW') && app.includes('sideL.style.translate') && app.includes('sideR.style.translate'),
-    '选类胶囊展开时未把两侧圆钮对称推开（会盖住搜索 / 引导钮）');
+  assert.ok(/\.sSearchToggle \{ left: calc\(13px \* var\(--ui-s\)\); width: calc\(22px \* var\(--ui-s\)\); height: calc\(22px \* var\(--ui-s\)\); \}/.test(css),
+    '触控端搜索图标未在放大后的圆钮内居中（13 + 11 = 24 = 48/2）');
+  assert.ok(app.includes('el.offsetWidth - restW') && app.includes('setDockExtraFn(extra)') &&
+    app.includes("dockEl.style.setProperty('--dock-w', (dockBaseW + Math.max(0, extra || 0)).toFixed(1) + 'px')") &&
+    !app.includes('sideL.style.translate') && !app.includes('sideR.style.translate'),
+    '选类胶囊展开时底栏未跟着弹性撑开（两侧圆钮会被胶囊盖住）');
   assert.ok(/#settingsBox\.search-open \.sDock > \.sGuide \{[^}]*opacity: 0; pointer-events: none;/.test(css) && /translateX\(12px\) scale\(\.8\)/.test(css),
     '搜索展开时右侧引导钮缺少淡出 / 轻推动画');
   assert.ok(/#settingsBox\.search-open \.sDock > \.sTabs \{[^}]*opacity: 0; pointer-events: none;/.test(css),
@@ -2869,8 +3079,8 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
   assert.ok(html.indexOf('class="sDock"') < html.indexOf('id="obReopen"'), '引导按钮不在底栏内');
   assert.ok(!html.includes('class="sLink"') && !css.includes('.sLink {'), '旧文字版引导按钮 / 样式仍在');
   assert.ok(!html.includes('class="sHeadBtns"'), '头部旧按钮组仍在');
-  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: 39px; --gap: 6px \}/.test(css),
-    '触控端底栏圆钮尺寸 / 间距未收紧');
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: calc\(48px \* var\(--ui-s\)\); --gap: 10px; --dock-h: var\(--side\); \}/.test(css),
+    '触控端底栏圆钮 / 胶囊尺寸未按分辨率放大');
   assert.ok(app.includes("new ResizeObserver(() => { readRects(); wake(); }).observe(searchWrap)"),
     '搜索展开平移底栏时未重读选类按钮矩形（指针高亮会错位）');
   /* 2026-12-18：底栏三块统一 180deg 竖向玻璃渐变（材质一致、不再分裂） */
@@ -2957,4 +3167,31 @@ check('图标 1 / 2 / 3：深色主图标、浅色动态切换、备案图标索
   assert.ok(fav.includes('#E9B15F') && fav.includes('#C0523A') && fav.includes('prefers-color-scheme: dark'),
     'favicon.svg 应同时包含深色（墨夜）/浅色（素笺）两套配色并随系统切换');
   assert.ok(sw.includes("'./assets/icons/favicon.svg'"), 'SW 预缓存缺 favicon.svg');
+});
+
+check('设计台平板模式：画布按 ?touch=1 走触控布局', () => {
+  const html = read('index.html');
+  const app = read('app.js');
+  const studioHtml = read('studio.html');
+  const studioJs = read('studio/studio.js');
+  const server = read('studio-server.js');
+  /* 主界面：头部脚本在样式表之前打 html.touch-ui（?touch=1 或真触控设备），app.js 用同一开关走触控分支 */
+  assert.ok(html.indexOf("classList.add('touch-ui')") !== -1 && html.indexOf("classList.add('touch-ui')") < html.indexOf('href="style.css'),
+    'index.html 头部缺少 touch-ui 标记（或晚于样式表，会闪一帧桌面布局）');
+  assert.ok(app.includes("const FORCE_TOUCH = /[?&]touch=1(?:&|$)/.test((window.location && window.location.search) || '')") &&
+    app.includes('const TOUCH = FORCE_TOUCH ||') && app.includes('const HOVER = !FORCE_TOUCH &&') &&
+    app.includes('const touchMode = !HOVER') && app.includes('const touch = TOUCH;'),
+    'app.js 触控分支未统一走 TOUCH / HOVER 开关（?touch=1 时仍按桌面分支渲染）');
+  /* 设计台：画布下拉含平板预设，切到平板预设重新载入带 touch=1 的 iframe */
+  assert.ok(/<optgroup label="平板（触控）">/.test(studioHtml) && studioHtml.includes('value="1180x820"') && studioHtml.includes('value="820x1180"'),
+    'studio.html 画布下拉缺少平板预设');
+  assert.ok(/touch: true/.test(studioJs) && studioJs.includes("(touchMode ? '&touch=1' : '')") &&
+    studioJs.includes('if (nextTouch !== touchMode)') && studioJs.includes('reloadCanvas();'),
+    'studio.js 平板模式未带 touch=1 重载画布');
+  /* 服务端：平板模式改写样式表（媒体查询 → html.touch-ui / html:not(.touch-ui)），磁盘 style.css 不改 */
+  assert.ok(server.includes('function touchCss(css)') &&
+    server.includes("html.touch-ui'") && server.includes("'html:not(.touch-ui)'") &&
+    server.includes('touchCss(css),') &&
+    server.includes("relFromRoot === 'style.css' && u.searchParams.get('touch') === '1'"),
+    'studio-server 未提供平板模式的触控改写样式');
 });

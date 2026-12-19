@@ -60,6 +60,8 @@ const SHELL = [
   './assets/fonts/harmonyos-sans-sc-medium.woff2?v=fonts1',
   './assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1',
   './assets/fonts/harmonyos-sans-sc-black.woff2?v=fonts1',
+  './assets/fonts/harmonyos-sans-sc-bold-extra.woff2?v=fonts1',
+  './assets/fonts/harmonyos-sans-sc-regular-extra.woff2?v=fonts1',
   './assets/fonts/dseg7-classic-700.woff2',
   './assets/fonts/dseg7-classic-400-normal.woff2',
   './assets/fonts/space-mono-700.woff2',
@@ -90,7 +92,19 @@ const SHELL = [
   './assets/fonts/intro-serif-jp-700.woff2?v=fonts2',
   './assets/fonts/intro-sans-jp-400.woff2?v=fonts2',
   './assets/fonts/intro-serif-kr-400.woff2?v=fonts2',
-  './assets/fonts/intro-sans-kr-400.woff2?v=fonts2'
+  './assets/fonts/intro-sans-kr-400.woff2?v=fonts2',
+  /* 介绍页（四个节目）宋体：Noto Serif SC 按 unicode-range 分片，
+     让 iPad 等没有系统宋体的设备与电脑端渲染一致；只加载命中字符的分片 */
+  './assets/fonts/tour-serif-106.woff2?v=fonts1',
+  './assets/fonts/tour-serif-111.woff2?v=fonts1',
+  './assets/fonts/tour-serif-112.woff2?v=fonts1',
+  './assets/fonts/tour-serif-113.woff2?v=fonts1',
+  './assets/fonts/tour-serif-114.woff2?v=fonts1',
+  './assets/fonts/tour-serif-115.woff2?v=fonts1',
+  './assets/fonts/tour-serif-116.woff2?v=fonts1',
+  './assets/fonts/tour-serif-117.woff2?v=fonts1',
+  './assets/fonts/tour-serif-118.woff2?v=fonts1',
+  './assets/fonts/tour-serif-119.woff2?v=fonts1'
 ];
 
 self.addEventListener('install', (event) => {

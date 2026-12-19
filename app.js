@@ -13,7 +13,12 @@
   "use strict";
 
   const U = window.StudyUtil;
-  const TOUCH = !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  /* 触控界面开关：真触控设备命中 (hover: none)；设计台「平板模式」与本地调试用 ?touch=1 强制。
+     与 index.html 头部脚本写上的 html.touch-ui 是同一个开关（设计台会把 CSS 的
+     @media (hover: none) 改写成 html.touch-ui 注入，所以这里也要让 JS 分支跟着走触控）。 */
+  const FORCE_TOUCH = /[?&]touch=1(?:&|$)/.test((window.location && window.location.search) || '');
+  const TOUCH = FORCE_TOUCH || !!(window.matchMedia && window.matchMedia('(hover: none)').matches);
+  const HOVER = !FORCE_TOUCH && !!(window.matchMedia && window.matchMedia('(hover: hover)').matches);
   const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   /* ===== 预设默认背景 ===== */
@@ -1500,12 +1505,12 @@
     box.classList.toggle('flip', !!state.settings.flip);
     const fn = currentFont();
     if (fn) box.style.fontFamily = fn.css;
-    /* 预览块宽度足够，预览字号与主时钟按 55% 比例换算 */
+    /* 预览块宽度足够，预览字号与主时钟按 55% 比例换算，跟主时钟一样可到 200（最大 110px）。
+       预览框本身是固定高度（CSS 写死 184px，能装下 110px 翻页框），不再跟着字号变高变矮，
+       只有里面的时钟缩放。 */
     const px = U.clamp(state.settings.size, 48, 200, 120);
-    let fs = Math.round(U.clamp(px * 0.55, 22, 88));
+    let fs = Math.round(U.clamp(px * 0.55, 22, 110));
     box.style.fontSize = fs + 'px';
-    /* 块高随字号自适应：小字号时不要留一大片空白 */
-    box.style.minHeight = Math.round(Math.max(48, fs * 1.2 + 16)) + 'px';
     /* 卡片宽度不够时按实测文字宽度等比收回（面板隐藏时 clientWidth 为 0，跳过） */
     const cw = box.clientWidth;
     if (cw > 0) {
@@ -1519,7 +1524,6 @@
       if (w > avail && w > 0) {
         fs = Math.max(14, Math.floor(fs * avail / w));
         box.style.fontSize = fs + 'px';
-        box.style.minHeight = Math.round(Math.max(48, fs * 1.2 + 16)) + 'px';
       }
     }
   }
@@ -2087,7 +2091,7 @@
   /* 底栏圆钮（搜索 / 引导）的悬停停滞：移出后延迟一小会儿才收回，避免鼠标刚挪出一点
      就闪回去；触控端没有 hover 直接跳过 */
   function bindStickyHover(el, cls, delay) {
-    if (!el || !window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+    if (!el || !HOVER) return;
     let t = 0;
     const clear = () => { if (t) { clearTimeout(t); t = 0; } };
     el.addEventListener('pointerenter', (e) => {
@@ -2465,7 +2469,21 @@
     document.querySelectorAll('.sTabBtn').forEach((b) => b.addEventListener('click', clearSearch));
   }
 
+  /* 触控端（iPad 等）设置面板整体缩放：按视口面积开方折算 --ui-s，
+     iPad mini ~1.08、10.9" ~1.2、12.9" ~1.3；桌面端保持 1 不缩放。
+     顶栏胶囊 / 底栏 / 关闭钮全部吃这一个变量，随分辨率自动放大。 */
+  function applyUiScale() {
+    const touch = TOUCH;
+    if (!touch) { document.documentElement.style.removeProperty('--ui-s'); return; }
+    const W = window.innerWidth || 1024, H = window.innerHeight || 768;
+    const s = Math.max(1.06, Math.min(1.3, Math.sqrt(W * H) / 820));
+    document.documentElement.style.setProperty('--ui-s', s.toFixed(3));
+  }
+
   function initSettingsTabs() {
+    applyUiScale();
+    window.addEventListener('resize', applyUiScale);
+    window.addEventListener('orientationchange', applyUiScale);
     const tabBtns = document.querySelectorAll('.sTabBtn');
     const titleEl = document.querySelector('.sTitle h2');
     /* 顶部标题跟随当前分类，只留两个字的主名称：字体 / 外观 / 专注 / 待办 / 关于 */
@@ -2492,64 +2510,8 @@
     const activeTab = document.querySelector('.sTabBtn.active');
     if (activeTab) setTabTitle(activeTab.dataset.tab);
 
-    /* 关于页缺角卡片（2026-12-18 晚 / 深夜）：左块是「缺右上角」的矩形玻璃卡，作者卡缩短后
-       嵌在右上缺角里；底部通栏横条放四句短语（.aboutIntroText）。路径按实际尺寸实时重算
-       （内联 SVG 的 viewBox / path 由这里写入；缺角 = 作者卡宽高各向外扩 10px，
-       同时保证不低于左列内容高度，左列与底部横条互不挤压） */
-    const aboutPane = document.getElementById('tab-about');
-    const aboutHero = aboutPane ? aboutPane.querySelector('.aboutHero') : null;
-    const aboutSvg = aboutHero ? aboutHero.querySelector('.abShape') : null;
-    const aboutPath = aboutSvg ? aboutSvg.querySelector('path') : null;
-    const aboutMain = aboutHero ? aboutHero.querySelector('.aboutHeroMain') : null;
-    const aboutAuthor = aboutPane ? aboutPane.querySelector('.aboutAuthor') : null;
-    const layoutAboutShape = () => {
-      if (!aboutPane || !aboutHero || !aboutSvg || !aboutPath || !aboutAuthor) return;
-      if (!aboutPane.offsetWidth) return; /* 面板未打开 / 不在关于页时量不到尺寸，等切过来再画 */
-      const W = aboutHero.offsetWidth;
-      const aw = aboutAuthor.offsetWidth;
-      const ah = aboutAuthor.offsetHeight;
-      const mh = aboutMain ? aboutMain.offsetHeight : 0;
-      if (!W || !aw || !ah) return;
-      const gap = 10, r = 14, ri = 12, armH = 54;
-      /* 缺角左边界 = 作者卡左缘再往左让 10px（与左块之间留出正常的卡片间距）；
-         缺角下边界 = 作者卡底部 / 左列内容底部取高者，再留 10px 间隙 */
-      const nx = W - aw - gap;
-      const ny = Math.max(ah, mh) + gap;
-      /* 卡片高度 = 缺角下边界 + 底部通栏横条（四句短语一排） */
-      aboutHero.style.minHeight = Math.ceil(ny + armH) + 'px';
-      const H = aboutHero.offsetHeight;
-      aboutSvg.setAttribute('viewBox', '-0.5 -0.5 ' + (W + 1) + ' ' + (H + 1));
-      const p = [
-        'M', r, 0,
-        'L', nx - r, 0,
-        'A', r, r, 0, 0, 1, nx, r,              /* 缺角上沿：外凸圆角 */
-        'L', nx, ny - ri,
-        'A', ri, ri, 0, 0, 0, nx + ri, ny,      /* 缺角内凹圆角 */
-        'L', W - r, ny,
-        'A', r, r, 0, 0, 1, W, ny + r,          /* 延伸底边右上外凸圆角 */
-        'L', W, H - r,
-        'A', r, r, 0, 0, 1, W - r, H,
-        'L', r, H,
-        'A', r, r, 0, 0, 1, 0, H - r,
-        'L', 0, r,
-        'A', r, r, 0, 0, 1, r, 0,
-        'Z'
-      ].join(' ');
-      aboutPath.setAttribute('d', p);
-      aboutHero.style.setProperty('--ab-arm-top', ny + 'px');
-    };
-    const runAboutShape = () => requestAnimationFrame(layoutAboutShape);
-    runAboutShape();
-    if (aboutPane) {
-      if (window.ResizeObserver) {
-        const aboutRO = new ResizeObserver(() => { if (aboutPane.offsetWidth) runAboutShape(); });
-        aboutRO.observe(aboutPane);
-        if (aboutAuthor) aboutRO.observe(aboutAuthor);
-        if (aboutMain) aboutRO.observe(aboutMain);
-      }
-      window.addEventListener('resize', runAboutShape);
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(runAboutShape);
-    }
+    /* 关于页 2026-12-19：去掉缺角 L 形卡，拆回三张独立卡片竖排（头部 / 作者 / 四句短语），
+       全部由 CSS flex 排版，不再需要 JS 实时算路径 */
 
     tabBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2563,7 +2525,6 @@
         if (targetPane) targetPane.classList.add('active');
         /* v1.11.1：预览块在其它页时是隐藏的（宽度为 0），回到本页要按实际宽度重算字号 */
         if (btn.dataset.tab === 'appearance') renderClockPreview();
-        if (btn.dataset.tab === 'about') runAboutShape();
       });
     });
     /* 选类栏弹性引擎（2026-12-17 晚定稿：更稳、不滑手）：
@@ -2574,31 +2535,61 @@
        - 停滞性：指针要移出胶囊外扩 26px 的响应区才计时，240ms 后才收起；擦边时
          当前高亮按钮也有 ±10px 保持区，不来回跳（解决「挪出一点点就收回去」）；
        - 触控端不启用（保持 @media (hover:none) 的常显布局）；减少动效偏好直接到位。 */
+    /* 底栏总宽（--dock-w）需要在选类胶囊「静止宽度」变化时重算：
+       字体加载完、分辨率缩放变化、弹簧回弹到静止都可能让文字宽一点 / 窄一点，
+       只在初始化量一次的话胶囊会长出底栏、压到引导钮上。由 syncDockSize 定义后回填。
+       setDockExtraFn：弹簧逐帧把「胶囊当前比静止多出来的宽度」交给底栏，
+       底栏宽度跟着变（居中舞台 → 两侧按钮对称外移），三块始终是一体弹性 */
+    let syncDockFn = null, setDockExtraFn = null, dockBaseW = 0;
     const initTabsSpring = (el, btns) => {
-      if (!window.matchMedia || !window.matchMedia('(hover: hover)').matches) return;
+      if (!window.matchMedia) return;
+      /* 触控端也走这套弹簧：常态所有按钮带文字展开，按住左右滑动时像鼠标悬停一样
+         逐颗高亮 / 鼓包 / 图标放大（iOS 26 Dock 的放大手感）；桌面端逻辑保持不变 */
+      const touchMode = !HOVER;
       const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const sideL = document.querySelector('.sDock > .sSearch');
-      const sideR = document.querySelector('.sDock > .sGuide');
       const items = [...btns].map((btn) => ({
         btn,
         ic: btn.querySelector('.sTabIc'),
         label: btn.querySelector('.sTabLabel'),
-        open: { x: 0, v: 0 },
+        open: { x: touchMode ? 1 : 0, v: 0 },
         hot: { x: 0, v: 0 },
         lw: 0, cx: 0, l: 0, r: 0, t: 0, b: 0
       }));
+      /* 触控端拖动指示胶囊：按住左右滑动时跟着手指走的玻璃薄片（带投影），
+         松手后淡出、由目标按钮的 .active 薄片接手（只在触控端创建，桌面端 DOM 不变） */
+      const pill = touchMode ? document.createElement('span') : null;
+      if (pill) {
+        pill.className = 'sTabPill';
+        pill.setAttribute('aria-hidden', 'true');
+        el.insertBefore(pill, el.firstChild);
+      }
       const SIGMA = 58;          // 邻近感应半径：高斯 σ（px），收小一点，减少隔壁乱晃
-      const BULGE = 6;            // 指针压着的按钮每侧额外鼓出（px）
-      const LIFT = 1;             // 上浮（px）
-      const PAD0 = 8.5, PAD1 = 8.5, GAP = 4;
+      const BULGE = touchMode ? 4 : 6;   // 指针压着的按钮每侧额外鼓出（px）
+      const LIFT = touchMode ? 2 : 1;    // 上浮（px）
+      const PAD0 = touchMode ? 13 : 8.5, PAD1 = PAD0, GAP = touchMode ? 6 : 4;
       const HOLD_MS = 240;        // 离开响应区后胶囊保持展开的停滞时间（ms）
       const EXIT_PAD = 26;        // 响应区：胶囊外扩 26px 内仍算「还在底栏上」
       const HOT_PAD_X = 10, HOT_PAD_Y = 12; // 当前高亮按钮的保持边距（擦边不换）
       let inside = false, px = 0, py = 0, kbFocus = false, focusBtn = null, raf = 0, lastT = 0;
-      let leaveTimer = 0, hotEl = null, shownScale = '';
+      let leaveTimer = 0, hotEl = null, shownScale = '', restW = 0;
+      /* 触控端按住拖动状态：dragging=手指按在选类胶囊上（预览态），松手才提交切换 */
+      let dragging = false, dragMoved = false, dragX0 = 0, dragY0 = 0, downBtn = null, blockClick = false;
+      let tabsL = 0; /* .sTabs 内容区左缘（视口坐标），把手指位置换算成胶囊内局部坐标 */
+      const pillX = { x: 0, v: 0 }, pillW = { x: 0, v: 0 };
+      /* 触控端按分辨率放大（--ui-s）：内边距 / 字距跟着 CSS 一起缩放 */
+      let uiS = 1;
+      const readUiS = () => {
+        if (!touchMode) { uiS = 1; return; }
+        const gcs = window.getComputedStyle;
+        if (typeof gcs !== 'function') return;
+        const v = parseFloat(gcs(document.documentElement).getPropertyValue('--ui-s'));
+        uiS = (v > 0.5 && v < 2) ? v : 1;
+      };
 
       /* 量每颗文字的自然宽度（JS 驱动后不再用 width:auto 过渡，必须拿到像素值） */
       const measure = () => {
+        readUiS();
         items.forEach((it) => {
           if (!it.label) return;
           const w0 = it.label.style.width, m0 = it.label.style.marginLeft;
@@ -2617,66 +2608,109 @@
       };
       const apply = () => {
         let sum = 0;
+        const k = touchMode ? uiS : 1;
         items.forEach((it) => {
           const oo = Math.max(0, Math.min(1.1, it.open.x));
           const h = Math.max(0, Math.min(1.08, it.hot.x));
           sum += oo;
-          const pad = PAD0 + (PAD1 - PAD0) * oo + BULGE * h;
+          const pad = (PAD0 + (PAD1 - PAD0) * oo + BULGE * h) * k;
           const lw = it.lw * oo;
           const op = Math.max(0, Math.min(1, (oo - 0.22) / 0.5));
           it.btn.style.padding = `0 ${pad.toFixed(2)}px`;
-          it.btn.style.translate = `0 ${(-LIFT * h).toFixed(2)}px`;
+          it.btn.style.translate = `0 ${(-LIFT * h * k).toFixed(2)}px`;
           if (it.label) {
             it.label.style.width = `${lw.toFixed(2)}px`;
-            it.label.style.marginLeft = `${(GAP * oo).toFixed(2)}px`;
+            it.label.style.marginLeft = `${(GAP * oo * k).toFixed(2)}px`;
             it.label.style.opacity = op.toFixed(3);
             it.label.style.transform = `translateX(${((1 - Math.min(1, oo)) * -6).toFixed(2)}px)`;
           }
-          if (it.ic) it.ic.style.transform = `scale(${(1 + 0.12 * h).toFixed(3)})`;
+          /* 触控端按住预览：被指到的按钮整体弹性放大（图标再额外放大一点），
+             像被手指「捏起来」；桌面端保持只放大图标 */
+          if (touchMode) it.btn.style.scale = (1 + 0.075 * h).toFixed(4);
+          if (it.ic) it.ic.style.transform = `scale(${(1 + (touchMode ? 0.16 : 0.12) * h).toFixed(3)})`;
         });
+        /* 指示胶囊：位置 / 宽度两根弹簧（见 tick），移动快时横向轻微拉长（液态拉伸感） */
+        if (pill) {
+          const pw = Math.max(0, pillW.x);
+          const stretch = reduce ? 1 : 1 + Math.min(0.12, Math.abs(pillX.v) * 0.00010);
+          pill.style.width = pw.toFixed(2) + 'px';
+          pill.style.transform = `translate3d(${(pillX.x - pw / 2).toFixed(2)}px, 0, 0) scaleX(${stretch.toFixed(3)})`;
+        }
         /* 胶囊整体弹性：平均展开度过冲（>1）时极轻微放大；收起过程不缩，静止时恒为 1 */
         const avg = sum / items.length;
         const sc = (1 + Math.max(0, avg - 1) * 0.14).toFixed(4);
         if (sc !== shownScale) { shownScale = sc; el.style.scale = sc; }
-        /* 胶囊展开变宽时把两侧圆钮对称推开（半宽），避免胶囊盖到搜索 / 引导钮上；
-           收起后归零，圆钮回到舞台两端 */
+        /* 胶囊展开变宽时，整个底栏（舞台）跟着弹性撑开同样的宽度：
+           舞台居中，所以搜索钮向左、引导钮向右各让出 extra/2，胶囊中心不动；
+           视觉上仍是「独立圆钮 + 胶囊 + 独立圆钮」三块，但组件层面是一体的，
+           两侧按钮永远跟着胶囊走、不会被胶囊盖住（见 setDockExtraFn） */
         const extra = Math.max(0, el.offsetWidth - restW);
-        const push = (extra / 2).toFixed(2);
-        if (sideL) sideL.style.translate = extra > 0.1 ? (-extra / 2).toFixed(2) + 'px 0' : '';
-        if (sideR) sideR.style.translate = extra > 0.1 ? push + 'px 0' : '';
+        if (setDockExtraFn) setDockExtraFn(extra);
       };
       const readRects = () => {
+        const er = el.getBoundingClientRect();
+        tabsL = er.left + el.clientLeft;
         items.forEach((it) => {
           const r = it.btn.getBoundingClientRect();
           it.l = r.left; it.r = r.right; it.t = r.top; it.b = r.bottom;
           it.cx = r.left + r.width / 2;
         });
       };
+      /* 指示胶囊的目标位置 / 宽度（.sTabs 内局部坐标，用 offsetLeft/offsetWidth 量布局盒，
+         不受按钮 scale 放大影响）：按住时中心跟着手指走、宽度取手指下那颗按钮的宽（内收 3px）；
+         没按住时停在当前选中项上，下次按下去就从选中项出发滑向手指 */
+      const pillTarget = () => {
+        if (!touchMode) return null;
+        let it = null;
+        if (dragging && hotEl) it = items.find((x) => x.btn === hotEl);
+        if (!it) it = items.find((x) => x.btn.classList.contains('active')) || items[0];
+        if (!it) return null;
+        const w = Math.max(0, it.btn.offsetWidth - 6);
+        let cx = it.btn.offsetLeft + it.btn.offsetWidth / 2;
+        if (dragging) {
+          const first = items[0], last = items[items.length - 1];
+          const minC = first.btn.offsetLeft + 3 + w / 2;
+          const maxC = last.btn.offsetLeft + last.btn.offsetWidth - 3 - w / 2;
+          cx = Math.max(minC, Math.min(maxC, px - tabsL));
+        }
+        return { cx, w };
+      };
       const updateHot = () => {
         let found = null;
         if (inside) {
-          /* 先看当前高亮是否还在扩大后的保持区里（±10px / ±12px）——在就不换，擦边不跳 */
-          const cur = hotEl ? items.find((it) => it.btn === hotEl) : null;
-          if (cur && px >= cur.l - HOT_PAD_X && px <= cur.r + HOT_PAD_X &&
-              py >= cur.t - HOT_PAD_Y && py <= cur.b + HOT_PAD_Y) {
-            found = cur.btn;
-          } else {
+          if (touchMode && dragging) {
+            /* 触控拖动预览：只看横向位置选最近的按钮（手指上下漂一点也照样跟着走），
+               不设「保持区」——滑到哪颗就预览哪颗 */
             let best = Infinity;
             items.forEach((it) => {
-              if (px >= it.l - 8 && px <= it.r + 8 && py >= it.t - HOT_PAD_Y && py <= it.b + HOT_PAD_Y) {
-                const d = Math.abs(px - it.cx);
-                if (d < best) { best = d; found = it.btn; }
-              }
+              const d = px < it.l ? it.l - px : (px > it.r ? px - it.r : 0);
+              const score = d === 0 ? Math.abs(px - it.cx) : 1000 + d;
+              if (score < best) { best = score; found = it.btn; }
             });
-            if (!found) {
+          } else {
+            /* 先看当前高亮是否还在扩大后的保持区里（±10px / ±12px）——在就不换，擦边不跳 */
+            const cur = hotEl ? items.find((it) => it.btn === hotEl) : null;
+            if (cur && px >= cur.l - HOT_PAD_X && px <= cur.r + HOT_PAD_X &&
+                py >= cur.t - HOT_PAD_Y && py <= cur.b + HOT_PAD_Y) {
+              found = cur.btn;
+            } else {
+              let best = Infinity;
               items.forEach((it) => {
-                const d = Math.abs(px - it.cx);
-                if (d < (it.r - it.l) / 2 + 12 && d < best) { best = d; found = it.btn; }
+                if (px >= it.l - 8 && px <= it.r + 8 && py >= it.t - HOT_PAD_Y && py <= it.b + HOT_PAD_Y) {
+                  const d = Math.abs(px - it.cx);
+                  if (d < best) { best = d; found = it.btn; }
+                }
               });
+              if (!found) {
+                items.forEach((it) => {
+                  const d = Math.abs(px - it.cx);
+                  if (d < (it.r - it.l) / 2 + 12 && d < best) { best = d; found = it.btn; }
+                });
+              }
+              /* 停滞：指针暂时滑到按钮外（仍在响应区里）也保持当前这颗展开，
+                 直到离开响应区计时结束才一起收起 */
+              if (!found && cur) found = cur.btn;
             }
-            /* 停滞：指针暂时滑到按钮外（仍在响应区里）也保持当前这颗展开，
-               直到离开响应区计时结束才一起收起 */
-            if (!found && cur) found = cur.btn;
           }
         }
         if (found !== hotEl) {
@@ -2688,7 +2722,7 @@
       /* 每颗按钮的展开目标：只展开指针压着的那一颗（键盘聚焦同理）。
          只展开一颗时，被展开那颗的中心天然不动（胶囊居中、宽度向两侧各长一半，
          按钮向右长出的那半正好抵消），指针不会从目标按钮上滑走；其余按钮只留小鼓包 */
-      const openFor = (it) => ((inside && hotEl === it.btn) || (kbFocus && focusBtn === it.btn)) ? 1 : 0;
+      const openFor = (it) => (touchMode ? 1 : (((inside && hotEl === it.btn) || (kbFocus && focusBtn === it.btn)) ? 1 : 0));
       const targetOf = (it) => (inside ? Math.exp(-((px - it.cx) ** 2) / (SIGMA * SIGMA)) : 0);
       const tick = (now) => {
         raf = 0;
@@ -2709,6 +2743,21 @@
                 Math.abs(it.hot.x - q) + Math.abs(it.hot.v) > 0.0016) moving = true;
           }
         });
+        /* 指示胶囊：按住拖动时刚度高一点跟手（阻尼 0.72 留一点回弹）；
+           直接点击切换时用更柔的弹簧滑到新按钮，能看清位移过程、收尾只有极轻余震 */
+        if (touchMode) {
+          const pt = pillTarget();
+          if (pt) {
+            if (reduce) {
+              snap(pillX, pt.cx); snap(pillW, pt.w);
+            } else {
+              step(pillX, pt.cx, dragging ? 300 : 230, dragging ? 0.72 : 0.84, dt);
+              step(pillW, pt.w, dragging ? 240 : 260, dragging ? 0.78 : 0.84, dt);
+              if (Math.abs(pillX.x - pt.cx) + Math.abs(pillX.v) +
+                  Math.abs(pillW.x - pt.w) + Math.abs(pillW.v) > 0.02) moving = true;
+            }
+          }
+        }
         apply();
         readRects();
         if (moving && !reduce) {
@@ -2716,24 +2765,34 @@
         } else {
           /* 收尾：按到目标值再写一遍并停表，之后只在指针移动 / 进出 / 聚焦 / 缩放时唤醒 */
           items.forEach((it) => { snap(it.open, openFor(it)); snap(it.hot, targetOf(it)); });
+          if (touchMode) { const pt = pillTarget(); if (pt) { snap(pillX, pt.cx); snap(pillW, pt.w); } }
           apply();
           readRects();
+          /* 真正收起（指针不在胶囊上、也没键盘聚焦）时才记住静止宽度并通知底栏重算总宽；
+             指针压着时静止态是「展开态」，绝不能把展开宽度当成静止宽度，否则底栏会缩回去 */
+          if (!inside && !kbFocus) {
+            const rw = el.offsetWidth;
+            if (rw && Math.abs(rw - restW) > 0.4) { restW = rw; el._restW = rw; if (syncDockFn) syncDockFn(); }
+          }
         }
       };
       const wake = () => {
         if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(tick); }
       };
       measure();
+      apply();
       readRects();
-      const restW = el.offsetWidth || 222;
+      restW = el.offsetWidth || 222;
+      el._restW = restW;
+      if (pill) { const pt = pillTarget(); if (pt) { snap(pillX, pt.cx); snap(pillW, pt.w); } apply(); }
       /* 底栏里搜索钮展开 / 收起会让选类胶囊整体平移，位置变了要立刻重读矩形，
          否则指针高亮和鼓包还按旧位置算 */
       const searchWrap = document.getElementById('sSearchWrap');
       if (window.ResizeObserver && searchWrap) {
         new ResizeObserver(() => { readRects(); wake(); }).observe(searchWrap);
       }
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); wake(); });
-      window.addEventListener('resize', () => { measure(); wake(); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); apply(); readRects(); wake(); });
+      window.addEventListener('resize', () => { measure(); apply(); readRects(); wake(); });
       /* 响应区：胶囊外扩 EXIT_PAD，指针在区内保持展开；出区后停 HOLD_MS 才收起 */
       const nearTabs = () => {
         const r = el.getBoundingClientRect();
@@ -2763,6 +2822,68 @@
       el.addEventListener('pointerenter', track);
       el.addEventListener('pointerleave', track);
       document.addEventListener('pointermove', track);
+      /* 触控端：按住选类胶囊左右滑动——指示胶囊（.sTabPill）跟着手指弹性滑动、
+         被指到的按钮放大预览；按住期间不切页，松手才提交到手指下那颗按钮。
+         两侧的搜索圆钮 / 引导胶囊不在 .sTabs 里，不参与这套拖动逻辑 */
+      if (touchMode) {
+        const touchDown = (e) => {
+          blockClick = false;
+          if (e.pointerType === 'mouse') return;
+          inside = true; clearLeave();
+          px = e.clientX; py = e.clientY;
+          dragX0 = px; dragY0 = py; dragMoved = false;
+          downBtn = (e.target && e.target.closest) ? e.target.closest('.sTabBtn') : null;
+          dragging = true;
+          /* 指示胶囊常驻在选中项上，直接按住就从当前位置弹性滑向手指（不再 snap 回选中项，
+             连续快速点击时也不会跳） */
+          el.classList.add('is-dragging');
+          try { el.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+          wake();
+        };
+        const touchMove = (e) => {
+          if (!inside || e.pointerType === 'mouse') return;
+          px = e.clientX; py = e.clientY;
+          if (!dragMoved && (Math.abs(px - dragX0) > 6 || Math.abs(py - dragY0) > 6)) dragMoved = true;
+          wake();
+        };
+        const touchUp = (e) => {
+          if (!inside) return;
+          if (e && typeof e.clientX === 'number') { px = e.clientX; py = e.clientY; }
+          const wasDrag = dragging;
+          if (wasDrag) {
+            updateHot(); /* 按松手瞬间的手指位置定目标，不等下一帧 */
+            const target = hotEl;
+            dragging = false;
+            el.classList.remove('is-dragging');
+            /* 松手才切换：由这里提交到手指下那颗按钮，并拦掉随后的原生 click 防重复触发；
+               下一轮 pointerdown 会重新放开拦截 */
+            if (target) {
+              blockClick = false;
+              target.click();
+              blockClick = true;
+            }
+          }
+          inside = false; clearLeave(); wake();
+        };
+        const touchCancel = () => {
+          if (!inside) return;
+          dragging = false; dragMoved = false;
+          el.classList.remove('is-dragging');
+          inside = false; clearLeave(); wake();
+        };
+        el.addEventListener('pointerdown', touchDown);
+        el.addEventListener('pointermove', touchMove);
+        el.addEventListener('pointerup', touchUp);
+        el.addEventListener('pointercancel', touchCancel);
+        /* 直接点击按钮（或代码触发切换）后 active 已换到新按钮，唤醒弹簧让常驻胶囊
+           从旧位置平滑滑过去；拖动松手那次 click 会被下面的捕获监听拦掉，由 touchUp 唤醒 */
+        el.addEventListener('click', () => { wake(); });
+        el.addEventListener('click', (e) => {
+          if (!blockClick) return;
+          blockClick = false;
+          e.preventDefault(); e.stopPropagation();
+        }, true);
+      }
       document.documentElement.addEventListener('mouseleave', () => {
         clearLeave();
         if (inside) { inside = false; wake(); }
@@ -2776,8 +2897,10 @@
       const settingsEl = document.getElementById('settings');
       if (settingsEl && window.MutationObserver) {
         new MutationObserver(() => {
-          if (!settingsEl.classList.contains('show') && (inside || kbFocus)) {
-            clearLeave(); inside = false; kbFocus = false; focusBtn = null; wake();
+          if (!settingsEl.classList.contains('show') && (inside || kbFocus || dragging)) {
+            clearLeave(); inside = false; kbFocus = false; focusBtn = null; dragging = false;
+            el.classList.remove('is-dragging');
+            wake();
           }
         }).observe(settingsEl, { attributes: true, attributeFilter: ['class'] });
       }
@@ -2795,13 +2918,20 @@
       const cs = getComputedStyle(dockEl);
       const side = parseFloat(cs.getPropertyValue('--side')) || 42;
       const gap = parseFloat(cs.getPropertyValue('--gap')) || 10;
-      const touch = window.matchMedia && window.matchMedia('(hover: none)').matches;
+      const touch = TOUCH;
       let tabsW, dockW;
       if (touch) {
-        tabsW = tabsEl.offsetWidth;
+        /* 触控端 --side 是 calc(48px * var(--ui-s))，parseFloat 读不出像素值；
+           选类胶囊高 = --side，直接量它的高度（不能用搜索框宽度：搜索收起时
+           ResizeObserver 会在过渡中途触发，量到的是正在变小的长条宽度，
+           --dock-w 会被算成两倍大、整条底栏向左跳一下）；
+           选类胶囊宽度取「静止宽度」_restW（见 initTabsSpring），避免按住鼓包时把底栏一起撑大 */
         const guideEl = dockEl.querySelector('.sGuide');
-        const guideW = guideEl ? guideEl.offsetWidth : side;
-        dockW = side + gap + tabsW + gap + guideW;
+        const sidePx = tabsEl.offsetHeight || 42; /* 布局高，不受搜索展开时 .sTabs scale(.9) 影响 */
+        const gapPx = parseFloat(cs.columnGap) || 10;
+        tabsW = tabsEl._restW || tabsEl.offsetWidth;
+        const guideW = (guideEl && guideEl.offsetWidth) || sidePx;
+        dockW = sidePx + gapPx + tabsW + gapPx + guideW;
       } else {
         const tcs = getComputedStyle(tabsEl);
         const pad = (parseFloat(tcs.paddingLeft) || 0) + (parseFloat(tcs.paddingRight) || 0)
@@ -2811,12 +2941,392 @@
         tabsW = pad + tabBtns.length * minw + (tabBtns.length - 1) * bgap;
         dockW = side * 2 + gap * 2 + tabsW;
       }
-      dockEl.style.setProperty('--dock-w', dockW.toFixed(1) + 'px');
+      dockBaseW = dockW;
+      /* 底栏实际宽度 = 静止宽度 + 胶囊当前鼓包/展开多出来的宽度（与弹簧逐帧同步） */
+      const ex = (tabsEl._restW && tabsEl.offsetWidth > tabsEl._restW) ? tabsEl.offsetWidth - tabsEl._restW : 0;
+      dockEl.style.setProperty('--dock-w', (dockBaseW + ex).toFixed(1) + 'px');
       if (tabsEl.offsetHeight) dockEl.style.setProperty('--dock-h', tabsEl.offsetHeight + 'px');
     };
+    setDockExtraFn = (extra) => {
+      if (!dockEl || !dockBaseW) return;
+      dockEl.style.setProperty('--dock-w', (dockBaseW + Math.max(0, extra || 0)).toFixed(1) + 'px');
+    };
+    syncDockFn = syncDockSize;
     syncDockSize();
+    /* 三块内容任何一块尺寸变了（字体加载完、缩放变化、文字宽度变化）都重算底栏总宽 */
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => syncDockSize());
+      [tabsEl, dockEl.querySelector('.sSearch'), dockEl.querySelector('.sGuide')].forEach((n) => { if (n) ro.observe(n); });
+    }
     window.addEventListener('resize', syncDockSize);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncDockSize);
+
+    /* ===== 搜索弹簧（桌面 + 触控同一套物理，2026-12-19）=====
+       底栏五颗选类按钮的展开 / 高亮是弹簧（k 130~200 / 阻尼 0.82~0.85），搜索原来却靠
+       CSS 的 width / left .3s cubic-bezier(.34,1.4,.5,1) 固定曲线——桌面端看着比别的
+       按钮「窜得快」，触控端圆钮也没有按下弹性。这里两端都改成弹簧逐帧驱动：
+       - 桌面端：悬停圆钮向左弹出短框（42 → 96，右缘钉住）、点击展开长条（→ --dock-w）、
+         再点 / Esc / 失焦收回；悬停时图标放大 1.12 + 整体上浮 1px（同选类按钮的 hot 态）；
+       - 触控端：按住圆钮向右拉 1:1 跟手、松手提交展开；展开后按住放大镜向左拖收窄；
+         点按时圆钮 / 图标弹性放大，展开 / 收起瞬间有回弹脉冲。
+       两端都保留 prefers-reduced-motion 降级。 */
+    const searchEl = dockEl ? dockEl.querySelector('.sSearch') : null;
+    if (searchEl && HOVER) {
+      /* ===== 桌面端搜索弹簧 ===== */
+      const searchToggle = searchEl.querySelector('.sSearchToggle');
+      const searchIcon = searchEl.querySelector('.sSearchIcon');
+      const searchReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const spW = { x: 0, v: 0 };      /* 搜索框当前宽度（px） */
+      const spL = { x: 0, v: 0 };      /* 左缘（悬停短框向左弹出时为负；长条为 0） */
+      const spHot = { x: 0, v: 0 };    /* 悬停高亮弹性 0~1 */
+      let spRaf = 0, spLast = 0;
+      /* 定步长子步积分：低帧率 / 掉帧时手感和 60/120Hz 一致（同触控端） */
+      const spStep = (s, target, k, zeta, dt) => {
+        const c = 2 * zeta * Math.sqrt(k);
+        let left = dt;
+        while (left > 0.0001) {
+          const h = Math.min(0.004, left);
+          s.v += ((target - s.x) * k - c * s.v) * h;
+          s.x += s.v * h;
+          left -= h;
+        }
+      };
+      const spSide = () => searchEl.offsetHeight || 42;
+      const spPop = () => {
+        const gcs = window.getComputedStyle;
+        if (typeof gcs !== 'function') return 96;
+        const v = parseFloat(gcs(searchEl).getPropertyValue('--pop'));
+        return v > 20 ? v : 96;
+      };
+      const spDockW = () => {
+        const v = dockEl ? parseFloat(dockEl.style.getPropertyValue('--dock-w')) : 0;
+        return v > 0 ? v : 0;
+      };
+      /* 悬停 / 键盘焦点 / 指针停滞（is-peek）时显示向左弹出的短框 */
+      const spPeek = () => {
+        if (searchEl.classList.contains('expanded')) return false;
+        if (searchEl.matches(':hover')) return true;
+        if (searchEl.classList.contains('is-peek')) return true;
+        if (searchToggle && searchToggle.matches(':focus-visible')) return true;
+        return false;
+      };
+      const spTarget = () => {
+        const side = spSide();
+        if (searchEl.classList.contains('expanded')) return { w: Math.max(side, spDockW()), l: 0, hot: 0 };
+        if (spPeek()) { const w = Math.max(side, spPop()); return { w, l: side - w, hot: 1 }; }
+        return { w: side, l: 0, hot: 0 };
+      };
+      const spApply = () => {
+        const side = spSide();
+        const w = Math.max(side * 0.9, spW.x || side);
+        searchEl.style.width = w.toFixed(2) + 'px';
+        searchEl.style.left = spL.x.toFixed(2) + 'px';
+        const h = Math.max(0, Math.min(1.1, spHot.x));
+        if (searchIcon) searchIcon.style.transform = `scale(${(1 + 0.12 * h).toFixed(3)})`;
+        searchEl.style.translate = `0 ${(-1 * h).toFixed(2)}px`;
+      };
+      const spTick = (now) => {
+        spRaf = 0;
+        const dt = Math.min(0.032, Math.max(0.001, (now - spLast) / 1000));
+        spLast = now;
+        const tg = spTarget();
+        const expanded = searchEl.classList.contains('expanded');
+        let moving = false;
+        if (searchReduce) {
+          spW.x = tg.w; spW.v = 0; spL.x = tg.l; spL.v = 0; spHot.x = tg.hot; spHot.v = 0;
+        } else {
+          /* 展开 / 收起：k 150、阻尼 0.82（柔和带一点回弹，和选类按钮的 130~200 / 0.82 同档）；
+             悬停短框：k 190、阻尼 0.86（响应快一点但仍柔） */
+          const k = expanded ? 150 : 190, zeta = expanded ? 0.82 : 0.86;
+          spStep(spW, tg.w, k, zeta, dt);
+          spStep(spL, tg.l, k, zeta, dt);
+          spStep(spHot, tg.hot, 170, 0.85, dt);
+          moving = Math.abs(spW.x - tg.w) + Math.abs(spW.v) > 0.25 ||
+                   Math.abs(spL.x - tg.l) + Math.abs(spL.v) > 0.25 ||
+                   Math.abs(spHot.x - tg.hot) + Math.abs(spHot.v) > 0.004;
+        }
+        spApply();
+        if (moving) {
+          spRaf = requestAnimationFrame(spTick);
+        } else {
+          spW.x = tg.w; spW.v = 0; spL.x = tg.l; spL.v = 0; spHot.x = tg.hot; spHot.v = 0;
+          spApply();
+        }
+      };
+      const spWake = () => {
+        if (!spRaf) { spLast = performance.now(); spRaf = requestAnimationFrame(spTick); }
+      };
+      /* 初始值取当前布局（启动瞬间可能正好悬停 / 展开） */
+      spW.x = searchEl.offsetWidth || spSide();
+      spL.x = searchEl.offsetLeft || 0;
+      spHot.x = spPeek() ? 1 : 0;
+      spApply();
+      /* 展开 / 收起 / is-peek 增删（bindStickyHover 的 240ms 停滞）都改 class → 唤醒弹簧；
+         指针进出、键盘焦点切换同理 */
+      if (window.MutationObserver) {
+        new MutationObserver(spWake).observe(searchEl, { attributes: true, attributeFilter: ['class'] });
+      }
+      searchEl.addEventListener('pointerenter', spWake);
+      searchEl.addEventListener('pointerleave', spWake);
+      searchEl.addEventListener('focusin', spWake);
+      searchEl.addEventListener('focusout', spWake);
+      window.addEventListener('resize', spWake);
+    } else if (searchEl && window.matchMedia) {
+      /* ===== 触控端搜索弹簧 / 跟手拖动 ===== */
+      const searchToggle = searchEl.querySelector('.sSearchToggle');
+      const searchIcon = searchEl.querySelector('.sSearchIcon');
+      const searchInput = searchEl.querySelector('#settingsSearch');
+      const settingsPanel = document.getElementById('settings');
+      const searchBoxEl = document.getElementById('settingsBox');
+      const searchReduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const spW = { x: 0, v: 0 };      /* 搜索框当前宽度（px） */
+      const spPress = { x: 0, v: 0 };  /* 按下弹性 0~1 */
+      const spPulse = { x: 0, v: 0 };  /* 展开 / 收起脉冲（欠阻尼回弹；展开为正、收起为负 = 先缩再弹回） */
+      let spRaf = 0, spLast = 0, pressed = false;
+      let spExpanded = searchEl.classList.contains('expanded');
+      /* 跟手拖动：按住搜索圆钮向右拉 → 搜索条按手指位移 1:1 变宽（像把胶囊拉开），
+         松手再决定展开 / 回弹；展开后按住放大镜向左拖 → 按手指位移实时收窄，松手决定收起 / 弹回。
+         不拖动（普通点按）仍走原生 click，键盘 / 辅助功能不受影响 */
+      let pullId = null, pullMode = '', pullX0 = 0, pullW0 = 0, pullDx = 0, pullMoved = false, spBlockClick = false;
+      /* 定步长子步积分：半隐式欧拉在 dt 大（低帧率 / 卡顿）时数值阻尼会把过冲吃光，
+         子步到 4ms 后 60Hz 与 120Hz 屏上的弹性手感一致 */
+      const spStep = (s, target, k, zeta, dt) => {
+        const c = 2 * zeta * Math.sqrt(k);
+        let left = dt;
+        while (left > 0.0001) {
+          const h = Math.min(0.004, left);
+          s.v += ((target - s.x) * k - c * s.v) * h;
+          s.x += s.v * h;
+          left -= h;
+        }
+      };
+      const spUiS = () => {
+        const gcs = window.getComputedStyle;
+        if (typeof gcs !== 'function') return 1;
+        const v = parseFloat(gcs(document.documentElement).getPropertyValue('--ui-s'));
+        return (v > 0.5 && v < 2) ? v : 1;
+      };
+      /* 圆钮直径 = 搜索框布局高度（宽度在弹簧里变，高度恒为 --side） */
+      const spSide = () => searchEl.offsetHeight || 42;
+      const spDockW = () => {
+        const v = dockEl ? parseFloat(dockEl.style.getPropertyValue('--dock-w')) : 0;
+        return v > 0 ? v : 0;
+      };
+      const spApply = () => {
+        const expanded = searchEl.classList.contains('expanded');
+        const side = spSide();
+        /* 下限 0.84：收起时允许圆钮略微缩过头再弹回（弹性收拢，不是硬停） */
+        const w = Math.max(side * 0.84, spW.x || side);
+        searchEl.style.width = w.toFixed(2) + 'px';
+        const pr = Math.max(0, Math.min(1.08, spPress.x));
+        const pu = Math.max(-0.7, Math.min(1, spPulse.x));
+        /* 按下放大只在「圆钮」上做：被拉开一点后逐渐收回到 1，拉成长条时不再整体缩放；
+           展开态只保留放大镜的按下 / 脉冲弹性。收起脉冲为负 → 圆钮先被捏扁一点再回弹 */
+        const roundness = expanded ? 0 : Math.max(0, 1 - Math.max(0, w - side) / (side * 0.55));
+        searchEl.style.scale = (1 + 0.075 * pr * roundness + 0.05 * pu * roundness).toFixed(4);
+        searchEl.style.translate = `0 ${(-2 * pr * roundness * spUiS()).toFixed(2)}px`;
+        if (searchIcon) {
+          searchIcon.style.transform = `scale(${(1 + 0.16 * pr + 0.16 * pu).toFixed(3)})`;
+        }
+      };
+      const spTick = (now) => {
+        spRaf = 0;
+        const dt = Math.min(0.032, Math.max(0.001, (now - spLast) / 1000));
+        spLast = now;
+        const expanded = searchEl.classList.contains('expanded');
+        const pulling = !!pullMode;
+        const side = spSide();
+        const targetW = expanded ? Math.max(side, spDockW()) : side;
+        const targetPress = pressed ? 1 : 0;
+        let moving = false;
+        if (searchReduce) {
+          if (!pulling) { spW.x = targetW; spW.v = 0; }
+          spPress.x = targetPress; spPress.v = 0;
+          spPulse.x = 0; spPulse.v = 0;
+        } else {
+          /* 拖动跟手期间宽度由指针位移直接写（不经过弹簧），松手后才由弹簧接手 */
+          if (!pulling) {
+            /* 展开：k 260、阻尼 0.72 → 过冲约 3.8% 再回落；
+               收起：k 230、阻尼 0.8 → 慢一点、缩过头约 1.5% 再弹回圆钮（不再是 k 320 / 0.9 的硬停） */
+            spStep(spW, targetW, expanded ? 260 : 230, expanded ? 0.72 : 0.8, dt);
+            /* 上限只用于展开过冲；收起时 targetW 是圆钮宽度，若也套这个上限会把长条一帧截成 110px（硬跳） */
+            if (expanded && spW.x > targetW + side * 0.9) { spW.x = targetW + side * 0.9; spW.v = 0; }
+            if (!expanded && spW.x < side * 0.84) { spW.x = side * 0.84; spW.v = 0; }
+            moving = Math.abs(spW.x - targetW) + Math.abs(spW.v) > 0.08;
+          }
+          /* 按下弹性要「一碰就起」：刚度提到 380、阻尼 0.7，约 120ms 到位带一点回弹 */
+          spStep(spPress, targetPress, 380, 0.7, dt);
+          spStep(spPulse, 0, 180, 0.55, dt);
+          moving = moving ||
+                   Math.abs(spPress.x - targetPress) + Math.abs(spPress.v) > 0.002 ||
+                   Math.abs(spPulse.x) + Math.abs(spPulse.v) > 0.002;
+        }
+        spApply();
+        if (moving) {
+          spRaf = requestAnimationFrame(spTick);
+        } else {
+          /* 收尾：按到目标值停表；收起后清掉内联宽 / 缩放，交还 CSS 的圆钮尺寸。
+             手指还按着拖动时不能清（宽度正由手指控制） */
+          if (!pulling) { spW.x = targetW; spW.v = 0; }
+          spPress.x = targetPress; spPress.v = 0;
+          spPulse.x = 0; spPulse.v = 0;
+          spApply();
+          if (!expanded && !pulling) {
+            searchEl.style.width = '';
+            searchEl.style.scale = '';
+            searchEl.style.translate = '';
+            if (searchIcon) searchIcon.style.transform = '';
+          }
+        }
+      };
+      const spWake = () => {
+        if (!spRaf) { spLast = performance.now(); spRaf = requestAnimationFrame(spTick); }
+      };
+      spW.x = spSide();
+      spApply();
+      /* 展开 / 收起（点击圆钮、Esc、关闭面板、切换分类都会改 expanded 类）→ 唤醒弹簧；
+         展开瞬间给放大镜一记脉冲；收起瞬间给一记反向脉冲（圆钮先被捏扁一点再弹回）。
+         在微任务里先把当前宽度写成内联，避免 CSS 的 width: var(--dock-w) 抢在 rAF 之前画出一帧跳变 */
+      if (window.MutationObserver) {
+        new MutationObserver(() => {
+          const ex = searchEl.classList.contains('expanded');
+          if (ex === spExpanded) return;
+          spExpanded = ex;
+          if (ex) {
+            searchEl.style.width = Math.max(spSide() * 0.9, spW.x || spSide()).toFixed(2) + 'px';
+            if (!searchReduce) { spPulse.x = 1; spPulse.v = 0; }
+          } else if (!searchReduce) {
+            spPulse.x = -0.6; spPulse.v = 0;
+          }
+          spWake();
+        }).observe(searchEl, { attributes: true, attributeFilter: ['class'] });
+      }
+      /* 拖动手势处理完要拦掉随后到达的原生 click（否则展开 / 收起会被触发两次）；
+         400ms 后自动放开，避免某次手势没派发 click 时把下一次点击误吞 */
+      const spBlock = () => {
+        spBlockClick = true;
+        setTimeout(() => { spBlockClick = false; }, 400);
+      };
+      searchEl.addEventListener('click', (e) => {
+        if (!spBlockClick) return;
+        spBlockClick = false;
+        e.preventDefault(); e.stopPropagation();
+      }, true);
+      const pullDown = (e) => {
+        if (e.pointerType === 'mouse') return;
+        const expanded = searchEl.classList.contains('expanded');
+        const onToggle = e.target && e.target.closest && e.target.closest('.sSearchToggle');
+        if (expanded) {
+          /* 展开后只有按到放大镜才参与拖收；输入框里选字 / 打字不碰；
+             有输入内容时不支持拖收（保留原生点击「聚焦」语义） */
+          if (!onToggle) return;
+          if (searchInput && searchInput.value) return;
+          pullMode = 'close';
+        } else {
+          pullMode = 'open';
+        }
+        pullId = e.pointerId;
+        pullX0 = e.clientX;
+        pullW0 = spW.x || spSide();
+        pullDx = 0; pullMoved = false;
+        spBlockClick = false;
+        pressed = true;
+        spWake();
+      };
+      const pullMove = (e) => {
+        if (!pullMode || pullId !== e.pointerId) return;
+        if (e.pointerType === 'mouse') return;
+        const dx = e.clientX - pullX0;
+        pullDx = dx;
+        if (!pullMoved) {
+          if (Math.abs(dx) < 6) return;
+          pullMoved = true;
+          try { searchEl.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+        }
+        const side = spSide();
+        if (pullMode === 'open') {
+          /* 向右拉 1:1 跟手；向左拉只给一点橡皮筋阻力（提示可以取消） */
+          const maxW = spDockW() || (side + dx);
+          spW.x = dx >= 0 ? Math.min(maxW, side + dx) : Math.max(side * 0.94, side + dx * 0.22);
+          /* 拉开一点就先把选类胶囊 / 引导让出去（和展开态一致），免得长条压着它们 */
+          if (settingsPanel) {
+            if (searchBoxEl) {
+              if (dx > 8) searchBoxEl.classList.add('search-open');
+              else if (dx < 4) searchBoxEl.classList.remove('search-open');
+            }
+          }
+        } else {
+          /* 展开后按住放大镜向左拖：1:1 收窄；向右拖给阻力 */
+          spW.x = dx <= 0 ? Math.max(side, pullW0 + dx)
+                          : Math.min(pullW0 + dx * 0.22, pullW0 + side * 0.2);
+        }
+        spW.v = 0;
+        spApply();
+        spWake();
+      };
+      const pullEnd = (e) => {
+        if (!pullMode || pullId !== e.pointerId) return;
+        const mode = pullMode;
+        const moved = pullMoved;
+        const dx = pullDx;
+        pullId = null; pullMode = ''; pullMoved = false;
+        pressed = false;
+        if (!moved) {
+          /* 没拖动 = 普通点按，交给原生 click 展开 / 收起 */
+          spWake();
+          return;
+        }
+        if (mode === 'open') {
+          if (dx >= -12) {
+            /* 松手时已经拉开过：直接提交展开（复用 toggle 的展开逻辑：加 expanded / search-open / 聚焦输入框） */
+            if (searchToggle) searchToggle.click();
+            spBlock();
+          } else {
+            /* 向左拖回取消：让出状态还原，弹簧收回圆钮 */
+            if (searchBoxEl) searchBoxEl.classList.remove('search-open');
+            spBlock();
+          }
+        } else {
+          const closing = dx <= -36 || spW.x < pullW0 * 0.62;
+          if (closing) {
+            /* 拖得够远：提交收起（复用 toggle 收起逻辑：清空 / 失焦 / 移除 expanded） */
+            if (searchToggle) searchToggle.click();
+            spBlock();
+          } else {
+            /* 没拖够：松手弹回展开长度 */
+            spBlock();
+          }
+        }
+        spWake();
+      };
+      const pullCancel = (e) => {
+        if (!pullMode || pullId !== e.pointerId) return;
+        const mode = pullMode;
+        pullId = null; pullMode = ''; pullMoved = false;
+        pressed = false;
+        if (mode === 'open' && searchBoxEl && !searchEl.classList.contains('expanded')) {
+          searchBoxEl.classList.remove('search-open');
+        }
+        spWake();
+      };
+      searchEl.addEventListener('pointerdown', pullDown);
+      window.addEventListener('pointermove', pullMove);
+      window.addEventListener('pointerup', pullEnd);
+      window.addEventListener('pointercancel', pullCancel);
+      /* 面板关闭时指针不一定回到搜索框上，统一复位按下 / 拖动状态 */
+      if (settingsPanel && window.MutationObserver) {
+        new MutationObserver(() => {
+          if (!settingsPanel.classList.contains('show') && (pressed || pullMode)) {
+            pressed = false; pullId = null; pullMode = ''; pullMoved = false;
+            spWake();
+          }
+        }).observe(settingsPanel, { attributes: true, attributeFilter: ['class'] });
+      }
+      window.addEventListener('resize', () => {
+        if (!searchEl.classList.contains('expanded')) { spW.x = spSide(); spW.v = 0; spApply(); }
+        else spWake();
+      });
+    }
   }
 
   function refreshSettings() {
