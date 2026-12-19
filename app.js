@@ -382,7 +382,7 @@
         remindL = $('#todoRemindL'), remindR = $('#todoRemindR'),
         settingsEl = $('#settings'), settingsBox = $('#settingsBox'),
         fontDetail = $('#fontDetail'), fdGrid = $('#fdGrid'),
-        fontEntry = $('#fontEntry'), feCurName = $('#feCurName'),
+        fontEntry = $('#fontEntry'), feCurName = $('#feCurName'), fePreview = $('#fePreview'),
         fsBtn = $('#fsBtn'), fileInput = $('#fileInput');
 
   const modeBar = $('#modeBar'),
@@ -1363,14 +1363,36 @@
       rootEl.setAttribute('style', '--clock-weight: ' + w); // 极简 DOM 兜底
     }
     if (feCurName) feCurName.textContent = fn.name;
+    renderFePreview(fn);
     syncClockWeightUI();
     applySegGhost();   // 换字体后要还原 / 重建逐位数字
     applySecStyle();
     applyClockSize(); // 字重改变会改变数字宽度，重新按可用宽度回缩
   }
+  /* 字体入口里的实时预览（9:41，与字体选择浮窗的卡片同款）：
+     字体变长后中间那块空白用当前字体的预览填上，点开前就能看出字体长相。
+     数码管字体的「1」同样按字形留白左移补偿，和字体卡片保持一致。 */
+  function renderFePreview(fn) {
+    if (!fePreview) return;
+    if (fePreview.style) fePreview.style.fontFamily = fn.css;
+    const seg = !!fn.segment;
+    if (fePreview.classList) fePreview.classList.toggle('segment', seg);
+    if (seg) {
+      fePreview.innerHTML = '';
+      String('9:41').split('').forEach((ch) => {
+        const s = document.createElement('span');
+        s.className = ch === '1' ? 'dg dg1' : 'dg';
+        s.textContent = ch;
+        fePreview.appendChild(s);
+      });
+    } else {
+      fePreview.textContent = '9:41';
+    }
+  }
   function buildFonts() {
     const fn = currentFont();
     if (feCurName) feCurName.textContent = fn.name;
+    renderFePreview(fn);
   }
   function buildFdGrid() {
     if (!fdGrid) return;

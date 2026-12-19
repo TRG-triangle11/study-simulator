@@ -181,7 +181,10 @@ check('设置分五类：字体 / 外观 / 专注 / 待办 / 关于', () => {
     && bgPane.indexOf('id="dateSubRow"') < bgPane.indexOf('id="dateSizeRange"')
     && bgPane.indexOf('id="dateSizeRange"') < bgPane.indexOf('id="dateSpacingRange"'), '日期显示内部顺序不对');
   assert.ok(html.includes('class="dateSliderRow"')
-    && css.includes('.dateSliderRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))'), '日期两个滑块未并排一行');
+    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);\n  margin-top: 0;\n}')
+    && css.includes('.dateSliderRow > .sGroup {\n  position: relative;\n  display: flex; align-items: center; gap: 14px; min-width: 0;\n}')
+    && css.includes('.dateSliderRow > .sGroup > .sLabel {\n  flex: 0 0 auto; margin-bottom: 0; min-width: 5.8em; white-space: nowrap;\n}'),
+    '日期字号 / 字间距未按「标签在左、进度条在右」单行排列');
   // 滑块数值只保留标题行右侧一处，不再有 <output> 重复显示
   assert.ok(!html.includes('<output') && !/<output/.test(css)
     && css.includes('.sLabel .val { color: var(--white-85); font-weight: 500; margin-left: auto }'), '滑块数值仍重复或未靠右');
@@ -196,8 +199,11 @@ check('设置分五类：字体 / 外观 / 专注 / 待办 / 关于', () => {
   assert.ok(css.includes('#tab-backdrop > #mottoGroup') && css.includes('#tab-backdrop > #dateShowGroup')
     && css.includes('grid-row: 4 }'), '寄语与日期显示未整宽独占一行');
   assert.ok(css.includes('#dateShowGroup .dateSub { flex-wrap: nowrap }'), '三个子开关未强制横排');
-  // 日期字号 / 字间距的标题与滑块之间 9px（v2.7.0：原来 20px，标题贴上一行、滑块隔老远）
-  assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 9px }'), '日期滑块与标题间距不对');
+  // 日期字号 / 字间距：标签在左、滑条在右，单行不换行；字体入口「当前：xxx」居中
+  assert.ok(css.includes('.dateSliderRow > .sGroup > .sLabel {\n  flex: 0 0 auto; margin-bottom: 0; min-width: 5.8em; white-space: nowrap;\n}')
+    && css.includes('.dateSliderRow .sizeRow { flex: 1 1 auto; min-width: 0; }')
+    && css.includes('#fontEntry .feCur { text-align: center; padding-right: 0; }'),
+    '日期滑块标签 / 字体入口当前字体未按要求对齐');
   // 「屏幕效果」「日期显示」两张卡去掉标题，只留内容
   ['fxGroup', 'dateShowGroup'].forEach((id) => {
     assert.ok(!new RegExp('<div class="sGroup[^"]*" id="' + id + '">\\s*<div class="sLabel"').test(html), id + ' 的标题未删除');
@@ -289,9 +295,11 @@ check('v1.11.2：时长支持秒 + 计时模式恒显示时钟框 + 时/分/秒�
     '未开始时秒列框没有跟另外两列同一圈内边距（三列框高不一致）');
   assert.ok(!/#time\[data-mode="pomodoro"\] \.tCell \{ min-height/.test(css),
     '还留着 min-height 兜底（开始计时后框缩不回去）');
-  // 删除描述后收紧间距，避免行距过大
-  assert.ok(css.includes('.toggles { display: flex; flex-direction: column; gap: 10px }'), '开关行间距未收紧');
-  assert.ok(/\.secBody \{\n  overflow: hidden; max-height: 220px; margin-top: 8px;/.test(css), '秒数开关与按钮间距未收紧');
+  // 删除描述后收紧间距，避免行距过大；PC 端普通行仍走 10px（触控端在媒体查询里单独放大，不影响 PC）
+  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 10px;/.test(css)
+    && css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 10px) }'), '开关行间距未收紧');
+  assert.ok(css.includes('.secBody.collapsed { max-height: 0; opacity: 0; pointer-events: none; }') &&
+    css.includes('#secStyleGroup .toggles { flex: 1 1 auto; justify-content: center; }'), '秒数开关与按钮间距未收紧 / 未在卡内居中');
 });
 check('v1.11.1：设置项不再常驻说明文字，异常提示仅在触发时显示', () => {
   const html = read('index.html');
@@ -680,7 +688,7 @@ check('v1.11.1：字号与粗细并入时间字体组 + iOS 滑块 + 字体小�
   assert.ok(group.includes('id="fontEntry"') && group.includes('class="dualSliders"'), '字体入口与双滑块未合并');
   assert.ok(group.includes('id="sizeRange"') && group.includes('id="clockWeightRange"'), '双栏滑块缺失');
   assert.ok(group.includes('compactEntry'), '入口行未改用紧凑两行样式');
-  assert.ok(css.includes('.splitGrid .dualSliders { flex-direction: column'), '左列滑块未依次竖排');
+  assert.ok(css.includes('.splitGrid .dualSliders { position: relative; flex-direction: column'), '左列滑块未依次竖排');
   // iOS 风格：填充色 + 白色圆点
   assert.ok(css.includes('var(--fill, 50%)'), '滑块缺少已滑过填充色');
   assert.ok(/input\[type=range\]::-webkit-slider-thumb \{[\s\S]{0,160}background: #fff/.test(css), '滑块圆点不是白色');
@@ -1523,19 +1531,19 @@ check('设置面板高度随视口自适应，日期标题与滑块间距拉开'
   assert.ok(/height:\s*min\(calc\(100dvh - 32px\), 740px\)/.test(box), '面板未按 dvh 自适应');
   assert.ok(box.includes('max-height: none'), '面板仍被 max-height 限制');
   assert.ok(!/height:\s*min\(570px/.test(box), '面板仍锁死 570px 上限');
-  assert.ok(css.includes('#dateShowGroup .dateSliderRow > .sGroup > .sLabel { margin-bottom: 9px }')
-    && css.includes('.dateSliderRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px }'),
-    '日期字号 / 字间距标题与滑块的上下间距未收好');
+  assert.ok(css.includes('.dateSliderRow > .sGroup > .sLabel {\n  flex: 0 0 auto; margin-bottom: 0; min-width: 5.8em; white-space: nowrap;\n}')
+    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);\n  margin-top: 0;\n}'),
+    '日期字号 / 字间距未按统一行距排成「标签在左、滑条在右」两行');
 });
 check('日期卡滑块到底框线的间距与「粗细」那条一致', () => {
   const css = read('style.css');
   const standard = css.slice(css.indexOf('.sBody > .sTabPane > .sGroup {'), css.indexOf('.sBody > .sTabPane > .sGroup.wide'));
   assert.ok(standard.includes('padding: 12px 14px 13px'), '卡片默认内边距已变，需同步校核日期卡');
-  /* v2.2.0：实测 13px 时轨道距底框 13.7px，而「时间字体 → 粗细」是 17.7px，
-     圆点看起来贴着框线；日期卡单独加到 18px，两条滑块视觉距离才一致 */
-  assert.ok(css.includes('#tab-backdrop > #dateShowGroup { padding: 12px 14px 18px }'),
-    '日期卡底部内边距未加到 18px，滑块圆点仍会贴着下框线');
-  assert.ok(!css.includes('#tab-backdrop > #dateShowGroup { padding: 10px 14px }'), '日期卡仍是收窄的 10px 底部内边距');
+  /* 日期卡 / 屏幕效果 / 触控反馈都回到卡片默认内边距，不再各自加减几像素导致一宽一窄 */
+  assert.ok(!css.includes('#tab-backdrop > #dateShowGroup { padding:')
+    && !css.includes('#tab-backdrop > #fxGroup { padding:')
+    && !css.includes('#tab-backdrop > #tapGroup  { grid-column: 1 / -1; grid-row: 5; padding:'),
+    '日期卡 / 屏幕效果 / 触控反馈仍单独改内边距，与其它卡片一宽一窄');
 });
 check('v2.0.2：番茄钟「显示模式」整宽独占一行', () => {
   const html = read('index.html');
@@ -2361,12 +2369,12 @@ check('v2.3.0：倒计时两套布局（A 日期上方 / B 时间与名言之间
 
 check('v2.3.0：滑块圆点不再被裁成「底部切掉一块」', () => {
   const css = read('style.css');
-  /* 轨道 4px 时 input 高度也只有 4px，Chrome 会把 18px 的圆点裁掉 —— 高度必须留够 */
+  /* 轨道比控件矮时 Chrome 会把圆点裁掉 —— 高度必须留够；2026-12-19 起按设计稿收窄为 16/3/16 */
   const baseAt = css.indexOf('input[type=range] {\n  -webkit-appearance: none');
   assert.ok(baseAt > 0, '找不到滑块的基类规则');
   const base = css.slice(baseAt, baseAt + 520);
-  assert.ok(/height: *20px/.test(base), '滑块高度没留够（圆点会被裁）');
-  assert.ok(base.includes('background-size: 100% 4px'), '轨道不是用 background-size 画的');
+  assert.ok(/height: *16px/.test(base), '滑块高度没留够（圆点会被裁）');
+  assert.ok(base.includes('background-size: 100% 3px'), '轨道不是用 background-size 画的');
   assert.ok(base.includes('background-position: center'), '轨道没有垂直居中');
   assert.ok(base.includes('background-repeat: no-repeat'), '轨道背景会重复');
   assert.ok(!/height: *4px/.test(base), '滑块高度又退回成轨道粗细');
@@ -2519,7 +2527,7 @@ check('v2.7.0：滑块标题与正文同色同号，数值紧跟标题', () => {
   });
   assert.ok(css.includes('.sLabel.sizeLbl { font-size: 14px; color: var(--white-90)'), '滑块标题不是正文字号 / 颜色');
   assert.ok(css.includes('.sLabel.sizeLbl .val { margin-left: 0'), '数值没有紧跟标题');
-  assert.ok(css.includes('font-size: 14px; color: var(--white-90); margin-bottom: 9px'), '「字号 / 粗细」的 dHead 没跟着改');
+  assert.ok(css.includes('font-size: 14px; color: var(--white-90); margin-bottom: 8px'), '「字号 / 粗细」的 dHead 没跟着改');
   // 壁纸旁那两个竖滑块（暗化 / 模糊）保持原样
   assert.ok(html.includes('<div class="sLabel" data-short="暗化">背景暗化程度</div>'), '壁纸旁的竖滑块被误改');
   // 设置面板里不许再出现解释性小字
@@ -2861,7 +2869,7 @@ check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / �
     '触控端设置面板未拉宽（底栏会贴着面板左右边）');
   /* 触控端设置内容适配：面板拉宽后不能只放大底栏 —— 横向滑条改成实心胶囊条、
      步进器箭头热区放大到手指能点、开关 / 分段按钮 / 小按钮同步放大 */
-  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(24px \* var\(--ui-s\)\);[\s\S]*?background-size: 100% 100%;/.test(css) &&
+  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(16px \* var\(--ui-s\)\);[\s\S]*?background-size: 100% 100%;/.test(css) &&
     /#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\)::-webkit-slider-thumb \{[\s\S]*?opacity: 0;/.test(css) &&
     /\.numStepper\.sm \{ height: calc\(40px \* var\(--ui-s\)\);/.test(css) &&
     /\.numStepper\.sm \.nsBtns \{ width: calc\(32px \* var\(--ui-s\)\); \}/.test(css) &&
@@ -2869,17 +2877,18 @@ check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / �
     /\.switch \{ width: calc\(52px \* var\(--ui-s\)\); height: calc\(29px \* var\(--ui-s\)\); \}/.test(css) &&
     /\.sideOpt, \.posOpt \{\s*min-height: calc\(40px \* var\(--ui-s\)\);/.test(css),
     '触控端设置内容未做触控适配（横向滑条胶囊条 / 步进器箭头热区 / 开关 / 分段按钮）');
-  /* 触控端排版：行距比 PC 宽一档、滑条收窄到 24、卡片内边距与网格缝放宽、
-     显示名句卡垂直居中、目标名称输入框与分段控件等高、关于页文字放大 */
-  assert.ok(/\.sBody \.toggles \{ gap: calc\(15px \* var\(--ui-s\)\); \}/.test(css) &&
-    /\.sBody \.toggleRow \{ min-height: calc\(44px \* var\(--ui-s\)\); \}/.test(css) &&
-    /\.sBody > \.sTabPane\.bento \{ gap: calc\(12px \* var\(--ui-s\)\); \}/.test(css) &&
-    /\.sBody > \.sTabPane > \.sGroup \{\s*padding: calc\(14px \* var\(--ui-s\)\) calc\(16px \* var\(--ui-s\)\) calc\(15px \* var\(--ui-s\)\);/.test(css) &&
+  /* 触控端排版：普通行距 12*ui-s（比 PC 10px 大，仅触控端）/ 进度条行 18*ui-s + 淡分割线、
+     滑条 16*ui-s、卡片内边距与网格缝收紧、显示名句卡垂直居中、目标名称输入框与分段控件等高、关于页文字放大 */
+  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(18px \* var\(--ui-s\)\);/.test(css) &&
+    /\.sBody \.toggles \{ gap: var\(--toggles-gap\); \}/.test(css) &&
+    /\.sBody \.toggleRow \{ min-height: calc\(42px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody > \.sTabPane\.bento \{ gap: calc\(10px \* var\(--ui-s\)\); \}/.test(css) &&
+    /\.sBody > \.sTabPane > \.sGroup \{\s*padding: calc\(12px \* var\(--ui-s\)\) calc\(15px \* var\(--ui-s\)\) calc\(14px \* var\(--ui-s\)\);/.test(css) &&
     /#tab-backdrop > #mottoGroup \{\s*display: flex; flex-direction: column; justify-content: center;/.test(css) &&
     /\.targetNameInput \{ min-height: calc\(44px \* var\(--ui-s\)\); \}/.test(css) &&
-    /#countdownSizeGroup \.sizeRow \{ max-width: calc\(420px \* var\(--ui-s\)\); \}/.test(css) &&
+    !/#countdownSizeGroup \.sizeRow \{ max-width: calc\(420px \* var\(--ui-s\)\); \}/.test(css) &&
     /\.abPhrase \{ font-size: calc\(16px \* var\(--ui-s\)\); color: var\(--white-80\); \}/.test(css),
-    '触控端排版未放宽（正文行距 / 卡片内边距 / 名句卡居中 / 输入框等高 / 关于页字号）');
+    '触控端排版未按新规格收紧（正文行距 / 卡片内边距 / 名句卡居中 / 输入框等高 / 关于页字号）');
   /* 触控端字号与行距配套：正文标题 16*ui-s、灰字标签提亮、子开关与入口文案放大；
      否则行距放宽后字还是 13px 灰字，看起来又小又淡 */
   assert.ok(/\.sBody \.tName \{ font-size: calc\(16px \* var\(--ui-s\)\); \}/.test(css) &&
@@ -3194,4 +3203,137 @@ check('设计台平板模式：画布按 ?touch=1 走触控布局', () => {
     server.includes('touchCss(css),') &&
     server.includes("relFromRoot === 'style.css' && u.searchParams.get('touch') === '1'"),
     'studio-server 未提供平板模式的触控改写样式');
+});
+
+check('字体入口预览 + 滑条收窄铺满 + 设置行淡分割线（2026-12-19 设计稿）', () => {
+  const html = read('index.html');
+  const css = read('style.css');
+  const app = read('app.js');
+  /* 字体入口拉高（133px）并在中间放当前字体的 9:41 预览，点开前就能看出字体长相 */
+  assert.ok(html.includes('id="fePreview"') && html.indexOf('id="fePreview"') > html.indexOf('id="fontEntry"') &&
+    html.indexOf('id="fePreview"') < html.indexOf('id="feCurName"'),
+    '字体入口缺少预览节点（或位置不在「选择字体」与「当前」之间）');
+  assert.ok(css.includes('#fontGroup { display: flex; flex-direction: column; }') &&
+    /#fontEntry \{ flex: 1 1 auto; min-height: 133px;/.test(css) &&
+    /#fontEntry \.fePreview \{[\s\S]*?font-size: 40px;/.test(css) &&
+    /#fontEntry \.fePreview\.segment \{ font-size: 28px; \}/.test(css),
+    '字体入口未拉高 / 缺少预览样式');
+  assert.ok(app.includes('function renderFePreview(fn)') && app.includes('renderFePreview(fn)') &&
+    app.includes("fePreview.classList.toggle('segment', seg)") &&
+    app.includes("s.className = ch === '1' ? 'dg dg1' : 'dg'"),
+    '字体入口预览未随字体切换更新（数码管未逐位补偿）');
+  /* 滑条按设计稿收窄：PC 16px 高 / 3px 轨道 / 16px 圆点；触控胶囊条 16*ui-s */
+  const baseAt = css.indexOf('input[type=range] {\n  -webkit-appearance: none');
+  const base = css.slice(baseAt, baseAt + 520);
+  assert.ok(/height: *16px/.test(base) && base.includes('background-size: 100% 3px') &&
+    /input\[type=range\]::-webkit-slider-thumb \{\n  -webkit-appearance: none; width: 16px; height: 16px/.test(css),
+    'PC 滑条未按设计稿收窄为 16 / 3 / 16');
+  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(16px \* var\(--ui-s\)\);/.test(css),
+    '触控端横向胶囊条未收窄到 16*ui-s');
+  /* 滑条不再固定窄宽度留白：整行就铺满整行，并排的各占一半（PC 与触控同规则） */
+  assert.ok(!css.includes('#countdownSizeGroup .sizeRow { max-width: 340px }') &&
+    !css.includes('#countdownSizeGroup .sizeRow { max-width: calc(420px * var(--ui-s)); }') &&
+    !css.includes('#dateShowGroup .sizeRow input[type=range] { max-width: 260px }') &&
+    !css.includes('#settingsBox .sBody .sizeRow input[type=range] { max-width: calc(420px * var(--ui-s)); }'),
+    '仍有滑条被固定窄宽度限制（右边会空一大截）');
+  /* 卡片内设置行之间用淡分割线分隔，线画在 gap 正中不占布局；并排的待办设置不加线 */
+  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 10px;/.test(css) &&
+    css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 10px) }') &&
+    /\.sBody \.toggles > \.toggleRow \+ \.toggleRow::before,[\s\S]*?top: calc\(var\(--toggles-gap, 10px\) \/ -2\); height: 1px;/.test(css) &&
+    /#dateShowGroup \.dateSliderRow::before \{[\s\S]*?top: calc\(var\(--slider-row-gap, 18px\) \/ -2\); height: 1px;/.test(css) &&
+    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 18px\) \/ -2\); height: 1px;/.test(css) &&
+    /\.splitGrid \.dualSliders::before,[\s\S]*?\.splitGrid \.dualSliders \.dSlider \+ \.dSlider::before \{[\s\S]*?height: 1px;/.test(css) &&
+    css.includes('#todoGroup .toggles > .sGroup::before { display: none }') &&
+    css.includes('.toggles .sGroup { margin-top: 0 !important; margin-bottom: 0 !important; }'),
+    '设置卡片内缺少淡分割线（或并排的待办设置被误加线 / sGroup 仍有额外上边距）');
+  /* 触控端普通行距 12*ui-s / 进度条行 18*ui-s，分割线位置跟随 --toggles-gap */
+  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(18px \* var\(--ui-s\)\);/.test(css) &&
+    /\.sBody \.toggles \{ gap: var\(--toggles-gap\); \}/.test(css) &&
+    /\.sBody \.toggleRow \{ min-height: calc\(42px \* var\(--ui-s\)\); \}/.test(css) &&
+    /#fontEntry \.fePreview \{ font-size: calc\(42px \* var\(--ui-s\)\); \}/.test(css),
+    '触控端行距 / 入口预览字号未同步');
+});
+
+check('所有进度条行间距统一走 --slider-row-gap（2026-12-19 晚十二）', () => {
+  const css = read('style.css');
+  /* 之前只有日期两条用了 18px，倒计时字号 / 字号粗细 / 光晕大小仍是 10px，
+     同一张卡里一块宽一块窄、进度条行显得特别挤。现在全部统一。 */
+  assert.ok(
+    css.includes('.splitGrid .dualSliders { position: relative; flex-direction: column; gap: var(--slider-row-gap, 18px); margin-top: 0 }') &&
+    css.includes('#fontEntry { flex: 1 1 auto; min-height: 133px; margin-bottom: var(--slider-row-gap, 18px); }') &&
+    css.includes('.dateBody {\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);') &&
+    css.includes('#tapBody { margin-top: var(--slider-row-gap, 18px) }'),
+    '字号/粗细、字体入口、日期栏、光晕大小的进度条行距未统一到 --slider-row-gap');
+  /* 倒计时字号夹在普通开关行之间：靠 margin 补足 gap 到 slider-row-gap，
+     分割线也要落在新的空隙正中 */
+  assert.ok(
+    /#countdownSizeGroup \{[\s\S]*?margin-top: calc\(var\(--slider-row-gap, 18px\) - var\(--toggles-gap, 10px\)\) !important;[\s\S]*?margin-bottom: calc\(var\(--slider-row-gap, 18px\) - var\(--toggles-gap, 10px\)\) !important;/.test(css) &&
+    /#countdownGroup \.toggles > #countdownSizeGroup::before,[\s\S]*?top: calc\(var\(--slider-row-gap, 18px\) \/ -2\);/.test(css),
+    '倒计时字号行距 / 分割线未与其它进度条统一');
+  /* 触控端字号/粗细两条之间的分割线也跟随 slider-row-gap */
+  assert.ok(
+    /\.splitGrid \.dualSliders::before,[\s\S]*?\.splitGrid \.dualSliders \.dSlider \+ \.dSlider::before \{ top: calc\(var\(--slider-row-gap\) \/ -2\); \}/.test(css),
+    '触控端字号/粗细分割线位置未跟随新间距');
+});
+
+check('PC 窄布局 / 触控统一行高：两端分开（2026-12-19 晚十四）', () => {
+  const css = read('style.css');
+  /* 用户最终确认：PC 退回老版本 093c738 的紧凑窄布局（行高靠内容撑、进度条间距
+     12px），触控端保持加大间距 + 统一行高 42*ui-s。两端必须分开，不能互相影响。
+     前几轮误把触控的行高统一 36px 套到 PC，导致「显示秒数」等开关行间隔变大。 */
+  /* PC：没有公共的 min-height 行高规则、没有 --row-h，进度条间距回 12px */
+  assert.ok(
+    !/\.sBody \.toggles > \.toggleRow,\s*\.sBody \.toggles > \.sGroup \{\s*min-height: var\(--row-h, 36px\)/.test(css) &&
+    !/\.sBody \{[\s\S]*?--row-h: 36px;/.test(css) &&
+    /\.sBody \{[\s\S]*?--toggles-gap: 10px;\s*--slider-row-gap: 12px;/.test(css),
+    'PC 未退回老版本窄布局（仍有强制行高或进度条间距不是 12px）');
+  /* 触控：专属的统一行高规则仍在（42*ui-s），且位于触控媒体查询内 */
+  assert.ok(
+    /\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);[\s\S]*?--row-h: calc\(42px \* var\(--ui-s\)\);/.test(css) &&
+    /\.sBody \.toggles > \.toggleRow,\s*\.sBody \.toggles > \.sGroup \{\s*min-height: var\(--row-h, calc\(42px \* var\(--ui-s\)\)\);/.test(css),
+    '触控端统一行高规则丢失（平板变了）');
+});
+
+check('PC 日期三处间距统一 18px + 倒计时字号滑条左端对齐「年」字（2026-12-19 晚十六）', () => {
+  const css = read('style.css');
+  /* 1) 日期区三处间距全部走 --date-row-gap（18px），与老版本 12px 的 --slider-row-gap 分离：
+        ① 日期字号↔字间距两条之间  ②「显示年份/月日/星期」子开关行↔日期字号（.dateBody 的 gap）
+        分割线同步跟随。不影响其它进度条行。 */
+  assert.ok(
+    /\.sBody \{[\s\S]*?--slider-row-gap: 12px;[\s\S]*?--date-row-gap: 18px;/.test(css) &&
+    /\.dateSliderRow \{\n  position: relative;\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 18px\);/.test(css) &&
+    /\.dateBody \{\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 18px\);/.test(css) &&
+    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 18px\) \/ -2\); height: 1px;/.test(css),
+    'PC 日期区三处间距未统一到 --date-row-gap');
+  /* 2) 倒计时字号滑条：两端都是「右缘贴边、左端对齐上方『年』字正下方」。
+        PC 面板固定 580px → 191px；触控面板随 ui-s 缩放，实测年字中心距右缘
+       ≈ 266px × ui-s（三种 iPad 尺寸比值一致），故触控用缩放值而非铺满。 */
+  assert.ok(
+    (css.match(/#countdownSizeGroup > \.sizeRow \{ justify-content: flex-end; \}/g) || []).length >= 2 &&
+    /#countdownSizeGroup > \.sizeRow #countdownSizeRange \{\n  width: 191px; flex: 0 0 191px;\n\}/.test(css) &&
+    /#countdownSizeGroup > \.sizeRow #countdownSizeRange \{\n    width: calc\(266px \* var\(--ui-s\)\); flex: 0 0 calc\(266px \* var\(--ui-s\)\);\n  \}/.test(css),
+    '倒计时字号滑条左端对齐「年」字 / 触控端未同步对齐');
+  /* 3) 触控端日期字号↔字间距再拉大：独立 --date-row-gap: 26*ui-s（原 18*ui-s），
+        两条之间的分割线同步跟随；PC 仍是 18px，不受影响。 */
+  assert.ok(
+    /--date-row-gap: calc\(26px \* var\(--ui-s\)\);/.test(css) &&
+    /\.sBody \.dateSliderRow \{ gap: var\(--date-row-gap\); margin-top: 0; \}/.test(css) &&
+    /#dateSizeGroup \+ #dateSpacingGroup::before \{ top: calc\(var\(--date-row-gap\) \/ -2\); \}/.test(css),
+    '触控端日期两条间距未拉大 / 分割线未跟随');
+});
+
+check('长条滑动条等长：日期字号/字间距/光晕大小 = 倒计时字号（PC 191px / 触控 266px*ui-s）', () => {
+  const css = read('style.css');
+  const ids = '#dateSizeRange, #dateSpacingRange, #tapSizeRange';
+  const rows = '#dateSizeGroup > .sizeRow, #dateSpacingGroup > .sizeRow, #tapSizeGroup > .sizeRow';
+  /* 这三条长条滑条原本铺满整行，比倒计时字号长一截。现在统一与倒计时等长、右端贴边：
+     PC 固定 191px，触控 calc(266px * var(--ui-s))，两端都要有 flex-end + flex:0 0 固定宽。 */
+  assert.ok(
+    css.includes(rows + ' {\n  justify-content: flex-end;\n}') &&
+    css.includes(ids + ' {\n  width: 191px; flex: 0 0 191px;\n}'),
+    'PC 端三条长条滑条未与倒计时字号等长（191px/右端贴边）');
+  assert.ok(
+    css.includes('  ' + rows + ' {\n    justify-content: flex-end;\n  }') &&
+    css.includes('  ' + ids + ' {\n    width: calc(266px * var(--ui-s)); flex: 0 0 calc(266px * var(--ui-s));\n  }'),
+    '触控端三条长条滑条未与倒计时字号等长（266px*ui-s）');
 });
