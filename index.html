@@ -44,8 +44,8 @@
 <link rel="apple-touch-icon" sizes="180x180" media="(prefers-color-scheme: light)" href="assets/icons/apple-touch-icon-light-180.png">
 <title>辰笺</title>
 <!-- 标签页图标：新缺口环钟（favicon.svg，默认浅色素笺 / 系统深色切墨夜）；PNG 兜底 -->
-<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg?v=2.5.1">
-<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/app-icon-192.png?v=2.5.1">
+<link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg?v=2.6.0">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/app-icon-192.png?v=2.6.0">
 <!-- v1.9.4：提前发起最常用两档字体请求，避免等 CSS 解析完才开始下载 -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-regular.woff2?v=fonts1">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/harmonyos-sans-sc-bold.woff2?v=fonts1">
@@ -89,7 +89,7 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=2.5.1">
+<link rel="stylesheet" href="style.css?v=2.6.0">
 </head>
 <body>
 
@@ -158,7 +158,7 @@
 <div class="todoZone left" id="todoZoneLeft">
   <div class="edge"></div>
   <div class="todoPanel">
-    <h3>今日待办 <span class="cnt" id="todoCntL">0</span></h3>
+    <h3>今日待办 <span class="todoHeadRight"><button type="button" class="todoUndo" id="todoUndoL" style="display:none">撤销</button><span class="cnt" id="todoCntL">0</span></span></h3>
     <div class="todoList" id="todoListL"></div>
     <div class="addTodo"><button class="addBtn" data-zone="L"><span data-ic="plus"></span>添加待办</button></div>
   </div>
@@ -167,7 +167,7 @@
 <div class="todoZone right" id="todoZoneRight">
   <div class="edge"></div>
   <div class="todoPanel">
-    <h3>今日待办 <span class="cnt" id="todoCntR">0</span></h3>
+    <h3>今日待办 <span class="todoHeadRight"><button type="button" class="todoUndo" id="todoUndoR" style="display:none">撤销</button><span class="cnt" id="todoCntR">0</span></span></h3>
     <div class="todoList" id="todoListR"></div>
     <div class="addTodo"><button class="addBtn" data-zone="R"><span data-ic="plus"></span>添加待办</button></div>
   </div>
@@ -203,12 +203,14 @@
         <!-- v1.11.1：字号与粗细在本列里依次竖排；这两个滑块不再触发「设置面板变透明」 -->
         <div class="dualSliders">
           <div class="dSlider">
-            <div class="dHead"><span>字号</span><span class="dVal" id="sizeVal">120</span></div>
+            <div class="dHead"><span>字号</span></div>
             <input type="range" id="sizeRange" min="48" max="200" step="2" value="120" aria-label="时间字号" data-nodim="1">
+            <span class="dVal" id="sizeVal">120</span>
           </div>
           <div class="dSlider" id="clockWeightGroup">
-            <div class="dHead"><span>粗细</span><span class="dVal" id="clockWeightVal">粗</span></div>
+            <div class="dHead"><span>粗细</span></div>
             <input type="range" id="clockWeightRange" min="0" max="5" step="1" value="4" aria-label="时间字体粗细" data-nodim="1">
+            <span class="dVal" id="clockWeightVal">粗</span>
           </div>
         </div>
       </div>
@@ -272,8 +274,9 @@
         <div class="fontEntry compactEntry thumbEntry" id="bgEntry" role="button" tabindex="0" aria-label="选择背景壁纸">
           <span class="bgThumb" id="bgThumb" aria-hidden="true"></span>
           <span class="feName">选择壁纸</span>
-          <span class="feCur"><span class="feCurLabel">当前：</span><b id="bgCurName">书桌·晴天·写实</b><span class="feArrow">›</span></span>
+          <span class="feArrow">›</span>
         </div>
+        <div class="bgCurLine"><span class="feCur"><span class="feCurLabel">当前：</span><b id="bgCurName">书桌·晴天·写实</b></span></div>
       </div>
 
       <div class="sGroup splitRight" id="dimGroup">
@@ -325,15 +328,17 @@
           <!-- 一行两列：左字号、右字间距 -->
           <div class="dateSliderRow">
             <div class="sGroup" id="dateSizeGroup">
-              <div class="sLabel sizeLbl">日期字号 <span class="val" id="dateSizeVal">22</span></div>
+              <div class="sLabel sizeLbl">日期字号</div>
               <div class="sizeRow">
                 <input type="range" id="dateSizeRange" min="12" max="40" step="1" value="22" aria-label="日期字号">
+                <span class="val sVal" id="dateSizeVal">22</span>
               </div>
             </div>
             <div class="sGroup" id="dateSpacingGroup">
               <div class="sLabel sizeLbl">日期字间距</div>
               <div class="sizeRow">
                 <input type="range" id="dateSpacingRange" min="0" max="50" step="1" value="22" aria-label="日期字间距">
+                <span class="val sVal" id="dateSpacingVal">22</span>
               </div>
             </div>
           </div>
@@ -361,19 +366,19 @@
 
           <!-- 细雨参数微调面板 -->
           <div id="rainParamsBox" style="display:none; margin-top:14px; padding:12px 14px; border-radius:12px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.08)">
-            <div class="toggleRow" style="margin-bottom:12px">
-              <div>
-                <div class="tName">飘雨速度 <span class="val" id="rainSpeedVal" style="color:var(--color-accent);margin-left:6px">舒缓 (2档)</span></div>
-
+            <div class="toggleRow">
+              <div><div class="tName">飘雨速度</div></div>
+              <div class="rainCtrl">
+                <input type="range" id="rainSpeedRange" min="1" max="5" step="1" value="2" aria-label="飘雨速度">
+                <span class="val rainVal" id="rainSpeedVal">舒缓 (2档)</span>
               </div>
-              <input type="range" id="rainSpeedRange" min="1" max="5" step="1" value="2" style="width:110px" aria-label="飘雨速度">
             </div>
             <div class="toggleRow">
-              <div>
-                <div class="tName">雨滴密集度 <span class="val" id="rainDensityVal" style="color:var(--color-accent);margin-left:6px">疏朗 (2档)</span></div>
-
+              <div><div class="tName">雨滴密集度</div></div>
+              <div class="rainCtrl">
+                <input type="range" id="rainDensityRange" min="1" max="5" step="1" value="2" aria-label="雨滴密集度">
+                <span class="val rainVal" id="rainDensityVal">疏朗 (2档)</span>
               </div>
-              <input type="range" id="rainDensityRange" min="1" max="5" step="1" value="2" style="width:110px" aria-label="雨滴密集度">
             </div>
           </div>
 
@@ -393,9 +398,10 @@
         </div>
         <div class="fxBody" id="tapBody">
           <div class="sGroup" id="tapSizeGroup" style="margin-bottom:0">
-            <div class="sLabel sizeLbl">光晕大小 <span class="val" id="tapSizeVal">46</span></div>
+            <div class="sLabel sizeLbl">光晕大小</div>
             <div class="sizeRow">
               <input type="range" id="tapSizeRange" min="24" max="90" step="2" value="46" aria-label="触控反馈光晕大小">
+              <span class="val sVal" id="tapSizeVal">46</span>
             </div>
           </div>
         </div>
@@ -410,7 +416,6 @@
     <div class="sTabPane bento" id="tab-focus">
       <!-- v1.7.8：触摸设备的主界面模式切换（桌面仍用顶部模式栏与快捷键，此组自动隐藏） -->
       <div class="sGroup wide" id="modeSwitchGroup">
-        <div class="sLabel">显示模式</div>
         <div class="sideOpts">
           <button class="sideOpt active" data-mode="clock">时钟</button>
           <button class="sideOpt" data-mode="pomodoro">番茄钟</button>
@@ -468,6 +473,10 @@
               </div>
               <span class="timeUnit">分</span>
             </div>
+          </div>
+          <div class="toggleRow">
+            <div><div class="tName">专注结束自动进入休息</div></div>
+            <label class="switch"><input type="checkbox" id="swAutoBreak" aria-label="专注结束自动进入休息"><span class="slider"></span></label>
           </div>
           <div class="toggleRow">
             <div><div class="tName">显示为总分钟</div></div>
@@ -564,9 +573,10 @@
             </div>
           </div>
           <div class="sGroup" id="countdownSizeGroup">
-            <div class="sLabel sizeLbl">倒计时字号 <span class="val" id="countdownSizeVal">22</span></div>
+            <div class="sLabel sizeLbl">倒计时字号</div>
             <div class="sizeRow">
               <input type="range" id="countdownSizeRange" min="12" max="40" step="1" value="22" aria-label="倒计时字号">
+              <span class="val sVal" id="countdownSizeVal">22</span>
             </div>
           </div>
           <!-- v2.3.0：两套布局方案 —— A 放在日期上方（目标优先，且不占流内高度）；
@@ -586,15 +596,17 @@
         <div class="sLabel">待办设置</div>
         <div class="toggles">
           <div class="sGroup" id="todoSizeGroup">
-            <div class="sLabel sizeLbl">字体大小 <span class="val" id="todoSizeVal">14</span></div>
+            <div class="sLabel sizeLbl">字体大小</div>
             <div class="sizeRow">
               <input type="range" id="todoSizeRange" min="10" max="26" step="1" value="14" aria-label="待办字体大小">
+              <span class="val sVal" id="todoSizeVal">14</span>
             </div>
           </div>
           <div class="sGroup" id="todoOpacityGroup">
-            <div class="sLabel sizeLbl">透明度 <span class="val" id="todoOpacityVal">60%</span></div>
+            <div class="sLabel sizeLbl">透明度</div>
             <div class="sizeRow">
               <input type="range" id="todoOpacityRange" min="20" max="100" step="5" value="60" aria-label="待办文字透明度">
+              <span class="val sVal" id="todoOpacityVal">60%</span>
             </div>
           </div>
         </div>
@@ -606,7 +618,19 @@
       <div class="sGroup wide" id="todoListGroup">
         <div class="stTodoHead">
           <div class="sLabel">待办内容 <span class="val" id="todoCntSet">0 项</span></div>
-          <button type="button" class="stAddOpen" id="stTodoAddOpen"><span data-ic="plus"></span>添加待办</button>
+          <div class="stTodoActs">
+            <div class="sideOpts stAgSideOpts" id="stAgSideOpts" role="group" aria-label="放入哪一栏">
+              <button type="button" class="sideOpt active" data-todo-side="L">左</button>
+              <button type="button" class="sideOpt" data-todo-side="R">右</button>
+            </div>
+            <button type="button" class="stTodoUndo" id="stTodoUndo" style="display:none">撤销移除</button>
+            <button type="button" class="stAddOpen" id="stTodoAddOpen"><span data-ic="plus"></span>添加待办</button>
+          </div>
+        </div>
+        <div class="stTodoAgRow">
+          <ag-stage class="stAgStage" palette="ice">
+            <ag-input id="stTodoAgInput" placeholder="添加一件待办"></ag-input>
+          </ag-stage>
         </div>
         <div class="stTodoCols" id="stTodoCols">
           <div class="stTodoCol" data-side="L">
@@ -635,7 +659,7 @@
         <img class="abLogo" src="assets/icons/app-icon-192.png" alt="辰笺图标" draggable="false">
         <div class="abName">辰笺</div>
         <div class="abTag">一款为学生党定制的自习时钟</div>
-        <span class="abVer" id="aboutVer">v2.5.1</span>
+        <span class="abVer" id="aboutVer">v2.6.0</span>
       </div>
       <div class="sGroup aboutWide aboutAuthor">
         <div class="aboutAuthorHead">
@@ -650,6 +674,16 @@
         <span class="abPhrase">静候时辰</span>
         <span class="abPhrase">化屏为时</span>
         <span class="abPhrase">律己以待</span>
+      </div>
+      <div class="sGroup aboutWide" id="backupGroup">
+        <div class="toggleRow">
+          <div><div class="tName">数据备份</div></div>
+          <div class="backupBtns">
+            <button type="button" class="sideOpt" id="exportBackupBtn">导出</button>
+            <button type="button" class="sideOpt" id="importBackupBtn">导入</button>
+            <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none">
+          </div>
+        </div>
       </div>
     </div>
     </div> <!-- /sBody -->
@@ -892,18 +926,20 @@
 <div id="coachChips" aria-hidden="true"></div>
 
 <!-- 核心脚本加载（util.js 必须最先加载） -->
-<script src="util.js?v=2.5.1"></script>
-<script src="db.js?v=2.5.1"></script>
-<script src="sound.js?v=2.5.1"></script>
-<script src="ambient.js?v=2.5.1"></script>
-<script src="particles.js?v=2.5.1"></script>
-<script src="window-rain.js?v=2.5.1"></script>
-<script src="intro.js?v=2.5.1"></script>
-<script src="tour.js?v=2.5.1"></script>
-<script src="pulse.js?v=2.5.1"></script>
-<script src="tips.js?v=2.5.1"></script>
-<script src="coach.js?v=2.5.1"></script>
-<script src="app.js?v=2.5.1"></script>
+<script src="util.js?v=2.6.0"></script>
+<script src="db.js?v=2.6.0"></script>
+<script src="sound.js?v=2.6.0"></script>
+<script src="ambient.js?v=2.6.0"></script>
+<script src="particles.js?v=2.6.0"></script>
+<script src="window-rain.js?v=2.6.0"></script>
+<script src="intro.js?v=2.6.0"></script>
+<script src="tour.js?v=2.6.0"></script>
+<script src="pulse.js?v=2.6.0"></script>
+<script src="tips.js?v=2.6.0"></script>
+<script src="coach.js?v=2.6.0"></script>
+<script src="ag-input.js?v=2.6.0"></script>
+<script src="app.js?v=2.6.0"></script>
+<script src="newyear.js?v=2.6.0"></script>
 <script>
 /* Service Worker：仅在 http(s) 下注册；双击 index.html（file://）时浏览器不支持，直接跳过 */
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

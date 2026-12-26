@@ -105,7 +105,7 @@
         { focus: '#todoZoneRight .todoPanel', delay: 420 },
         /* 只在右栏点一次「添加待办」——弹窗打开时框让开，只留提示卡；看完直接收掉 */
         { at: '#todoZoneRight .addBtn', move: 480, pre: 340, click: true, delay: 2400, spotOff: true },
-        { run: function () { closeTodoBox(); }, delay: 420 }
+        { run: function () { leaveTodos(); }, delay: 420 }
       ]
     },
     {
@@ -628,7 +628,8 @@
     ['appearance', '八款时钟字体、粗细、字间距、秒数大小。'],
     ['backdrop', '深浅模式、壁纸、暗化与模糊、屏幕动态效果。'],
     ['focus', '番茄钟时长、提示音、白噪音混音。'],
-    ['date-todo', '目标倒计时、左右两栏待办与字号。']
+    ['date-todo', '目标倒计时、左右两栏待办与字号。'],
+    ['about', '版本信息、作者与数据备份。']
   ];
 
   function enterSettingsIntro() {
@@ -642,8 +643,8 @@
     savedTitle = titleEl.textContent;
     savedText = textEl.textContent;
     savedNext = nextBtn ? nextBtn.textContent : '下一步';
-    titleEl.textContent = '设置分四类';
-    textEl.textContent = '字体 / 外观 / 专注 / 待办。点一个看看，看完点「继续」。';
+    titleEl.textContent = '设置分五类';
+    textEl.textContent = '字体 / 外观 / 专注 / 待办 / 关于。点一个看看，看完点「继续」。';
     if (nextBtn) nextBtn.textContent = '继续';
     placeTipBySettings();
   }
@@ -887,8 +888,8 @@
     stop: stop,
     isActive: function () { return active; },
     isDemo: function () { return demoOn; },
-    /* 待办那两步要按住两栏：app.js 的 hidePanel 会来问一句 */
-    isTodoLocked: function () { return active && todoLock; },
+    /* 待办那两步只在自动演示期间按住两栏；暂停 / 交接给用户后，鼠标移开即正常收回 */
+    isTodoLocked: function () { return active && todoLock && !handoff && !paused; },
     reset: function () { try { localStorage.removeItem(SEEN_KEY); } catch (e) {} }
   };
 })();

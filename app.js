@@ -248,7 +248,7 @@
     todoDefaultSide: 'L',
     /* 倒计时字号：固定 22，之后由滑块接管（不再按窄屏分档） */
     countdownSize: 22,
-    soundEnabled: true, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
+    soundEnabled: true, pomoAutoBreak: false, pomoWorkMin: 25, pomoBreakMin: 5, pomoWorkSec: 0, pomoBreakSec: 0,
     targetTitle: '目标', targetDate: getDefaultTargetDate(),
     particleEffect: 'rain', rainSpeed: 2, rainDensity: 2, screenFx: false,
     pomoTimeStyle: 'adaptive', swTimeStyle: 'adaptive', clockWeight: 700,
@@ -1531,6 +1531,8 @@
        预览框本身是固定高度（CSS 写死 184px，能装下 110px 翻页框），不再跟着字号变高变矮，
        只有里面的时钟缩放。 */
     const px = U.clamp(state.settings.size, 48, 200, 120);
+    box.classList.toggle('tier-sm', px <= 96);
+    box.classList.toggle('tier-lg', px > 160);
     let fs = Math.round(U.clamp(px * 0.55, 22, 110));
     box.style.fontSize = fs + 'px';
     /* 卡片宽度不够时按实测文字宽度等比收回（面板隐藏时 clientWidth 为 0，跳过） */
@@ -1574,6 +1576,19 @@
     } else if (el.style) {
       el.style.background = 'linear-gradient(to right, var(--color-accent) ' + pct +
         '%, rgba(255,255,255,.16) ' + pct + '%)';
+    }
+    if ((el.id === 'dimRange' || el.id === 'blurRange') && el.parentElement && typeof document.createElement === 'function') {
+      let badge = el.parentElement.querySelector ? el.parentElement.querySelector('.vThumbVal') : null;
+      if (!badge && el.parentElement.appendChild) {
+        badge = document.createElement('span');
+        badge.className = 'vThumbVal';
+        badge.setAttribute('aria-hidden', 'true');
+        el.parentElement.appendChild(badge);
+      }
+      if (badge) {
+        badge.textContent = Math.round(pct) + '%';
+        badge.style.top = (102 - 82 * (pct / 100)).toFixed(2) + 'px';
+      }
     }
   }
   function paintAllRanges() {
@@ -1721,13 +1736,13 @@
     if (state.pomodoro.isRunning) pausePomodoro(); else startPomodoro();
     updateTimerControls();
   }
-  function startPomodoro() {
+  function startPomodoro(silent) {
     const p = state.pomodoro;
     if (p.isRunning) return;
     p.isRunning = true;
     p.endAt = Date.now() + p.remaining * 1000;
     saveTimers();
-    if (window.StudySound && state.settings.soundEnabled) window.StudySound.playSoftTick();
+    if (!silent && window.StudySound && state.settings.soundEnabled) window.StudySound.playSoftTick();
     updateTimerControls();
   }
   function pausePomodoro() {
@@ -1775,9 +1790,22 @@
     saveTimers(); updatePomoBadge(); renderCurrentMode(); updateTimerControls();
   }
   function handlePomodoroStageEnd(isSkip) {
+    const wasWork = state.pomodoro.status === 'work';
     pausePomodoro();
-    if (!isSkip && window.StudySound && state.settings.soundEnabled) window.StudySound.playFocusChime();
+    if (!isSkip) {
+      if (window.StudySound && state.settings.soundEnabled) {
+        if (wasWork) window.StudySound.playFocusChime();
+        else if (window.StudySound.playBreakChime) window.StudySound.playBreakChime();
+        else window.StudySound.playFocusChime();
+      }
+      if (window.TapPulse && state.settings.tapFx !== false && timerBadge) {
+        window.TapPulse.fireAt(timerBadge, { size: 72 });
+      }
+    }
     switchPomodoroStage(!!isSkip);
+    if (!isSkip && wasWork && state.settings.pomoAutoBreak) {
+      startPomodoro(true);
+    }
   }
   function skipPomodoroStage() {
     pausePomodoro();
@@ -1960,6 +1988,8 @@
   }
   function paintDateSpacing(sp) {
     const eff = dateSpacingEff(sp);
+    const spVal = $('#dateSpacingVal');
+    if (spVal) spVal.textContent = Math.round(eff * 100);
     if (!elDate || !elDate.style) return;
     elDate.style.letterSpacing = eff + 'em';
     /* 星期几前面那道额外间距（.dateWd 的 margin-left）跟着字距一起缩放，
@@ -2498,7 +2528,11 @@
     const touch = TOUCH;
     if (!touch) { document.documentElement.style.removeProperty('--ui-s'); return; }
     const W = window.innerWidth || 1024, H = window.innerHeight || 768;
-    const s = Math.max(1.06, Math.min(1.3, Math.sqrt(W * H) / 820));
+    /* 2026-12-20：用户嫌之前 1.06~1.3 的放大太大（面板 816px 占屏 69%），要回到老版本
+       580px 稍大一点的比例。缩放系数压到 1.05 左右：分母 820→960、上限 1.3→1.12。
+       实测 1180×820 / 1080×810 / 1024×768 均为 1.05、1366×1024 为 1.12，
+       面板宽 596~650px（占屏 ~55%），底栏两侧留白 27px 仍够，不会挤。 */
+    const s = Math.max(1.05, Math.min(1.12, Math.sqrt(W * H) / 960));
     document.documentElement.style.setProperty('--ui-s', s.toFixed(3));
   }
 
@@ -2578,18 +2612,441 @@
         hot: { x: 0, v: 0 },
         lw: 0, cx: 0, l: 0, r: 0, t: 0, b: 0
       }));
-      /* 触控端拖动指示胶囊：按住左右滑动时跟着手指走的玻璃薄片（带投影），
-         松手后淡出、由目标按钮的 .active 薄片接手（只在触控端创建，桌面端 DOM 不变） */
-      const pill = touchMode ? document.createElement('span') : null;
+      /* 滑动液态玻璃指示胶囊（PC 与触控共用 .sTabPill，插入 .sTabs 底层） */
+      const pill = document.createElement('span');
       if (pill) {
         pill.className = 'sTabPill';
         pill.setAttribute('aria-hidden', 'true');
         el.insertBefore(pill, el.firstChild);
       }
+
+      /* ===== 触控端「01 伸缩标签」控制器 =====
+         宽度总和恒定，选中项展开显示「图标 + 文字」、其余 4 颗收起为纯图标。
+         沿用参考动效曲线：ease(t)、flow=sin(π·a) 中段拉伸、wave(h, 13, 5.6) 落地余振。 */
+      if (touchMode) {
+        const sat = (t) => Math.min(1, Math.max(0, t));
+        const mix = (a, b, t) => a + (b - a) * t;
+        const sm = (a, b, t) => { const u = sat((t - a) / (b - a)); return u * u * (3 - 2 * u); };
+        const ease = (t) => sm(0, 1, t);
+        const wave = (t, w = 13, d = 5.6) => (t < 0 ? 0 : Math.sin(w * t) * Math.exp(-d * t));
+        const pulseT = 60 / 128;
+        const one = (idx) => items.map((_, j) => (j === idx ? 1 : 0));
+        const padL = 4, btnGap = 4;
+
+        let uiS = 1.05, maxLw = 28 * uiS, baseW = Math.round(46 * uiS), extraW = Math.round(48 * uiS);
+        let committed = Math.max(0, items.findIndex((x) => x.btn.classList.contains('active')));
+        let preview = committed, rafId = 0, lastMs = null, motion = null;
+        let dragging = false, scrubbing = false, blockClick = false, hotBtn = null;
+        let dragX0 = 0, downIdx = committed, targetV = committed, targetEdge = 0, holdTimer = 0;
+        const dragV = { x: committed, v: 0 };
+        const vSpring = { x: committed, v: 0 };
+        const wSpring = { x: 1, v: 0 };
+        const bounceS = { x: 0, v: 0 };
+        const edgeS = { x: 0, v: 0 };
+        let stateNow = {
+          v: committed, dir: 0, flow: 0, ring: 0, edge: 0, tap: committed,
+          weights: one(committed)
+        };
+
+        const stepSpring = (s, target, k, zeta, dt) => {
+          const c = 2 * zeta * Math.sqrt(k);
+          let left = dt;
+          while (left > 0.0001) {
+            const h = Math.min(0.004, left);
+            s.v += ((target - s.x) * k - c * s.v) * h;
+            s.x += s.v * h;
+            left -= h;
+          }
+        };
+
+        const rawVFromClientX = (clientX) => {
+          const parent = el.parentElement;
+          const left = (parent && typeof parent.getBoundingClientRect === 'function')
+            ? (parent.getBoundingClientRect().left + (el.offsetLeft || 0))
+            : (el.getBoundingClientRect ? el.getBoundingClientRect().left : 0);
+          const maxIdx = Math.max(1, items.length - 1);
+          const minCx = (baseW + extraW) / 2;
+          const span = baseW + btnGap;
+          const x = clientX - left - padL;
+          return (x - minCx) / (span * maxIdx) * maxIdx;
+        };
+
+        const vFromClientX = (clientX) => {
+          const maxIdx = Math.max(1, items.length - 1);
+          return sat(rawVFromClientX(clientX) / maxIdx) * maxIdx;
+        };
+
+        const edgeFromClientX = (clientX) => {
+          const maxIdx = Math.max(1, items.length - 1);
+          const raw = rawVFromClientX(clientX);
+          if (raw < 0) return -(1 - 1 / (1 + (-raw) * 0.9));
+          if (raw > maxIdx) return 1 - 1 / (1 + (raw - maxIdx) * 0.9);
+          return 0;
+        };
+
+        const weightsFromV = (v) => {
+          const arr = items.map(() => 0);
+          const clamped = sat(v / Math.max(1, items.length - 1)) * (items.length - 1);
+          const lo = Math.floor(clamped);
+          const hi = Math.min(items.length - 1, lo + 1);
+          const frac = clamped - lo;
+          arr[lo] = 1 - frac;
+          if (hi === lo) arr[lo] = 1;
+          else arr[hi] = frac;
+          return arr;
+        };
+
+        const readTouchUiS = () => {
+          const gcs = window.getComputedStyle;
+          if (typeof gcs !== 'function') return;
+          const v = parseFloat(gcs(document.documentElement).getPropertyValue('--ui-s'));
+          uiS = (v > 0.5 && v < 2) ? v : 1.05;
+        };
+
+        const measureTouch = () => {
+          readTouchUiS();
+          let m = 0;
+          items.forEach((it) => {
+            if (!it.label) return;
+            const bw0 = it.btn.style.width;
+            const w0 = it.label.style.width, m0 = it.label.style.marginLeft;
+            it.btn.style.width = 'auto';
+            it.label.style.width = 'auto';
+            it.label.style.marginLeft = '0px';
+            const sw = it.label.scrollWidth || 0;
+            const rw = (it.label.getBoundingClientRect && it.label.getBoundingClientRect().width) || 0;
+            const raw = Math.max(sw, rw);
+            it.lw = Math.ceil((raw || (28 * uiS)) + 4);
+            if (it.lw > m) m = it.lw;
+            it.btn.style.width = bw0;
+            it.label.style.width = w0;
+            it.label.style.marginLeft = m0;
+          });
+          maxLw = m || (28 * uiS);
+          baseW = Math.round(46 * uiS);
+          extraW = Math.round(Math.max(maxLw, 28 * uiS) + 22 * uiS);
+          const rw = padL * 2 + items.length * baseW + extraW + (items.length - 1) * btnGap;
+          if (Math.abs(rw - (el._restW || 0)) > 0.4) {
+            el._restW = rw;
+            if (syncDockFn) syncDockFn();
+          }
+          if (setDockExtraFn) setDockExtraFn(0);
+        };
+
+        const renderPose = (pose) => {
+          const weights = pose.weights;
+          const edge = pose.edge || 0;
+          const absEdge = Math.abs(edge);
+          if (absEdge > 0.0005) {
+            const dockSx = 1 + absEdge * 0.065;
+            const dockSy = 1 - absEdge * 0.055;
+            el.style.transformOrigin = edge >= 0 ? '0% 50%' : '100% 50%';
+            el.style.translate = `${(edge * 10 * uiS).toFixed(2)}px 0`;
+            el.style.scale = `${dockSx.toFixed(4)} ${dockSy.toFixed(4)}`;
+          } else {
+            el.style.transformOrigin = '';
+            el.style.translate = '';
+            el.style.scale = '';
+          }
+          items.forEach((it, j) => {
+            const u = sat(weights[j] || 0);
+            const w = baseW + extraW * u;
+            const wobble = j === pose.tap ? pose.ring : 0;
+            const atEdge = (edge < 0 && j === 0) || (edge > 0 && j === items.length - 1);
+            it.btn.style.width = w.toFixed(2) + 'px';
+            it.btn.style.padding = '0';
+            if (atEdge && absEdge > 0.0005) {
+              it.btn.style.translate = `${(edge * 3.5 * uiS).toFixed(2)}px 0`;
+              it.btn.style.scale = `${(1 - absEdge * 0.05).toFixed(4)} ${(1 + absEdge * 0.04).toFixed(4)}`;
+            } else {
+              it.btn.style.translate = '0 0';
+              it.btn.style.scale = '1';
+            }
+            if (it.label) {
+              it.label.style.width = (it.lw * u).toFixed(2) + 'px';
+              it.label.style.marginLeft = (6 * uiS * u).toFixed(2) + 'px';
+              it.label.style.opacity = sm(0.32, 0.88, u).toFixed(3);
+              it.label.style.transform = `translateX(${((1 - u) * -6).toFixed(2)}px)`;
+            }
+            if (it.ic) {
+              it.ic.style.transform = `translate3d(0, ${(-2.4 * uiS * wobble).toFixed(2)}px, 0) scale(${(1 + 0.04 * u + 0.07 * wobble).toFixed(3)})`;
+            }
+          });
+          if (pill) {
+            const pillBaseW = baseW + extraW - 4;
+            const pillW = Math.max(0, pillBaseW + 12 * uiS * pose.flow + 7 * uiS * pose.ring - 12 * uiS * absEdge);
+            const pillCx = padL + (baseW + extraW) / 2 + pose.v * (baseW + btnGap) + edge * 5 * uiS;
+            const pillSy = 1 + absEdge * 0.09;
+            pill.style.width = pillW.toFixed(2) + 'px';
+            pill.style.transform = `translate3d(${(pillCx - pillW / 2).toFixed(2)}px, 0, 0) scaleY(${pillSy.toFixed(4)})`;
+          }
+          if (setDockExtraFn) setDockExtraFn(0);
+        };
+
+        const rest = (idx) => {
+          motion = null;
+          preview = idx;
+          targetEdge = 0;
+          dragV.x = idx; dragV.v = 0;
+          vSpring.x = idx; vSpring.v = 0;
+          wSpring.x = 1; wSpring.v = 0;
+          bounceS.x = 0; bounceS.v = 0;
+          edgeS.x = 0; edgeS.v = 0;
+          stateNow = { v: idx, dir: 0, flow: 0, ring: 0, edge: 0, tap: idx, weights: one(idx) };
+          renderPose(stateNow);
+        };
+
+        const stopRaf = () => {
+          if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+          rafId = 0; lastMs = null;
+        };
+
+        const wakeTouch = () => {
+          if (!rafId && typeof requestAnimationFrame === 'function') {
+            lastMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            rafId = requestAnimationFrame(step);
+          }
+        };
+
+        const setHot = (idx) => {
+          const next = (idx >= 0 && idx < items.length) ? items[idx].btn : null;
+          if (next === hotBtn) return;
+          if (hotBtn) hotBtn.classList.remove('is-hot');
+          hotBtn = next;
+          if (hotBtn) hotBtn.classList.add('is-hot');
+        };
+
+        const step = (ms) => {
+          rafId = 0;
+          const dt = lastMs === null ? 0 : Math.min(0.064, Math.max(0, (ms - lastMs) / 1000));
+          lastMs = ms;
+          if (scrubbing) {
+            if (reduce) {
+              dragV.x = targetV; dragV.v = 0;
+              edgeS.x = targetEdge; edgeS.v = 0;
+            } else {
+              stepSpring(dragV, targetV, 380, 0.84, dt);
+              stepSpring(edgeS, targetEdge, 320, 0.76, dt);
+            }
+            const maxIdx = Math.max(1, items.length - 1);
+            const v = sat(dragV.x / maxIdx) * maxIdx;
+            const nearest = Math.round(v);
+            preview = nearest;
+            setHot(nearest);
+            stateNow = {
+              v,
+              dir: Math.sign(dragV.v),
+              flow: Math.min(1.2, Math.abs(dragV.v) * 0.22),
+              ring: 0,
+              edge: edgeS.x,
+              tap: nearest,
+              weights: weightsFromV(v)
+            };
+            renderPose(stateNow);
+            if (!reduce && (
+              Math.abs(dragV.x - targetV) + Math.abs(dragV.v) > 0.002 ||
+              Math.abs(edgeS.x - targetEdge) + Math.abs(edgeS.v) > 0.002
+            )) {
+              if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(step);
+            }
+            return;
+          }
+          if (!motion) return;
+          const m = motion;
+          const maxIdx = Math.max(1, items.length - 1);
+          stepSpring(vSpring, m.goal, 155, 0.68, dt);
+          if (vSpring.x < -0.22) { vSpring.x = -0.22; vSpring.v = 0; }
+          if (vSpring.x > maxIdx + 0.22) { vSpring.x = maxIdx + 0.22; vSpring.v = 0; }
+          stepSpring(wSpring, 1, 145, 0.76, dt);
+          if (!m.bounced && Math.abs(vSpring.x - m.goal) < 0.35) {
+            m.bounced = true;
+            bounceS.v += 9.5;
+          }
+          stepSpring(bounceS, 0, 170, 0.54, dt);
+          stepSpring(edgeS, 0, 180, 0.50, dt);
+          const u = sat(wSpring.x);
+          const weights = m.startWeights.map((wv, j) => mix(wv, j === m.index ? 1 : 0, u));
+          stateNow = {
+            v: vSpring.x,
+            dir: Math.sign(vSpring.v),
+            flow: Math.min(1.6, Math.abs(vSpring.v) * 0.19),
+            ring: bounceS.x,
+            edge: edgeS.x,
+            tap: m.index,
+            weights
+          };
+          renderPose(stateNow);
+          const settled =
+            Math.abs(vSpring.x - m.goal) + Math.abs(vSpring.v) < 0.002 &&
+            Math.abs(wSpring.x - 1) + Math.abs(wSpring.v) < 0.002 &&
+            Math.abs(bounceS.x) + Math.abs(bounceS.v) < 0.002 &&
+            Math.abs(edgeS.x) + Math.abs(edgeS.v) < 0.002;
+          if (settled) {
+            rest(m.index);
+            lastMs = null;
+            return;
+          }
+          if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(step);
+        };
+
+        const travel = (idx, repeat = false, fast = false, initVel = 0) => {
+          if (idx < 0 || idx >= items.length) return;
+          preview = idx;
+          if (reduce || typeof requestAnimationFrame !== 'function') {
+            stopRaf();
+            rest(idx);
+            return;
+          }
+          const same = repeat && Math.abs(idx - stateNow.v) < 0.001;
+          const fromScrub = Boolean(fast);
+          const dist = idx - stateNow.v;
+          targetEdge = 0;
+          motion = {
+            index: idx,
+            goal: idx,
+            startWeights: stateNow.weights.slice(),
+            bounced: false
+          };
+          vSpring.x = stateNow.v;
+          if (same) {
+            vSpring.v = 1.4;
+            bounceS.v = 11;
+            wSpring.x = 1; wSpring.v = 0;
+          } else if (fromScrub) {
+            vSpring.v = initVel - edgeS.x * 2.2;
+            if (Math.abs(edgeS.x) > 0.02) bounceS.v += Math.abs(edgeS.x) * 8;
+            wSpring.x = 0; wSpring.v = 0;
+          } else {
+            vSpring.v = Math.sign(dist) * Math.min(2.6, 1.1 + 0.45 * Math.abs(dist));
+            wSpring.x = 0; wSpring.v = 1.5;
+            bounceS.x = 0; bounceS.v = 0;
+          }
+          wakeTouch();
+        };
+
+        const hitIndex = (clientX) => {
+          const er = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+          const x = er ? (clientX - er.left - padL) : 0;
+          let right = 0;
+          for (let j = 0; j < items.length; j++) {
+            right += baseW + extraW * (stateNow.weights[j] || 0);
+            if (x < right) return j;
+            right += btnGap;
+          }
+          return items.length - 1;
+        };
+
+        const clearHoldTimer = () => {
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+        };
+
+        const enterScrub = () => {
+          clearHoldTimer();
+          if (scrubbing) return;
+          scrubbing = true;
+          motion = null;
+          dragV.x = stateNow.v;
+          dragV.v = 0;
+          wakeTouch();
+        };
+
+        const touchDown = (e) => {
+          blockClick = false;
+          if (e.pointerType === 'mouse') return;
+          dragging = true;
+          scrubbing = false;
+          dragX0 = e.clientX;
+          downIdx = hitIndex(e.clientX);
+          targetV = vFromClientX(e.clientX);
+          targetEdge = 0;
+          el.classList.add('is-dragging');
+          try { if (el.setPointerCapture) el.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
+          setHot(downIdx);
+          clearHoldTimer();
+          holdTimer = setTimeout(enterScrub, 110);
+        };
+        const touchMove = (e) => {
+          if (!dragging || e.pointerType === 'mouse') return;
+          targetV = vFromClientX(e.clientX);
+          targetEdge = edgeFromClientX(e.clientX);
+          if (!scrubbing && Math.abs(e.clientX - dragX0) > 5) enterScrub();
+          if (scrubbing) wakeTouch();
+        };
+        const touchUp = (e) => {
+          if (!dragging) return;
+          clearHoldTimer();
+          const wasScrub = scrubbing;
+          if (e && typeof e.clientX === 'number') {
+            targetV = vFromClientX(e.clientX);
+          }
+          targetEdge = 0;
+          const v = wasScrub ? Math.round(targetV) : downIdx;
+          dragging = false;
+          scrubbing = false;
+          el.classList.remove('is-dragging');
+          setHot(-1);
+          const target = items[v] && items[v].btn;
+          if (target) {
+            committed = v;
+            blockClick = false;
+            target.click();
+            blockClick = true;
+            travel(v, !wasScrub && Math.abs(v - stateNow.v) < 0.001, wasScrub, wasScrub ? dragV.v * 0.45 : 0);
+          }
+        };
+        const touchCancel = () => {
+          if (!dragging) return;
+          clearHoldTimer();
+          targetEdge = 0;
+          dragging = false;
+          scrubbing = false;
+          el.classList.remove('is-dragging');
+          setHot(-1);
+          travel(committed, true, true);
+        };
+
+        measureTouch();
+        rest(committed);
+
+        el.addEventListener('pointerdown', touchDown);
+        el.addEventListener('pointermove', touchMove);
+        el.addEventListener('pointerup', touchUp);
+        el.addEventListener('pointercancel', touchCancel);
+        el.addEventListener('click', () => {
+          const activeIdx = items.findIndex((x) => x.btn.classList.contains('active'));
+          if (activeIdx >= 0) {
+            const repeat = activeIdx === committed;
+            committed = activeIdx;
+            travel(activeIdx, repeat, false);
+          }
+        });
+        el.addEventListener('click', (e) => {
+          if (!blockClick) return;
+          blockClick = false;
+          e.preventDefault(); e.stopPropagation();
+        }, true);
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => { measureTouch(); renderPose(stateNow); });
+        }
+        window.addEventListener('resize', () => { measureTouch(); renderPose(stateNow); });
+        const settingsEl = document.getElementById('settings');
+        if (settingsEl && window.MutationObserver) {
+          new MutationObserver(() => {
+            if (settingsEl.classList.contains('show')) {
+              measureTouch();
+              renderPose(stateNow);
+            } else if (dragging) {
+              touchCancel();
+            }
+          }).observe(settingsEl, { attributes: true, attributeFilter: ['class'] });
+        }
+        return;
+      }
       const SIGMA = 58;          // 邻近感应半径：高斯 σ（px），收小一点，减少隔壁乱晃
       const BULGE = touchMode ? 4 : 6;   // 指针压着的按钮每侧额外鼓出（px）
       const LIFT = touchMode ? 2 : 1;    // 上浮（px）
-      const PAD0 = touchMode ? 13 : 8.5, PAD1 = PAD0, GAP = touchMode ? 6 : 4;
+      const PAD0 = touchMode ? 10.5 : 8.5, PAD1 = PAD0, GAP = touchMode ? 5 : 4;
       const HOLD_MS = 240;        // 离开响应区后胶囊保持展开的停滞时间（ms）
       const EXIT_PAD = 26;        // 响应区：胶囊外扩 26px 内仍算「还在底栏上」
       const HOT_PAD_X = 10, HOT_PAD_Y = 12; // 当前高亮按钮的保持边距（擦边不换）
@@ -2617,7 +3074,10 @@
           const w0 = it.label.style.width, m0 = it.label.style.marginLeft;
           it.label.style.width = 'auto';
           it.label.style.marginLeft = '0px';
-          it.lw = it.label.getBoundingClientRect().width || 0;
+          const sw = it.label.scrollWidth || 0;
+          const rw = (it.label.getBoundingClientRect && it.label.getBoundingClientRect().width) || 0;
+          const raw = Math.max(sw, rw);
+          it.lw = raw ? Math.ceil(raw + 2) : 0;
           it.label.style.width = w0;
           it.label.style.marginLeft = m0;
         });
@@ -2628,8 +3088,11 @@
         s.v += ((target - s.x) * k - c * s.v) * dt;
         s.x += s.v * dt;
       };
+      /* 静止展开度：触控端 5 颗按钮常态带文字（open.x=1），PC 端常态收起（open.x=0）。
+         2026-12-20 卡顿修复：用弹簧状态直接算「相对静止态的宽度增量」，别再读 el.offsetWidth。 */
+      const restOpen = touchMode ? 1 : 0;
       const apply = () => {
-        let sum = 0;
+        let sum = 0, extraPx = 0;
         const k = touchMode ? uiS : 1;
         items.forEach((it) => {
           const oo = Math.max(0, Math.min(1.1, it.open.x));
@@ -2637,6 +3100,13 @@
           sum += oo;
           const pad = (PAD0 + (PAD1 - PAD0) * oo + BULGE * h) * k;
           const lw = it.lw * oo;
+          /* 原来 apply() 写完 button/pill 内联样式后再读 el.offsetWidth，会强制浏览器
+             同步重排（layout thrash）；iPad 上拖动选类胶囊时每帧触发一次，非常卡。
+             胶囊宽度 = 各按钮 padding×2 + 图标固有宽 + label 宽 + label margin + gap；
+             图标宽 / gap / 静止 padding 都在基线里抵消，只累加相对静止态的增量：
+             padding 增量、label 宽增量、margin 增量（BULGE*h 静止为 0，无需减）。 */
+          const dOpen = oo - restOpen;
+          extraPx += 2 * ((PAD1 - PAD0) * dOpen + BULGE * h) * k + it.lw * dOpen + GAP * dOpen * k;
           const op = Math.max(0, Math.min(1, (oo - 0.22) / 0.5));
           it.btn.style.padding = `0 ${pad.toFixed(2)}px`;
           it.btn.style.translate = `0 ${(-LIFT * h * k).toFixed(2)}px`;
@@ -2646,10 +3116,9 @@
             it.label.style.opacity = op.toFixed(3);
             it.label.style.transform = `translateX(${((1 - Math.min(1, oo)) * -6).toFixed(2)}px)`;
           }
-          /* 触控端按住预览：被指到的按钮整体弹性放大（图标再额外放大一点），
-             像被手指「捏起来」；桌面端保持只放大图标 */
-          if (touchMode) it.btn.style.scale = (1 + 0.075 * h).toFixed(4);
-          if (it.ic) it.ic.style.transform = `scale(${(1 + (touchMode ? 0.16 : 0.12) * h).toFixed(3)})`;
+          /* PC 端悬停轻弹微缩放 + 图标缩放（与滑动胶囊配合） */
+          it.btn.style.scale = (1 + 0.045 * h).toFixed(4);
+          if (it.ic) it.ic.style.transform = `scale(${(1 + 0.14 * h).toFixed(3)})`;
         });
         /* 指示胶囊：位置 / 宽度两根弹簧（见 tick），移动快时横向轻微拉长（液态拉伸感） */
         if (pill) {
@@ -2666,7 +3135,7 @@
            舞台居中，所以搜索钮向左、引导钮向右各让出 extra/2，胶囊中心不动；
            视觉上仍是「独立圆钮 + 胶囊 + 独立圆钮」三块，但组件层面是一体的，
            两侧按钮永远跟着胶囊走、不会被胶囊盖住（见 setDockExtraFn） */
-        const extra = Math.max(0, el.offsetWidth - restW);
+        const extra = Math.max(0, extraPx);
         if (setDockExtraFn) setDockExtraFn(extra);
       };
       const readRects = () => {
@@ -2678,23 +3147,12 @@
           it.cx = r.left + r.width / 2;
         });
       };
-      /* 指示胶囊的目标位置 / 宽度（.sTabs 内局部坐标，用 offsetLeft/offsetWidth 量布局盒，
-         不受按钮 scale 放大影响）：按住时中心跟着手指走、宽度取手指下那颗按钮的宽（内收 3px）；
-         没按住时停在当前选中项上，下次按下去就从选中项出发滑向手指 */
+      /* PC 端滑动胶囊目标：始终锚定当前选中项（.active），仅在点击切换时平滑滑移过去 */
       const pillTarget = () => {
-        if (!touchMode) return null;
-        let it = null;
-        if (dragging && hotEl) it = items.find((x) => x.btn === hotEl);
-        if (!it) it = items.find((x) => x.btn.classList.contains('active')) || items[0];
+        const it = items.find((x) => x.btn.classList.contains('active')) || items[0];
         if (!it) return null;
         const w = Math.max(0, it.btn.offsetWidth - 6);
-        let cx = it.btn.offsetLeft + it.btn.offsetWidth / 2;
-        if (dragging) {
-          const first = items[0], last = items[items.length - 1];
-          const minC = first.btn.offsetLeft + 3 + w / 2;
-          const maxC = last.btn.offsetLeft + last.btn.offsetWidth - 3 - w / 2;
-          cx = Math.max(minC, Math.min(maxC, px - tabsL));
-        }
+        const cx = it.btn.offsetLeft + it.btn.offsetWidth / 2;
         return { cx, w };
       };
       const updateHot = () => {
@@ -2744,7 +3202,7 @@
       /* 每颗按钮的展开目标：只展开指针压着的那一颗（键盘聚焦同理）。
          只展开一颗时，被展开那颗的中心天然不动（胶囊居中、宽度向两侧各长一半，
          按钮向右长出的那半正好抵消），指针不会从目标按钮上滑走；其余按钮只留小鼓包 */
-      const openFor = (it) => (touchMode ? 1 : (((inside && hotEl === it.btn) || (kbFocus && focusBtn === it.btn)) ? 1 : 0));
+      const openFor = (it) => (((inside && hotEl === it.btn) || (kbFocus && focusBtn === it.btn)) ? 1 : 0);
       const targetOf = (it) => (inside ? Math.exp(-((px - it.cx) ** 2) / (SIGMA * SIGMA)) : 0);
       const tick = (now) => {
         raf = 0;
@@ -2765,19 +3223,16 @@
                 Math.abs(it.hot.x - q) + Math.abs(it.hot.v) > 0.0016) moving = true;
           }
         });
-        /* 指示胶囊：按住拖动时刚度高一点跟手（阻尼 0.72 留一点回弹）；
-           直接点击切换时用更柔的弹簧滑到新按钮，能看清位移过程、收尾只有极轻余震 */
-        if (touchMode) {
-          const pt = pillTarget();
-          if (pt) {
-            if (reduce) {
-              snap(pillX, pt.cx); snap(pillW, pt.w);
-            } else {
-              step(pillX, pt.cx, dragging ? 300 : 230, dragging ? 0.72 : 0.84, dt);
-              step(pillW, pt.w, dragging ? 240 : 260, dragging ? 0.78 : 0.84, dt);
-              if (Math.abs(pillX.x - pt.cx) + Math.abs(pillX.v) +
-                  Math.abs(pillW.x - pt.w) + Math.abs(pillW.v) > 0.02) moving = true;
-            }
+        /* 指示胶囊双弹簧：始终停留在选中项，仅在切换分类时平滑滑移过去（带轻微速度拉伸） */
+        const pt = pillTarget();
+        if (pt) {
+          if (reduce) {
+            snap(pillX, pt.cx); snap(pillW, pt.w);
+          } else {
+            step(pillX, pt.cx, 230, 0.78, dt);
+            step(pillW, pt.w, 250, 0.82, dt);
+            if (Math.abs(pillX.x - pt.cx) + Math.abs(pillX.v) +
+                Math.abs(pillW.x - pt.w) + Math.abs(pillW.v) > 0.02) moving = true;
           }
         }
         apply();
@@ -2787,7 +3242,8 @@
         } else {
           /* 收尾：按到目标值再写一遍并停表，之后只在指针移动 / 进出 / 聚焦 / 缩放时唤醒 */
           items.forEach((it) => { snap(it.open, openFor(it)); snap(it.hot, targetOf(it)); });
-          if (touchMode) { const pt = pillTarget(); if (pt) { snap(pillX, pt.cx); snap(pillW, pt.w); } }
+          const ptEnd = pillTarget();
+          if (ptEnd) { snap(pillX, ptEnd.cx); snap(pillW, ptEnd.w); }
           apply();
           readRects();
           /* 真正收起（指针不在胶囊上、也没键盘聚焦）时才记住静止宽度并通知底栏重算总宽；
@@ -2844,68 +3300,7 @@
       el.addEventListener('pointerenter', track);
       el.addEventListener('pointerleave', track);
       document.addEventListener('pointermove', track);
-      /* 触控端：按住选类胶囊左右滑动——指示胶囊（.sTabPill）跟着手指弹性滑动、
-         被指到的按钮放大预览；按住期间不切页，松手才提交到手指下那颗按钮。
-         两侧的搜索圆钮 / 引导胶囊不在 .sTabs 里，不参与这套拖动逻辑 */
-      if (touchMode) {
-        const touchDown = (e) => {
-          blockClick = false;
-          if (e.pointerType === 'mouse') return;
-          inside = true; clearLeave();
-          px = e.clientX; py = e.clientY;
-          dragX0 = px; dragY0 = py; dragMoved = false;
-          downBtn = (e.target && e.target.closest) ? e.target.closest('.sTabBtn') : null;
-          dragging = true;
-          /* 指示胶囊常驻在选中项上，直接按住就从当前位置弹性滑向手指（不再 snap 回选中项，
-             连续快速点击时也不会跳） */
-          el.classList.add('is-dragging');
-          try { el.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
-          wake();
-        };
-        const touchMove = (e) => {
-          if (!inside || e.pointerType === 'mouse') return;
-          px = e.clientX; py = e.clientY;
-          if (!dragMoved && (Math.abs(px - dragX0) > 6 || Math.abs(py - dragY0) > 6)) dragMoved = true;
-          wake();
-        };
-        const touchUp = (e) => {
-          if (!inside) return;
-          if (e && typeof e.clientX === 'number') { px = e.clientX; py = e.clientY; }
-          const wasDrag = dragging;
-          if (wasDrag) {
-            updateHot(); /* 按松手瞬间的手指位置定目标，不等下一帧 */
-            const target = hotEl;
-            dragging = false;
-            el.classList.remove('is-dragging');
-            /* 松手才切换：由这里提交到手指下那颗按钮，并拦掉随后的原生 click 防重复触发；
-               下一轮 pointerdown 会重新放开拦截 */
-            if (target) {
-              blockClick = false;
-              target.click();
-              blockClick = true;
-            }
-          }
-          inside = false; clearLeave(); wake();
-        };
-        const touchCancel = () => {
-          if (!inside) return;
-          dragging = false; dragMoved = false;
-          el.classList.remove('is-dragging');
-          inside = false; clearLeave(); wake();
-        };
-        el.addEventListener('pointerdown', touchDown);
-        el.addEventListener('pointermove', touchMove);
-        el.addEventListener('pointerup', touchUp);
-        el.addEventListener('pointercancel', touchCancel);
-        /* 直接点击按钮（或代码触发切换）后 active 已换到新按钮，唤醒弹簧让常驻胶囊
-           从旧位置平滑滑过去；拖动松手那次 click 会被下面的捕获监听拦掉，由 touchUp 唤醒 */
-        el.addEventListener('click', () => { wake(); });
-        el.addEventListener('click', (e) => {
-          if (!blockClick) return;
-          blockClick = false;
-          e.preventDefault(); e.stopPropagation();
-        }, true);
-      }
+      el.addEventListener('click', () => { wake(); });
       document.documentElement.addEventListener('mouseleave', () => {
         clearLeave();
         if (inside) { inside = false; wake(); }
@@ -2919,9 +3314,14 @@
       const settingsEl = document.getElementById('settings');
       if (settingsEl && window.MutationObserver) {
         new MutationObserver(() => {
-          if (!settingsEl.classList.contains('show') && (inside || kbFocus || dragging)) {
-            clearLeave(); inside = false; kbFocus = false; focusBtn = null; dragging = false;
-            el.classList.remove('is-dragging');
+          if (settingsEl.classList.contains('show')) {
+            measure();
+            const pt = pillTarget();
+            if (pt) { snap(pillX, pt.cx); snap(pillW, pt.w); }
+            apply();
+            readRects();
+          } else if (inside || kbFocus) {
+            clearLeave(); inside = false; kbFocus = false; focusBtn = null;
             wake();
           }
         }).observe(settingsEl, { attributes: true, attributeFilter: ['class'] });
@@ -3137,18 +3537,20 @@
       const spApply = () => {
         const expanded = searchEl.classList.contains('expanded');
         const side = spSide();
-        /* 下限 0.84：收起时允许圆钮略微缩过头再弹回（弹性收拢，不是硬停） */
-        const w = Math.max(side * 0.84, spW.x || side);
+        /* 下限 0.82：收起时允许圆钮明显缩过头再弹回（Q 弹收拢，不是硬停） */
+        const w = Math.max(side * 0.82, spW.x || side);
         searchEl.style.width = w.toFixed(2) + 'px';
-        const pr = Math.max(0, Math.min(1.08, spPress.x));
-        const pu = Math.max(-0.7, Math.min(1, spPulse.x));
-        /* 按下放大只在「圆钮」上做：被拉开一点后逐渐收回到 1，拉成长条时不再整体缩放；
-           展开态只保留放大镜的按下 / 脉冲弹性。收起脉冲为负 → 圆钮先被捏扁一点再回弹 */
+        const pr = Math.max(0, Math.min(1.18, spPress.x));
+        const pu = Math.max(-0.95, Math.min(1.15, spPulse.x));
+        /* 按下放大只在「圆钮」上做：被拉开一点后逐渐收回到 1；
+           展开瞬间搜索条纵向也带轻微弹性呼吸，收起脉冲为负 → 圆钮先捏扁再弹回 */
         const roundness = expanded ? 0 : Math.max(0, 1 - Math.max(0, w - side) / (side * 0.55));
-        searchEl.style.scale = (1 + 0.075 * pr * roundness + 0.05 * pu * roundness).toFixed(4);
-        searchEl.style.translate = `0 ${(-2 * pr * roundness * spUiS()).toFixed(2)}px`;
+        const sx = 1 + 0.11 * pr * roundness + 0.08 * pu * roundness;
+        const sy = sx + 0.045 * pu * (1 - roundness);
+        searchEl.style.scale = `${sx.toFixed(4)} ${sy.toFixed(4)}`;
+        searchEl.style.translate = `0 ${(-2.5 * pr * roundness * spUiS()).toFixed(2)}px`;
         if (searchIcon) {
-          searchIcon.style.transform = `scale(${(1 + 0.16 * pr + 0.16 * pu).toFixed(3)})`;
+          searchIcon.style.transform = `scale(${(1 + 0.22 * pr + 0.22 * pu).toFixed(3)})`;
         }
       };
       const spTick = (now) => {
@@ -3168,17 +3570,17 @@
         } else {
           /* 拖动跟手期间宽度由指针位移直接写（不经过弹簧），松手后才由弹簧接手 */
           if (!pulling) {
-            /* 展开：k 260、阻尼 0.72 → 过冲约 3.8% 再回落；
-               收起：k 230、阻尼 0.8 → 慢一点、缩过头约 1.5% 再弹回圆钮（不再是 k 320 / 0.9 的硬停） */
-            spStep(spW, targetW, expanded ? 260 : 230, expanded ? 0.72 : 0.8, dt);
+            /* 展开：k 270、阻尼 0.58 → 过冲约 10.5% 再回落（Q 弹有力）；
+               收起：k 240、阻尼 0.62 → 明显缩过头再弹回圆钮 */
+            spStep(spW, targetW, expanded ? 270 : 240, expanded ? 0.58 : 0.62, dt);
             /* 上限只用于展开过冲；收起时 targetW 是圆钮宽度，若也套这个上限会把长条一帧截成 110px（硬跳） */
-            if (expanded && spW.x > targetW + side * 0.9) { spW.x = targetW + side * 0.9; spW.v = 0; }
-            if (!expanded && spW.x < side * 0.84) { spW.x = side * 0.84; spW.v = 0; }
+            if (expanded && spW.x > targetW + side * 1.15) { spW.x = targetW + side * 1.15; spW.v = 0; }
+            if (!expanded && spW.x < side * 0.82) { spW.x = side * 0.82; spW.v = 0; }
             moving = Math.abs(spW.x - targetW) + Math.abs(spW.v) > 0.08;
           }
-          /* 按下弹性要「一碰就起」：刚度提到 380、阻尼 0.7，约 120ms 到位带一点回弹 */
-          spStep(spPress, targetPress, 380, 0.7, dt);
-          spStep(spPulse, 0, 180, 0.55, dt);
+          /* 按下与展开脉冲：降阻尼增强 Q 弹回弹 */
+          spStep(spPress, targetPress, 380, 0.56, dt);
+          spStep(spPulse, 0, 210, 0.46, dt);
           moving = moving ||
                    Math.abs(spPress.x - targetPress) + Math.abs(spPress.v) > 0.002 ||
                    Math.abs(spPulse.x) + Math.abs(spPulse.v) > 0.002;
@@ -3218,7 +3620,7 @@
             searchEl.style.width = Math.max(spSide() * 0.9, spW.x || spSide()).toFixed(2) + 'px';
             if (!searchReduce) { spPulse.x = 1; spPulse.v = 0; }
           } else if (!searchReduce) {
-            spPulse.x = -0.6; spPulse.v = 0;
+            spPulse.x = -0.85; spPulse.v = 0;
           }
           spWake();
         }).observe(searchEl, { attributes: true, attributeFilter: ['class'] });
@@ -3364,6 +3766,7 @@
     if ($('#swMotto')) $('#swMotto').checked = !!state.settings.showMotto;
     if ($('#swCountdown')) $('#swCountdown').checked = state.settings.showCountdown !== false;
     if ($('#swSound')) $('#swSound').checked = !!state.settings.soundEnabled;
+    if ($('#swAutoBreak')) $('#swAutoBreak').checked = !!state.settings.pomoAutoBreak;
     if ($('#swTotalMin')) {
       $('#swTotalMin').checked = state.settings.pomoTimeStyle === 'totalMinutes'
         && state.settings.swTimeStyle === 'totalMinutes';
@@ -3380,7 +3783,9 @@
     }
 
     $('#dateSizeRange').value = state.settings.dateSize || 22;
-    $('#dateSpacingRange').value = Math.round((state.settings.dateSpacing || 0.22) * 100);
+    const spNum = Math.round((state.settings.dateSpacing === undefined ? 0.22 : state.settings.dateSpacing) * 100);
+    $('#dateSpacingRange').value = spNum;
+    if ($('#dateSpacingVal')) $('#dateSpacingVal').textContent = spNum;
     $('#todoSizeRange').value = state.settings.todoSize || 14;
     $('#todoSizeVal').textContent = state.settings.todoSize || 14;
     applyTapFx();
@@ -3504,13 +3909,42 @@
      两栏各自的输入框删掉了：一个入口、一个弹窗，位置在弹窗里选。
      弹窗记着上次放的那一侧（settings.todoDefaultSide），下次预选同一侧。 */
   let todoAddSide = 'L';
+  let lastDeletedTodo = null;
+  let lastAddedTodo = null;
+  let lastToggledTodo = null;
+  function deleteTodo(side, idx) {
+    const list = state.todos[side];
+    if (!list || !list[idx]) return;
+    lastDeletedTodo = { side, idx, item: list[idx] };
+    list.splice(idx, 1);
+    saveTodos(); renderTodos();
+  }
+  function undoDeleteTodo() {
+    if (!lastDeletedTodo) return;
+    const { side, idx, item } = lastDeletedTodo;
+    if (!state.todos[side]) state.todos[side] = [];
+    const targetIdx = Math.min(Math.max(0, idx), state.todos[side].length);
+    state.todos[side].splice(targetIdx, 0, item);
+    lastDeletedTodo = null;
+    lastAddedTodo = { side, idx: targetIdx };
+    saveTodos(); renderTodos();
+  }
+  function updateTodoUndoButtons() {
+    const show = Boolean(lastDeletedTodo);
+    const stBtn = $('#stTodoUndo');
+    const lBtn = $('#todoUndoL');
+    const rBtn = $('#todoUndoR');
+    if (stBtn) stBtn.style.display = show ? '' : 'none';
+    if (lBtn) lBtn.style.display = (show && lastDeletedTodo.side === 'L') ? '' : 'none';
+    if (rBtn) rBtn.style.display = (show && lastDeletedTodo.side === 'R') ? '' : 'none';
+  }
   function todoSideOf() {
     if (todoAddSide === 'L' || todoAddSide === 'R') return todoAddSide;
     return state.settings.todoDefaultSide === 'R' ? 'R' : 'L';
   }
   function paintTodoSide() {
     const side = todoSideOf();
-    document.querySelectorAll('#todoAddSideOpts .sideOpt').forEach((b) => {
+    document.querySelectorAll('#todoAddSideOpts .sideOpt, #stAgSideOpts .sideOpt').forEach((b) => {
       b.classList.toggle('active', b.dataset.todoSide === side);
     });
   }
@@ -3544,11 +3978,27 @@
   }
   function submitTodoAdd() {
     const inp = $('#todoAddInput');
+    const okBtn = $('#todoAddOk');
     const text = (inp && inp.value || '').trim();
-    if (!text) { if (inp) inp.focus(); return false; }
+    if (!text) {
+      if (inp) {
+        inp.classList.remove('is-nudge');
+        void inp.offsetWidth;
+        inp.classList.add('is-nudge');
+        inp.focus();
+      }
+      return false;
+    }
     const side = todoSideOf();
     if (!state.todos[side]) state.todos[side] = [];
     state.todos[side].push({ text: text, done: false });
+    lastAddedTodo = { side, idx: state.todos[side].length - 1 };
+    if (okBtn) {
+      okBtn.classList.remove('is-spin');
+      void okBtn.offsetWidth;
+      okBtn.classList.add('is-spin');
+      setTimeout(() => okBtn.classList.remove('is-spin'), 260);
+    }
     /* 记住这次的选择 —— 下次打开弹窗就预选这一侧 */
     state.settings.todoDefaultSide = side;
     saveTodos(); saveSettings(); renderTodos();
@@ -3597,11 +4047,14 @@
       box.innerHTML = '';
       list.forEach((t, idx) => {
         const row = document.createElement('div');
-        row.className = 'stTodoItem' + (t.done ? ' done' : '');
+        const isNew = lastAddedTodo && lastAddedTodo.side === side && lastAddedTodo.idx === idx;
+        row.className = 'stTodoItem' + (t.done ? ' done' : '') + (isNew ? ' is-enter' : '');
         const ck = document.createElement('span');
-        ck.className = 'ck' + (t.done ? ' done' : '');
+        const isPop = lastToggledTodo && lastToggledTodo.side === side && lastToggledTodo.idx === idx;
+        ck.className = 'ck' + (t.done ? ' done' : '') + (isPop ? ' is-pop' : '');
         ck.onclick = () => {
           state.todos[side][idx].done = !state.todos[side][idx].done;
+          lastToggledTodo = { side, idx };
           saveTodos(); renderTodos();
         };
         const tx = document.createElement('span');
@@ -3617,10 +4070,7 @@
         const del = document.createElement('button');
         del.className = 'del'; del.innerHTML = U.icon('close');
         del.setAttribute('aria-label', '删除这条待办');
-        del.onclick = () => {
-          state.todos[side].splice(idx, 1);
-          saveTodos(); renderTodos();
-        };
+        del.onclick = () => deleteTodo(side, idx);
         row.appendChild(ck); row.appendChild(tx); row.appendChild(mv); row.appendChild(del);
         box.appendChild(row);
       });
@@ -3640,11 +4090,54 @@
     const emptyBtn = $('#stTodoEmpty');
     if (openBtn) openBtn.addEventListener('click', () => openTodoAdd());
     if (emptyBtn) emptyBtn.addEventListener('click', () => openTodoAdd());
+    ['#stTodoUndo', '#todoUndoL', '#todoUndoR'].forEach((sel) => {
+      const btn = $(sel);
+      if (btn && !btn.dataset.bound) {
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', undoDeleteTodo);
+      }
+    });
+
+    const agSideOpts = $('#stAgSideOpts');
+    if (agSideOpts && !agSideOpts.dataset.bound) {
+      agSideOpts.dataset.bound = '1';
+      agSideOpts.querySelectorAll('.sideOpt').forEach((b) => {
+        b.addEventListener('click', () => {
+          todoAddSide = b.dataset.todoSide === 'R' ? 'R' : 'L';
+          state.settings.todoDefaultSide = todoAddSide;
+          saveSettings();
+          paintTodoSide();
+        });
+      });
+    }
+    const agInp = $('#stTodoAgInput');
+    if (agInp && !agInp.dataset.bound) {
+      agInp.dataset.bound = '1';
+      agInp.addEventListener('submit', (e) => {
+        const text = String((e && e.detail && e.detail.value) || agInp.value || '').trim();
+        if (!text) return;
+        const side = todoSideOf();
+        if (!state.todos[side]) state.todos[side] = [];
+        state.todos[side].push({ text: text, done: false });
+        lastAddedTodo = { side, idx: state.todos[side].length - 1 };
+        state.settings.todoDefaultSide = side;
+        saveTodos(); saveSettings(); renderTodos();
+        if (window.TapPulse) {
+          const landed = document.querySelector('#stTodoList' + side + ' .stTodoItem:last-child') || agInp;
+          if (landed) window.TapPulse.fireAt(landed);
+        }
+        try { agInp.value = ''; } catch (err) {}
+      });
+    }
 
     const box = $('#todoAddBox');
     if (box && !box.dataset.bound) {
       box.dataset.bound = '1';
       const inp = $('#todoAddInput');
+      if (inp) {
+        inp.addEventListener('animationend', () => inp.classList.remove('is-nudge'));
+        inp.addEventListener('input', () => inp.classList.remove('is-nudge'));
+      }
       $('#todoAddOk').addEventListener('click', submitTodoAdd);
       $('#todoAddCancel').addEventListener('click', closeTodoAdd);
       $('#todoAddClose').addEventListener('click', closeTodoAdd);
@@ -3688,11 +4181,14 @@
       } else {
         sideTodos.forEach((t, idx) => {
           const row = document.createElement('div');
-          row.className = 'todoItem';
+          const isNew = lastAddedTodo && lastAddedTodo.side === z && lastAddedTodo.idx === idx;
+          row.className = 'todoItem' + (isNew ? ' is-enter' : '');
           const ck = document.createElement('span');
-          ck.className = 'ck' + (t.done ? ' done' : '');
+          const isPop = lastToggledTodo && lastToggledTodo.side === z && lastToggledTodo.idx === idx;
+          ck.className = 'ck' + (t.done ? ' done' : '') + (isPop ? ' is-pop' : '');
           ck.onclick = () => {
             state.todos[z][idx].done = !state.todos[z][idx].done;
+            lastToggledTodo = { side: z, idx };
             saveTodos(); renderTodos();
           };
           const tx = document.createElement('span');
@@ -3701,10 +4197,7 @@
           const del = document.createElement('button');
           del.className = 'del'; del.innerHTML = U.icon('close');
           del.setAttribute('aria-label', '删除待办：' + t.text);
-          del.onclick = () => {
-            state.todos[z].splice(idx, 1);
-            saveTodos(); renderTodos();
-          };
+          del.onclick = () => deleteTodo(z, idx);
           row.appendChild(ck); row.appendChild(tx); row.appendChild(del);
           list.appendChild(row);
         });
@@ -3712,6 +4205,9 @@
       renderRemind(z);
     });
     renderSetTodos();
+    updateTodoUndoButtons();
+    lastAddedTodo = null;
+    lastToggledTodo = null;
   }
 
   const HOVER_DELAY = 500;
@@ -4022,6 +4518,10 @@
     if (swSound) swSound.addEventListener('change', function () {
       state.settings.soundEnabled = this.checked; saveSettings();
     });
+    const swAutoBreak = $('#swAutoBreak');
+    if (swAutoBreak) swAutoBreak.addEventListener('change', function () {
+      state.settings.pomoAutoBreak = this.checked; saveSettings();
+    });
     const testChimeBtn = $('#testChimeBtn');
     if (testChimeBtn) testChimeBtn.addEventListener('click', () => {
       if (window.StudySound) window.StudySound.playFocusChime();
@@ -4081,10 +4581,17 @@
       saveSettings();
       const p = state.pomodoro;
       if (!p.isRunning) {
+        const prevH = elTH ? elTH.textContent : '';
+        const prevM = elTM ? elTM.textContent : '';
+        const prevS = elTS ? elTS.textContent : '';
         p.remaining = min * 60 + sec;
         p.phaseTotal = p.remaining;
         saveTimers();
         renderCurrentMode();
+        const rollDir = Math.sign(delta) || 1;
+        if (elTH && elTH.textContent !== prevH) rollPomoCell(elTH, prevH, elTH.textContent, rollDir);
+        if (elTM && elTM.textContent !== prevM) rollPomoCell(elTM, prevM, elTM.textContent, rollDir);
+        if (elTS && elTS.textContent !== prevS) rollPomoCell(elTS, prevS, elTS.textContent, rollDir);
       }
       updatePomoQuick();
     }
@@ -4136,6 +4643,100 @@
       state.settings.swTimeStyle = style;
       saveSettings(); renderCurrentMode();
     });
+
+    /* 本地数据 JSON 备份：导出 / 导入配置、待办与专注记录 */
+    const exportBtn = $('#exportBackupBtn');
+    const importBtn = $('#importBackupBtn');
+    const importInput = $('#importBackupInput');
+    const flashBtn = (btn, text, fallback) => {
+      if (!btn) return;
+      btn.textContent = text;
+      setTimeout(() => { btn.textContent = fallback; }, 1500);
+    };
+    if (exportBtn) exportBtn.addEventListener('click', async () => {
+      try {
+        const focusRecords = (window.StudyDB && window.StudyDB.getFocusRecords)
+          ? await window.StudyDB.getFocusRecords() : [];
+        const payload = {
+          version: U.VERSION,
+          exportedAt: new Date().toISOString(),
+          settings: state.settings,
+          todos: state.todos,
+          timers: { pomodoro: state.pomodoro, stopwatch: state.stopwatch },
+          focusRecords
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chenjian-backup-${U.localDateKey(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        flashBtn(exportBtn, '已导出', '导出');
+      } catch (e) {
+        flashBtn(exportBtn, '失败', '导出');
+      }
+    });
+    if (importBtn && importInput) {
+      importBtn.addEventListener('click', () => {
+        importInput.value = '';
+        importInput.click();
+      });
+      importInput.addEventListener('change', async () => {
+        const file = importInput.files && importInput.files[0];
+        if (!file) return;
+        try {
+          const raw = await file.text();
+          const data = JSON.parse(raw);
+          if (!data || typeof data !== 'object' || (!data.settings && !data.todos && !data.timers && !data.focusRecords)) {
+            flashBtn(importBtn, '格式无效', '导入');
+            return;
+          }
+          if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)) {
+            Object.assign(state.settings, data.settings);
+            if (obsoleteBgMap[state.settings.bg]) state.settings.bg = obsoleteBgMap[state.settings.bg];
+            if (obsoleteFontMap[state.settings.font]) state.settings.font = obsoleteFontMap[state.settings.font];
+            saveSettings();
+          }
+          if (data.todos && typeof data.todos === 'object') {
+            state.todos = {
+              L: Array.isArray(data.todos.L) ? data.todos.L : [],
+              R: Array.isArray(data.todos.R) ? data.todos.R : []
+            };
+            saveTodos();
+          }
+          if (data.timers && typeof data.timers === 'object') {
+            if (data.timers.pomodoro && typeof data.timers.pomodoro === 'object') {
+              Object.assign(state.pomodoro, data.timers.pomodoro, { isRunning: false, endAt: 0 });
+            }
+            if (data.timers.stopwatch && typeof data.timers.stopwatch === 'object') {
+              Object.assign(state.stopwatch, data.timers.stopwatch, { isRunning: false, startAt: 0 });
+            }
+            saveTimers();
+          }
+          if (Array.isArray(data.focusRecords) && window.StudyDB && window.StudyDB.replaceFocusRecords) {
+            await window.StudyDB.replaceFocusRecords(data.focusRecords);
+          }
+          applyFont(); syncSize(); applyFlip(); applySecStyle(); syncSecStyleButtons();
+          applyDate(); applyMottoSetting(); renderTodos();
+          applyCountdownPos(); applyTapFx(); applyClockGlass();
+          if ($('#swSound')) $('#swSound').checked = !!state.settings.soundEnabled;
+          if ($('#swAutoBreak')) $('#swAutoBreak').checked = !!state.settings.pomoAutoBreak;
+          if ($('#swTotalMin')) {
+            $('#swTotalMin').checked = state.settings.pomoTimeStyle === 'totalMinutes'
+              && state.settings.swTimeStyle === 'totalMinutes';
+          }
+          paintPomoInputs();
+          setMode(state.settings.mode || 'clock', true);
+          updateVisibility();
+          flashBtn(importBtn, '已导入', '导入');
+        } catch (e) {
+          flashBtn(importBtn, '格式无效', '导入');
+        }
+      });
+    }
     const modeSwitchGroup = $('#modeSwitchGroup');
     if (modeSwitchGroup) {
       if (!TOUCH) modeSwitchGroup.style.display = 'none'; // 桌面端用顶部模式栏与快捷键
@@ -4942,6 +5543,664 @@
     syncDisplay();
   }
 
+  /* ===== 数字滚动动效工厂（提取自 06 侧边跷板 bendGlyph + press/kick/tilt） ===== */
+  const _pomoRollers = new WeakMap();
+  function createBendRoller(hostEl, rollClass, isVisibleFn) {
+    if (!hostEl || !hostEl.appendChild || typeof document.createElement !== 'function') return null;
+    const reduceMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    const nowMs = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const sat = (t) => Math.min(1, Math.max(0, t));
+    const sm = (a, b, t) => { const u = sat((t - a) / (b - a)); return u * u * (3 - 2 * u); };
+    const ease = (t) => sm(0, 1, t);
+    const bump = (t, mid, lo, hi) => Math.exp(-(((t - mid) / (t < mid ? lo : hi)) ** 2));
+    const wave = (t, w, d) => (t < 0 ? 0 : Math.sin(w * t) * Math.exp(-d * t));
+    const MOTION_S = 0.135, PULSE_T = 60 / 128, SPAN = 0.717, SETTLE_S = 0.42;
+
+    const roll = document.createElement('span');
+    roll.className = rollClass;
+    roll.setAttribute('aria-hidden', 'true');
+    const stage = document.createElement('span');
+    stage.className = 'nsRollStage';
+    const gOld = document.createElement('span');
+    gOld.className = 'nsRollGlyph';
+    const gNew = document.createElement('span');
+    gNew.className = 'nsRollGlyph';
+    stage.appendChild(gOld);
+    stage.appendChild(gNew);
+    roll.appendChild(stage);
+    hostEl.appendChild(roll);
+
+    let rafId = 0, rolling = false, at = 0, fromText = '', toText = '', dir = 1, fontSize = 14;
+
+    const stop = () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      rafId = 0;
+      rolling = false;
+      hostEl.classList.remove('is-rolling');
+      stage.style.transform = '';
+    };
+
+    const paintGlyph = (el, text, gap) => {
+      const dist = Math.abs(gap);
+      if (dist > 0.999) { el.style.opacity = '0'; return; }
+      const depth = 1 - sm(0.06, 0.98, dist);
+      const z = 0.665 + 0.335 * depth;
+      const gain = 1 - sm(0.22, 0.83, dist);
+      const ry = (0.137 + 0.863 * depth) * z;
+      const py = fontSize * SPAN * gap * (1 - 0.268 * dist);
+      el.textContent = text;
+      el.style.opacity = gain.toFixed(3);
+      el.style.transform = `translate3d(0, ${py.toFixed(2)}px, 0) scale(${z.toFixed(4)}, ${ry.toFixed(4)})`;
+    };
+
+    const frame = () => {
+      rafId = 0;
+      if (isVisibleFn && !isVisibleFn()) { stop(); return; }
+      const elapsed = Math.max(0, (nowMs() - at) / 1000);
+      const u = sat(elapsed / MOTION_S);
+      const p = ease(u);
+      const h = (elapsed - MOTION_S) / PULSE_T;
+      const press = bump(h, -0.087, 0.194, 0.146);
+      const kick = wave(h + 0.05, 13.43, 5.82);
+      const tilt = dir * (press - 0.268 * kick);
+      const stageY = -0.026 * fontSize * tilt;
+      const stageS = 1 - 0.03 * press + 0.023 * kick;
+      const stageRot = -0.028 * tilt;
+      stage.style.transform = `translate3d(0, ${stageY.toFixed(2)}px, 0) rotate(${stageRot.toFixed(4)}rad) scale(${stageS.toFixed(4)})`;
+      paintGlyph(gOld, fromText, -dir * p);
+      paintGlyph(gNew, toText, dir * (1 - p));
+      if (elapsed < SETTLE_S) {
+        if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(frame);
+      } else {
+        stop();
+      }
+    };
+
+    const trigger = (prevStr, nextStr, rollDir, syncTarget) => {
+      if ((reduceMq && reduceMq.matches) || typeof requestAnimationFrame !== 'function') return;
+      if (isVisibleFn && !isVisibleFn()) return;
+      if (prevStr === '' || prevStr === nextStr) return;
+      if (!rolling) {
+        const target = syncTarget || hostEl;
+        const cs = typeof window.getComputedStyle === 'function' ? window.getComputedStyle(target) : null;
+        if (cs) {
+          fontSize = parseFloat(cs.fontSize) || 14;
+          roll.style.fontSize = cs.fontSize;
+          roll.style.fontWeight = cs.fontWeight;
+          roll.style.fontFamily = cs.fontFamily;
+        }
+        if (rollClass === 'nsRoll' && syncTarget && syncTarget.offsetWidth > 0) {
+          roll.style.width = syncTarget.offsetWidth + 'px';
+        }
+        rolling = true;
+        hostEl.classList.add('is-rolling');
+      }
+      fromText = prevStr;
+      toText = nextStr;
+      dir = rollDir || 1;
+      at = nowMs();
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+      frame();
+    };
+
+    return { trigger, stop };
+  }
+
+  function rollPomoCell(digitEl, prevStr, nextStr, dir) {
+    if (!digitEl || !digitEl.closest) return;
+    const cell = digitEl.closest('.tCell');
+    if (!cell) return;
+    let roller = _pomoRollers.get(cell);
+    if (!roller) {
+      roller = createBendRoller(cell, 'tRoll', () => state.settings.mode === 'pomodoro' && !state.pomodoro.isRunning);
+      if (!roller) return;
+      _pomoRollers.set(cell, roller);
+    }
+    roller.trigger(String(prevStr || ''), String(nextStr || ''), dir || 1, digitEl);
+  }
+
+  /* ===== 极简苹果开关弹性（提取自 26-switch-apple，无 I/O 符号） ===== */
+  function initAppleSwitches() {
+    if (typeof document.querySelectorAll !== 'function' || typeof requestAnimationFrame !== 'function') return;
+    const reduceMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (reduceMq && reduceMq.matches) return;
+    const switches = document.querySelectorAll('.switch');
+    if (!switches || !switches.length) return;
+    const nowMs = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const easeOutCubic = (x) => { const u = clamp01(x); return 1 - (1 - u) ** 3; };
+    const springEval = (dt, stiffness, damping) => {
+      if (dt <= 0) return 0;
+      const w0 = Math.sqrt(stiffness);
+      const zeta = damping / (2 * w0);
+      if (zeta < 1) {
+        const wd = w0 * Math.sqrt(1 - zeta * zeta);
+        const env = Math.exp(-zeta * w0 * dt);
+        return 1 - env * (Math.cos(wd * dt) + (zeta * w0 / wd) * Math.sin(wd * dt));
+      }
+      const env = Math.exp(-w0 * dt);
+      return 1 - env * (1 + w0 * dt);
+    };
+
+    const checkedDesc = (typeof HTMLInputElement !== 'undefined' && Object.getOwnPropertyDescriptor)
+      ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'checked')
+      : null;
+
+    switches.forEach((sw) => {
+      const input = sw.querySelector && sw.querySelector('input[type="checkbox"]');
+      if (!input || sw.dataset.appleSw) return;
+      sw.dataset.appleSw = '1';
+      sw.classList.add('is-js-sw');
+
+      let pos = input.checked ? 1 : 0;
+      let startPos = pos;
+      let targetPos = pos;
+      let snapAt = 0;
+      let hasHit = false;
+      let pressing = false;
+      let pressAt = 0;
+      let rafId = 0;
+      let lastChecked = Boolean(input.checked);
+
+      const measure = () => {
+        const tw = sw.offsetWidth || (sw.classList.contains('sm') ? 34 : 44);
+        const th = sw.offsetHeight || (sw.classList.contains('sm') ? 19 : 24);
+        const pad = 3;
+        const thumbH = Math.max(8, th - pad * 2);
+        return { tw, pad, thumbH };
+      };
+
+      const paint = (rawPos, stretchPx, scaleVal) => {
+        const { tw, pad, thumbH } = measure();
+        const thumbW = thumbH + Math.max(0, stretchPx);
+        const maxTravel = Math.max(0, tw - pad * 2 - thumbW);
+        const tx = maxTravel * rawPos;
+        sw.style.setProperty('--sw-w', thumbW.toFixed(2) + 'px');
+        sw.style.setProperty('--sw-x', tx.toFixed(2) + 'px');
+        sw.style.setProperty('--sw-scale', scaleVal.toFixed(4));
+      };
+
+      const step = () => {
+        rafId = 0;
+        const tNow = nowMs();
+        const { thumbH } = measure();
+        const pressDt = pressing ? Math.max(0, (tNow - pressAt) / 1000) : 0;
+        const pressP = pressing ? clamp01(pressDt / 0.11) : 0;
+        const hitDt = hasHit ? Math.max(0, (tNow - snapAt) / 1000) : 99;
+        const sp = hasHit ? springEval(hitDt, 380, 25) : 1;
+        pos = startPos + (targetPos - startPos) * sp;
+        const stretch = pressing
+          ? easeOutCubic(pressP) * thumbH * 0.22
+          : (hasHit ? Math.max(0, Math.exp(-hitDt * 15) * thumbH * 0.18) : 0);
+        const scaleVal = pressing
+          ? 1 - 0.018 * easeOutCubic(pressP)
+          : (hasHit ? 1 + 0.016 * Math.exp(-hitDt * 13) * Math.sin(hitDt * 28) : 1);
+        paint(pos, stretch, scaleVal);
+        const animating = (pressing && pressP < 1) || (hasHit && hitDt < 0.58);
+        if (animating) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          hasHit = false;
+          if (!pressing) paint(targetPos, 0, 1);
+        }
+      };
+
+      const kick = () => {
+        if (!rafId) rafId = requestAnimationFrame(step);
+      };
+
+      const triggerToggle = (nextChecked, animate) => {
+        const next = nextChecked ? 1 : 0;
+        if (next === targetPos && lastChecked === Boolean(nextChecked)) return;
+        lastChecked = Boolean(nextChecked);
+        startPos = pos;
+        targetPos = next;
+        pressing = false;
+        if (animate) {
+          snapAt = nowMs();
+          hasHit = true;
+          kick();
+        } else {
+          hasHit = false;
+          pos = next;
+          paint(pos, 0, 1);
+        }
+      };
+
+      sw.addEventListener('pointerdown', (e) => {
+        if (input.disabled) return;
+        const row = sw.closest && sw.closest('.toggleRow');
+        if (row && row.classList.contains('is-locked')) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pressing = true;
+        pressAt = nowMs();
+        kick();
+      });
+      const release = () => {
+        if (!pressing) return;
+        pressing = false;
+        kick();
+      };
+      sw.addEventListener('pointerup', release);
+      sw.addEventListener('pointercancel', release);
+      sw.addEventListener('pointerleave', release);
+
+      input.addEventListener('change', () => {
+        triggerToggle(input.checked, true);
+      });
+
+      if (checkedDesc && checkedDesc.get && checkedDesc.set) {
+        try {
+          Object.defineProperty(input, 'checked', {
+            configurable: true,
+            get() { return checkedDesc.get.call(this); },
+            set(v) {
+              const prev = Boolean(checkedDesc.get.call(this));
+              checkedDesc.set.call(this, v);
+              const next = Boolean(checkedDesc.get.call(this));
+              if (prev !== next) {
+                const settingsEl = $('#settings');
+                const visible = Boolean(settingsEl && settingsEl.classList.contains('show'));
+                triggerToggle(next, visible);
+              }
+            }
+          });
+        } catch (err) {}
+      }
+
+      paint(pos, 0, 1);
+    });
+  }
+
+  function initNumStepperRoll() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    const steppers = document.querySelectorAll('.numStepper');
+    if (!steppers || !steppers.length) return;
+    const settingsEl = $('#settings');
+    const valDesc = (typeof HTMLInputElement !== 'undefined' && Object.getOwnPropertyDescriptor)
+      ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+      : null;
+    const nowMs = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+
+    steppers.forEach((stepper) => {
+      const input = stepper.querySelector && stepper.querySelector('.nsInput');
+      if (!input) return;
+      const roller = createBendRoller(stepper, 'nsRoll', () => Boolean(settingsEl && settingsEl.classList.contains('show')));
+      if (!roller) return;
+      const upBtn = stepper.querySelector('.nsUp');
+      const downBtn = stepper.querySelector('.nsDown');
+
+      let lastVal = String(input.value || '');
+      let lastBtnDir = 0, lastBtnAt = 0;
+
+      /* 边界禁用（仅非环绕步进器；月/日允许跨月/跨年故保持可用） */
+      const syncBounds = () => {
+        const id = input.id;
+        let disableDown = false, disableUp = false;
+        if (id === 'pomoBreakInput') {
+          const v = Number(input.value);
+          disableDown = Number.isFinite(v) && v <= 1;
+          disableUp = Number.isFinite(v) && v >= 60;
+        } else if (id === 'pomoWorkHourInput') {
+          const total = typeof pomoWorkSaved === 'function' ? pomoWorkSaved() : 0;
+          disableDown = total < 60;
+          disableUp = total >= 720;
+        } else if (id === 'pomoWorkInput') {
+          const total = typeof pomoWorkSaved === 'function' ? pomoWorkSaved() : 0;
+          disableDown = total <= 1;
+          disableUp = total >= 720;
+        } else if (id === 'dpYearInput') {
+          const v = Number(input.value);
+          disableDown = Number.isFinite(v) && v <= 2020;
+          disableUp = Number.isFinite(v) && v >= 2099;
+        }
+        if (downBtn) downBtn.disabled = disableDown;
+        if (upBtn) upBtn.disabled = disableUp;
+      };
+
+      const triggerInputRoll = (prevStr, nextStr) => {
+        if (document.activeElement === input) return;
+        const prevNum = Number(prevStr), nextNum = Number(nextStr);
+        if (!Number.isFinite(prevNum) || !Number.isFinite(nextNum) || prevNum === nextNum) return;
+        const dir = (nowMs() - lastBtnAt < 180 && lastBtnDir) ? lastBtnDir : (Math.sign(nextNum - prevNum) || 1);
+        roller.trigger(prevStr, nextStr, dir, input);
+      };
+
+      /* 长按连发（420ms 起跳 → 112ms 间隔），触碰边界自动停止 */
+      let holdDelay = 0, holdTick = 0, holdBtn = null, holdRepeated = false, swallowClick = false;
+      const stopHold = () => {
+        if (holdDelay) { clearTimeout(holdDelay); holdDelay = 0; }
+        if (holdTick) { clearInterval(holdTick); holdTick = 0; }
+        if (holdRepeated) { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); }
+        holdRepeated = false;
+        holdBtn = null;
+      };
+
+      stepper.addEventListener('pointerdown', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.nsArrow') : null;
+        if (!btn || btn.disabled) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        stopHold();
+        holdBtn = btn;
+        holdDelay = setTimeout(() => {
+          holdDelay = 0;
+          if (!holdBtn || holdBtn.disabled) { stopHold(); return; }
+          holdRepeated = true;
+          holdBtn.click();
+          syncBounds();
+          holdTick = setInterval(() => {
+            if (!holdBtn || holdBtn.disabled) { stopHold(); return; }
+            holdBtn.click();
+            syncBounds();
+          }, 112);
+        }, 420);
+      });
+      stepper.addEventListener('pointerup', stopHold);
+      stepper.addEventListener('pointercancel', stopHold);
+      stepper.addEventListener('lostpointercapture', stopHold);
+      window.addEventListener('blur', stopHold);
+
+      stepper.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('.nsArrow') : null;
+        if (!btn) return;
+        if (swallowClick && e.isTrusted) {
+          swallowClick = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        lastBtnDir = btn.classList.contains('nsUp') ? 1 : -1;
+        lastBtnAt = nowMs();
+        setTimeout(syncBounds, 0);
+      }, true);
+
+      if (valDesc && valDesc.get && valDesc.set) {
+        try {
+          Object.defineProperty(input, 'value', {
+            configurable: true,
+            get() { return valDesc.get.call(this); },
+            set(v) {
+              const prev = String(valDesc.get.call(this) || '');
+              valDesc.set.call(this, v);
+              const next = String(valDesc.get.call(this) || '');
+              lastVal = next;
+              triggerInputRoll(prev, next);
+              syncBounds();
+            }
+          });
+        } catch (err) { /* 忽略不支持重定义 value 的环境 */ }
+      }
+
+      input.addEventListener('focus', () => {
+        roller.stop();
+        setTimeout(() => { try { input.select(); } catch (e) {} }, 0);
+      });
+      input.addEventListener('blur', () => { lastVal = String(input.value || ''); syncBounds(); });
+      input.addEventListener('change', () => {
+        const next = String(input.value || '');
+        triggerInputRoll(lastVal, next);
+        lastVal = next;
+        syncBounds();
+      });
+      syncBounds();
+    });
+  }
+
+  /* ===== 分段控件滑动指示胶囊（同步 Pad 底栏非线性弹性弹簧） ===== */
+  function initSegmentedPills() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    const groups = document.querySelectorAll('.sideOpts, .posOpts, .taSideOpts');
+    if (!groups || !groups.length) return;
+    const reduceMq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stepSpring = (s, target, k, zeta, dt) => {
+      const c = 2 * zeta * Math.sqrt(k);
+      let left = dt;
+      while (left > 0.0001) {
+        const h = Math.min(0.004, left);
+        s.v += ((target - s.x) * k - c * s.v) * h;
+        s.x += s.v * h;
+        left -= h;
+      }
+    };
+    groups.forEach((wrap) => {
+      if (!wrap.querySelectorAll || !wrap.insertBefore) return;
+      const btns = wrap.querySelectorAll('.sideOpt, .posOpt');
+      if (!btns || btns.length < 2) return;
+      const pill = document.createElement('span');
+      pill.className = 'segPill';
+      pill.setAttribute('aria-hidden', 'true');
+      wrap.insertBefore(pill, wrap.firstChild);
+      wrap.classList.add('has-seg-pill');
+
+      const xS = { x: 0, v: 0 }, wS = { x: 0, v: 0 };
+      let tx = 0, tw = 0, rafId = 0, lastMs = null;
+
+      const paint = () => {
+        const stretch = Math.min(12, Math.abs(xS.v) * 0.016);
+        const pw = Math.max(0, wS.x + stretch);
+        pill.style.width = pw.toFixed(2) + 'px';
+        pill.style.transform = `translate3d(${(xS.x - pw / 2).toFixed(2)}px, 0, 0)`;
+      };
+
+      const stopRaf = () => {
+        if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+        rafId = 0; lastMs = null;
+      };
+
+      const step = (ms) => {
+        rafId = 0;
+        const dt = lastMs === null ? 0 : Math.min(0.064, Math.max(0, (ms - lastMs) / 1000));
+        lastMs = ms;
+        stepSpring(xS, tx, 155, 0.68, dt);
+        stepSpring(wS, tw, 165, 0.72, dt);
+        const minCx = tw / 2 - 4;
+        const maxCx = (wrap.clientWidth || (tx + tw / 2)) - tw / 2 + 4;
+        if (xS.x < minCx) { xS.x = minCx; xS.v = 0; }
+        if (xS.x > maxCx) { xS.x = maxCx; xS.v = 0; }
+        paint();
+        if (Math.abs(xS.x - tx) + Math.abs(xS.v) < 0.08 && Math.abs(wS.x - tw) + Math.abs(wS.v) < 0.08) {
+          xS.x = tx; xS.v = 0; wS.x = tw; wS.v = 0;
+          paint();
+          lastMs = null;
+          return;
+        }
+        if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(step);
+      };
+
+      const sync = (animate) => {
+        const active = wrap.querySelector('.sideOpt.active, .posOpt.active');
+        if (!active) { pill.classList.remove('ready'); stopRaf(); return; }
+        const left = active.offsetLeft || 0;
+        const width = active.offsetWidth || 0;
+        if (width <= 0) return;
+        tx = left + width / 2;
+        tw = width;
+        if (!animate || !pill.classList.contains('ready') || (reduceMq && reduceMq.matches) || typeof requestAnimationFrame !== 'function') {
+          stopRaf();
+          xS.x = tx; xS.v = 0; wS.x = tw; wS.v = 0;
+          pill.classList.add('ready');
+          paint();
+        } else {
+          const dx = tx - xS.x;
+          if (Math.abs(dx) > 1) xS.v += Math.sign(dx) * Math.min(240, 80 + Math.abs(dx) * 1.4);
+          if (!rafId) {
+            lastMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            rafId = requestAnimationFrame(step);
+          }
+        }
+      };
+
+      if (window.MutationObserver) {
+        new MutationObserver(() => sync(true)).observe(wrap, {
+          subtree: true, attributes: true, attributeFilter: ['class']
+        });
+      }
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => sync(false)).observe(wrap);
+      }
+      sync(false);
+    });
+  }
+
+  /* ===== 关于页首卡连点 5 次全屏彩蛋 ===== */
+  function initAboutEasterEgg() {
+    if (typeof document.querySelector !== 'function') return;
+    const hero = document.querySelector('#tab-about > .aboutHero');
+    if (!hero) return;
+    let clicks = 0, lastClick = 0, tiltTimer = 0, running = false;
+
+    const launchEgg = () => {
+      if (running || !document.body || typeof document.createElement !== 'function') return;
+      running = true;
+      const logo = hero.querySelector ? hero.querySelector('.abLogo') : null;
+      const rect = logo && logo.getBoundingClientRect ? logo.getBoundingClientRect() : null;
+      const vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+      const startW = rect && rect.width ? rect.width : 72;
+      const startH = rect && rect.height ? rect.height : 72;
+      const startX = rect ? (rect.left + startW / 2) : (vw / 2);
+      const startY = rect ? (rect.top + startH / 2) : (vh / 2);
+
+      const overlay = document.createElement('div');
+      overlay.className = 'eggOverlay';
+      overlay.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(overlay);
+      hero.classList.add('egg-flying');
+
+      const fly = document.createElement('img');
+      fly.className = 'eggFlyLogo';
+      fly.src = (logo && logo.getAttribute && logo.getAttribute('src')) || 'assets/icons/app-icon-192.png';
+      fly.style.width = startW + 'px';
+      fly.style.height = startH + 'px';
+      fly.style.transform = `translate3d(${(startX - startW / 2).toFixed(1)}px, ${(startY - startH / 2).toFixed(1)}px, 0) scale(1) rotate(-7deg)`;
+      overlay.appendChild(fly);
+
+      const dropSpecs = [
+        { cls: 'eggWord', text: '辰笺', deg: -90, rad: 210, rot: -8, delay: 720 },
+        { cls: 'eggChip', text: '25:00', deg: -60, rad: 235, rot: 12, delay: 790 },
+        { cls: 'eggStar', text: '✦', deg: -30, rad: 185, rot: 28, delay: 860 },
+        { cls: 'eggWord', text: '静候时辰', deg: 0, rad: 255, rot: 10, delay: 930 },
+        { cls: 'eggSwitch', text: '', deg: 30, rad: 225, rot: -14, delay: 1000 },
+        { cls: 'eggWord', text: '专注当下', deg: 60, rad: 245, rot: 16, delay: 1070 },
+        { cls: 'eggStar', text: '✦', deg: 90, rad: 200, rot: -32, delay: 1140 },
+        { cls: 'eggChip', text: 'v2.5.1', deg: 120, rad: 240, rot: -12, delay: 1210 },
+        { cls: 'eggWord', text: '律己以待', deg: 150, rad: 225, rot: 15, delay: 1280 },
+        { cls: 'eggWord', text: '化屏为时', deg: 180, rad: 260, rot: -10, delay: 1350 },
+        { cls: 'eggStar', text: '✦', deg: 210, rad: 195, rot: 36, delay: 1420 },
+        { cls: 'eggWord', text: '星辰为伴', deg: 240, rad: 235, rot: -16, delay: 1490 }
+      ];
+      const drops = dropSpecs.map((sp) => {
+        const d = document.createElement('div');
+        d.className = 'eggDrop ' + sp.cls;
+        if (sp.text) d.textContent = sp.text;
+        d.style.opacity = '0';
+        d.style.transform = 'translate(-50%, -50%) translate3d(0, 0, 0) scale(.35)';
+        overlay.appendChild(d);
+        return { el: d, sp };
+      });
+
+      const finale = document.createElement('div');
+      finale.className = 'eggFinale';
+      const msg = '前途漫漫，星河与你。';
+      const orangeSet = new Set([2, 3, 5, 6]);
+      const charEls = Array.from(msg).map((ch, idx) => {
+        const span = document.createElement('span');
+        span.className = 'eggChar ' + (orangeSet.has(idx) ? 'orange' : 'white');
+        span.textContent = ch;
+        finale.appendChild(span);
+        return span;
+      });
+      overlay.appendChild(finale);
+
+      const timers = [];
+      const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); };
+      const launchedAt = Date.now();
+      const cleanup = (returnMain = true) => {
+        timers.forEach(clearTimeout);
+        overlay.classList.add('out');
+        if (returnMain) {
+          const closeBtn = $('#sClose');
+          if (closeBtn && typeof closeBtn.click === 'function') closeBtn.click();
+        }
+        setTimeout(() => {
+          if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+          hero.classList.remove('egg-flying', 'egg-tilt');
+          running = false;
+        }, 480);
+      };
+      overlay.addEventListener('click', () => {
+        if (Date.now() - launchedAt < 1200) return;
+        cleanup(false);
+      });
+
+      if (state.settings.soundEnabled && window.StudySound && typeof window.StudySound.playBreakChime === 'function') {
+        window.StudySound.playBreakChime();
+      }
+
+      /* 第 1 步：淡入背景，图标边飞向正中边旋转 3 圈变大 */
+      requestAnimationFrame(() => {
+        overlay.classList.add('show');
+        fly.style.transition = 'transform 2.0s cubic-bezier(.22, 1, .36, 1), opacity .7s ease, filter .7s ease';
+        fly.style.transform = `translate3d(${(vw / 2 - startW / 2).toFixed(1)}px, ${(vh / 2 - startH / 2).toFixed(1)}px, 0) scale(2.2) rotate(1080deg)`;
+      });
+
+      /* 第 2 步：旋转途中向周围 360° 均匀散落文字与小组件 */
+      const kScale = Math.min(1, Math.min(vw, vh) / 760);
+      drops.forEach(({ el, sp }) => {
+        later(() => {
+          const radAng = sp.deg * Math.PI / 180;
+          const sx = Math.round(Math.cos(radAng) * sp.rad * kScale);
+          const sy = Math.round(Math.sin(radAng) * sp.rad * kScale);
+          el.style.transition = 'transform 1.75s cubic-bezier(.16, .84, .32, 1), opacity .55s ease, filter .65s ease';
+          el.style.opacity = '1';
+          el.style.transform = `translate(-50%, -50%) translate3d(${sx}px, ${sy}px, 0) rotate(${sp.rot}deg) scale(1)`;
+        }, sp.delay);
+      });
+
+      /* 第 3 步：图标与散落组件一齐模糊消散 */
+      later(() => {
+        fly.style.opacity = '0';
+        fly.style.filter = 'blur(10px)';
+        fly.style.transform = `translate3d(${(vw / 2 - startW / 2).toFixed(1)}px, ${(vh / 2 - startH / 2).toFixed(1)}px, 0) scale(2.65) rotate(1260deg)`;
+        drops.forEach(({ el, sp }) => {
+          const radAng = sp.deg * Math.PI / 180;
+          const sx = Math.round(Math.cos(radAng) * sp.rad * kScale * 1.22);
+          const sy = Math.round(Math.sin(radAng) * sp.rad * kScale * 1.22);
+          el.style.opacity = '0';
+          el.style.filter = 'blur(8px)';
+          el.style.transform = `translate(-50%, -50%) translate3d(${sx}px, ${sy}px, 0) rotate(${sp.rot * 1.3}deg) scale(.65)`;
+        });
+      }, 3300);
+
+      /* 第 4 步：打字效果逐字浮现（橙色与淡白色交错） */
+      const typeStart = 3950, typeStep = 235;
+      charEls.forEach((span, idx) => {
+        later(() => span.classList.add('on'), typeStart + idx * typeStep);
+      });
+
+      /* 第 5 步：打完后缓缓变大一格，停留片刻再先慢后快非线性持续放大并消失 */
+      const typedAt = typeStart + charEls.length * typeStep + 320;
+      later(() => finale.classList.add('step-up'), typedAt);
+      later(() => finale.classList.add('zoom-out'), typedAt + 1900);
+      later(cleanup, typedAt + 3850);
+    };
+
+    hero.addEventListener('click', () => {
+      if (running) return;
+      const now = Date.now();
+      if (now - lastClick > 1600) clicks = 0;
+      clicks++;
+      lastClick = now;
+      clearTimeout(tiltTimer);
+      hero.classList.add('egg-tilt');
+      if (clicks < 5) {
+        tiltTimer = setTimeout(() => hero.classList.remove('egg-tilt'), 320);
+        return;
+      }
+      clicks = 0;
+      launchEgg();
+    });
+  }
+
   /* ===== 主初始化入口 ===== */
   function init() {
     /* v2.2.0：先把 HTML 里所有 <span data-ic="…"> 填成圆角 SVG 图标，
@@ -4953,6 +6212,10 @@
     initParticles();
     initSetTodos();
     initCustomDatePicker();
+    initNumStepperRoll();
+    initAppleSwitches();
+    initSegmentedPills();
+    initAboutEasterEgg();
     setupShortcuts();
     setupOnboard();
     bindSizeControl();

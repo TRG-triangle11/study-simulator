@@ -57,26 +57,54 @@
     return { cx: cx, cy: cy, rad: rad };
   }
 
+  var active = Object.create(null);
+
+  function applyPos(el, x, y, dia) {
+    var p = place(x, y, dia / 2);
+    var d = Math.round(p.rad * 2);
+    if (el.dataset && el.dataset.d !== String(d)) {
+      el.dataset.d = String(d);
+      el.style.width = d + 'px';
+      el.style.height = d + 'px';
+    } else if (!el.dataset) {
+      el.style.width = d + 'px';
+      el.style.height = d + 'px';
+    }
+    var px = Math.round(p.cx - p.rad) + 'px';
+    var py = Math.round(p.cy - p.rad) + 'px';
+    if (el.style.setProperty) {
+      el.style.setProperty('--px', px);
+      el.style.setProperty('--py', py);
+    } else {
+      el.style.left = px;
+      el.style.top = py;
+    }
+    return { x: p.cx, y: p.cy, r: p.rad };
+  }
+
+  function makeEl(extraClass) {
+    var el = document.createElement('span');
+    el.className = 'tapPulse' + (extraClass ? ' ' + extraClass : '');
+    /* 减少动态效果：不放大，只做柔和淡入淡出 */
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el.className += ' calm';
+    }
+    return el;
+  }
+
   function fire(x, y, opts) {
     if (!enabled) return null;
     if (typeof x !== 'number' || typeof y !== 'number' || !isFinite(x) || !isFinite(y)) return null;
     if (live >= MAX_LIVE) return null;
     var r = (opts && opts.size) || size;
-    var p = place(x, y, r / 2);
     var host = ensureLayer();
-    var el = document.createElement('span');
-    el.className = 'tapPulse';
-    /* 减少动态效果：不放大，只做一次很短的亮一下 */
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el.className += ' calm';
-    }
-    var d = Math.round(p.rad * 2);
-    el.style.width = d + 'px';
-    el.style.height = d + 'px';
-    el.style.left = Math.round(p.cx - p.rad) + 'px';
-    el.style.top = Math.round(p.cy - p.rad) + 'px';
+    var el = makeEl('');
+    var pos = applyPos(el, x, y, r);
     live++;
+    var removed = false;
     var done = function () {
+      if (removed) return;
+      removed = true;
       live = Math.max(0, live - 1);
       if (el.parentNode) el.parentNode.removeChild(el);
     };
@@ -84,7 +112,7 @@
     /* 动画被系统关掉时 animationend 不会来，兜一个定时器 */
     setTimeout(done, 900);
     host.appendChild(el);
-    return { x: p.cx, y: p.cy, r: p.rad };
+    return pos;
   }
 
   function fireAt(el, opts) {
@@ -94,28 +122,80 @@
     return fire(b.left + b.width / 2, b.top + b.height / 2, opts);
   }
 
-  /* 全局即时反馈：按下就有一圈微光，不必等业务成功。
-     只认「可点的东西」，正文空白处不闪，滚动 / 选文字也不闪。 */
-  var HIT = 'button, a, label, .switch, .sideOpt, .sTabBtn, .ck, .ambVar, ' +
-            '.ambPresetBtn, .particleOpt, .todoItem, .stTodoItem, input[type=range], [role="button"]';
-  function onDown(e) {
-    if (!enabled) return;
-    var t = e.target;
-    if (!t || !t.closest) return;
-    var hit = t.closest(HIT);
-    if (!hit) return;
-    /* 全屏按钮例外：进出全屏是整窗在变，视口一换这圈光就落不到原处，
-       过渡里会变成按钮旁边一颗孤零零的小点。全屏本身就是最足的反馈。 */
-    if (hit.id === 'fsBtn') return;
-    fire(e.clientX, e.clientY);
+  function releasePointer(pid) {
+    var key = String(pid);
+    var entry = active[key];
+    if (!entry) return;
+    delete active[key];
+    var el = entry.el;
+    el.classList.remove('hold');
+    el.classList.add('release');
+    var removed = false;
+    var done = function () {
+      if (removed) return;
+      removed = true;
+      live = Math.max(0, live - 1);
+      if (el.parentNode) el.parentNode.removeChild(el);
+    };
+    el.addEventListener('animationend', done);
+    setTimeout(done, 700);
   }
 
-  function setEnabled(v) { enabled = !!v; }
-  function setSize(v) { size = clamp(Number(v) || 46, 24, 90); }
+  /* 全局即时反馈：按下屏幕任意位置（含空白处）即淡入常显，按住移动时跟随，松手后雾散；
+     仅忽略鼠标非左键与全屏按钮（进出全屏视口切换会导致光斑位置偏移）。 */
+  function onDown(e) {
+    if (!enabled) return;
+    if (e.pointerType === 'mouse' && typeof e.button === 'number' && e.button !== 0) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('#fsBtn')) return;
+    if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number' || !isFinite(e.clientX) || !isFinite(e.clientY)) return;
+    var pid = e.pointerId != null ? e.pointerId : 'mouse';
+    if (active[String(pid)]) releasePointer(pid);
+    if (live >= MAX_LIVE) return;
+    var host = ensureLayer();
+    var el = makeEl('hold');
+    applyPos(el, e.clientX, e.clientY, size);
+    live++;
+    host.appendChild(el);
+    active[String(pid)] = { el: el, x: e.clientX, y: e.clientY };
+  }
+
+  function onMove(e) {
+    if (!enabled) return;
+    var pid = e.pointerId != null ? e.pointerId : 'mouse';
+    var entry = active[String(pid)];
+    if (!entry) return;
+    if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number' || !isFinite(e.clientX) || !isFinite(e.clientY)) return;
+    entry.x = e.clientX;
+    entry.y = e.clientY;
+    applyPos(entry.el, entry.x, entry.y, size);
+  }
+
+  function onUp(e) {
+    var pid = e.pointerId != null ? e.pointerId : 'mouse';
+    releasePointer(pid);
+  }
+
+  function onBlur() {
+    Object.keys(active).forEach(releasePointer);
+  }
+
+  function setEnabled(v) {
+    enabled = !!v;
+    if (!enabled) clear();
+  }
+  function setSize(v) {
+    size = clamp(Number(v) || 46, 24, 90);
+    Object.keys(active).forEach(function (k) {
+      var entry = active[k];
+      applyPos(entry.el, entry.x, entry.y, size);
+    });
+  }
 
   /* 视口整个换掉（进出全屏）时清场：光斑按旧视口的坐标摆着，
      换过去就成了一颗落在按钮旁边的小点。 */
   function clear() {
+    active = Object.create(null);
     if (!layer) return;
     while (layer.firstChild) layer.removeChild(layer.firstChild);
     live = 0;
@@ -124,6 +204,10 @@
   function init() {
     ensureLayer();
     document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    window.addEventListener('blur', onBlur);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

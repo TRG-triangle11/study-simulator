@@ -15,6 +15,8 @@
    这里用同族同字重 + unicode-range 追加官方完整字体裁出的字形（各约 1KB），命中时优先用这份分片 */
 @font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 700; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-bold-extra.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-bold-extra.woff2') format('woff2'); unicode-range: U+7B3A, U+8FB0; }
 @font-face { font-family: 'HarmonyOS Sans SC'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/harmonyos-sans-sc-regular-extra.woff2?v=fonts1') format('woff2'), url('assets/fonts/harmonyos-sans-sc-regular-extra.woff2') format('woff2'); unicode-range: U+515A, U+6B3E; }
+/* 彩蛋全屏结语专用：方正小标宋简 10 字子集（前途漫漫，星河与你。），确保 Pad/网页端一致渲染 */
+@font-face { font-family: 'Egg Xiaobiaosong'; font-style: normal; font-weight: 400; font-display: swap; src: url('assets/fonts/egg-xiaobiaosong.woff2?v=fonts1') format('woff2'), url('assets/fonts/egg-xiaobiaosong.woff2') format('woff2'); }
 
 /* 以下字体为固定字重：400/700 声明各自文件，避免浏览器合成粗体造成字形失真 */
 @font-face { font-family: 'DSEG7 Classic'; font-style: normal; font-weight: 400; font-display: block; src: url('assets/fonts/dseg7-classic-400-normal.woff2') format('woff2'); }
@@ -477,6 +479,15 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
   font-size: 15px; font-weight: 600; letter-spacing: .12em; color: var(--white-92);
   margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;
 }
+.todoHeadRight { display: inline-flex; align-items: center; gap: 8px }
+.todoUndo {
+  border: 1px solid rgba(76, 175, 125, .38); background: var(--color-accent-bg);
+  color: var(--white-90); font-size: 11px; font-family: inherit; letter-spacing: .04em;
+  padding: 2px 8px; border-radius: 999px; cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, transform .12s ease;
+}
+.todoUndo:hover { background: var(--color-accent); border-color: var(--color-accent); color: #fff }
+.todoUndo:active { transform: scale(.95) }
 .todoPanel h3 .cnt { font-size: 12px; font-weight: 400; color: var(--white-55); letter-spacing: .05em }
 .todoList { max-height: 48vh; overflow-y: auto; margin-bottom: 10px }
 .todoList::-webkit-scrollbar { width: 6px }
@@ -821,8 +832,20 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 }
 
 /* 字号滑块 */
-.sizeRow { display: flex; align-items: center; gap: 14px }
+.sizeRow { display: flex; align-items: center; gap: 6px }
 .sizeRow output { font-size: 15px; color: #fff; min-width: 52px; text-align: center; font-variant-numeric: tabular-nums }
+/* 右侧统一等宽数值槽：所有横向进度条紧贴数值左对齐，不拉开空白也不溢出 */
+.sizeRow .sVal,
+.splitGrid .dualSliders .dVal {
+  flex: 0 0 var(--val-slot, 30px);
+  width: var(--val-slot, 30px);
+  text-align: right;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--white-85);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 /* 2026-12-19：所有进度条统一「备注在左、进度条在右」的单行并排效果
    （光晕大小 / 倒计时字号 / 待办字号与透明度），和日期栏两条滑块同一套规则。 */
 #tapSizeGroup, #countdownSizeGroup, #todoSizeGroup, #todoOpacityGroup {
@@ -831,6 +854,16 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 #tapSizeGroup > .sLabel, #countdownSizeGroup > .sLabel,
 #todoSizeGroup > .sLabel, #todoOpacityGroup > .sLabel {
   flex: 0 0 auto; min-width: 5.8em; margin-bottom: 0; white-space: nowrap;
+}
+#todoSizeGroup, #todoOpacityGroup { gap: 8px; }
+#todoSizeGroup > .sLabel, #todoOpacityGroup > .sLabel { min-width: 4em; }
+#todoSizeGroup > .sizeRow input[type=range],
+#todoOpacityGroup > .sizeRow input[type=range] {
+  flex: 1 1 0; min-width: 0; width: 0;
+}
+#todoOpacityGroup .sVal {
+  flex: 0 0 var(--val-slot-pct, 36px);
+  width: var(--val-slot-pct, 36px);
 }
 #tapSizeGroup > .sizeRow, #countdownSizeGroup > .sizeRow,
 #todoSizeGroup > .sizeRow, #todoOpacityGroup > .sizeRow {
@@ -842,13 +875,13 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
    夹在开关行之间就显得一块宽一块窄、特别挤。
    这里只补足差值：flex 的 gap（10px）+ 上下 margin（8px）= 18px。 */
 #countdownSizeGroup {
-  margin-top: calc(var(--slider-row-gap, 18px) - var(--toggles-gap, 10px)) !important;
-  margin-bottom: calc(var(--slider-row-gap, 18px) - var(--toggles-gap, 10px)) !important;
+  margin-top: calc(var(--slider-row-gap, 14px) - var(--toggles-gap, 14px)) !important;
+  margin-bottom: calc(var(--slider-row-gap, 14px) - var(--toggles-gap, 14px)) !important;
 }
 /* 这一行上下的淡分割线跟着新间距落到空隙正中 */
 #countdownGroup .toggles > #countdownSizeGroup::before,
 #countdownGroup .toggles > #countdownSizeGroup + .toggleRow::before {
-  top: calc(var(--slider-row-gap, 18px) / -2);
+  top: calc(var(--slider-row-gap, 14px) / -2);
 }
 /* PC：倒计时字号滑条以右边缘为基准伸长，左端对齐上方「目标日期」里「年」字的正下方。
    面板宽 580px 固定、日期控件靠右，「年」字中心距右边缘约 191px，故滑条宽度取 191px
@@ -877,15 +910,15 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
 }
 .dHead .dVal { color: var(--white-90); font-weight: 500; font-variant-numeric: tabular-nums }
 .dSlider input[type=range] { width: 100% }
-/* 字号 / 粗细也改成单行并排：标签在左、进度条在右 */
-.splitGrid .dualSliders .dSlider { display: flex; align-items: center; gap: 14px; }
-.splitGrid .dualSliders .dHead { flex: 0 0 auto; min-width: 4.6em; margin-bottom: 0; }
-.splitGrid .dualSliders .dSlider input[type=range] { flex: 1 1 auto; min-width: 0; width: auto }
+/* 字号 / 粗细也改成单行并排：标签在左、进度条居中、数值在右 */
+.splitGrid .dualSliders .dSlider { display: flex; align-items: center; gap: 6px; }
+.splitGrid .dualSliders .dHead { flex: 0 0 auto; min-width: 3em; margin-bottom: 0; }
+.splitGrid .dualSliders .dSlider input[type=range] { flex: 1 1 0; min-width: 0; width: 0 }
 .dSlider.is-disabled { opacity: .38 }
 /* 禁用时轨道退回中性灰，避免残留的填充色被误认为仍可拖动 */
 .dSlider.is-disabled input[type=range] { background-image: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,.16)) }
 .dSlider.is-disabled .dHead { color: var(--white-35) }
-.dSlider.is-disabled .dHead .dVal { color: var(--white-45) }
+.dSlider.is-disabled .dVal { color: var(--white-45) }
 /* v1.11.1：iOS 风格滑块——细轨道 + 已滑过部分填色 + 白色圆点 */
 /* v2.3.0：**控件本体必须留出圆点的高度**。原来 height 只有 4px（等于轨道粗细），
    Chrome 会把圆点裁进这 4px 的盒子 —— 圆点只剩上面半个，看着像被切掉的
@@ -894,7 +927,7 @@ body.cd-below #clock.segFont.motto-off .hint { bottom: calc(-34px - var(--cd-gap
    2026-12-19：按设计稿示例把进度条整体收窄一档（20/4/18 → 16/3/16），
    轨道更细、圆点更小，不再抢正文的视觉重量。 */
 input[type=range] {
-  -webkit-appearance: none; appearance: none; flex: 1; height: 16px;
+  -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 16px;
   border-radius: 0; outline: none; cursor: pointer;
   background-color: transparent;
   background-image: linear-gradient(to right,
@@ -919,6 +952,86 @@ input[type=range]::-moz-range-thumb {
 input[type=range]:disabled { cursor: not-allowed }
 input[type=range]:disabled::-webkit-slider-thumb { background: #aab2bb; cursor: not-allowed; box-shadow: none }
 input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-allowed; box-shadow: none }
+
+/* 设置面板横向滑动条（PC 端同步触控端胶囊 + 内嵌圆钮风格） */
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange) {
+  height: 20px;
+  padding: 2px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: none;
+  background-size: 100% 100%;
+  background-image: linear-gradient(180deg, rgba(26, 34, 48, .86) 0%, rgba(14, 18, 28, .92) 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .38), 0 3px 10px rgba(0, 0, 0, .24);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-webkit-slider-runnable-track {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    rgba(76, 175, 125, .34) 0%,
+    rgba(110, 212, 160, .62) var(--fill, 50%),
+    transparent var(--fill, 50%),
+    transparent 100%);
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-moz-range-track {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    rgba(76, 175, 125, .34) 0%,
+    rgba(110, 212, 160, .62) var(--fill, 50%),
+    transparent var(--fill, 50%),
+    transparent 100%);
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px;
+  margin-top: 0;
+  border-radius: 50%; opacity: 1;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .42), 0 0 10px rgba(76, 175, 125, .45);
+  transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 50%; opacity: 1;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .42), 0 0 10px rgba(76, 175, 125, .45);
+  transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .38), 0 3px 12px rgba(76, 175, 125, .24);
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active::-webkit-slider-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .48), 0 0 14px rgba(110, 212, 160, .65);
+}
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active::-moz-range-thumb {
+  transform: scale(1.08);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .48), 0 0 14px rgba(110, 212, 160, .65);
+}
+#settingsBox .sBody .dSlider.is-disabled input[type=range],
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled {
+  background-image: linear-gradient(180deg, rgba(24, 30, 42, .56) 0%, rgba(14, 18, 28, .64) 100%);
+}
+#settingsBox .sBody .dSlider.is-disabled input[type=range]::-webkit-slider-runnable-track,
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-webkit-slider-runnable-track {
+  background: transparent;
+}
+#settingsBox .sBody .dSlider.is-disabled input[type=range]::-moz-range-track,
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-moz-range-track {
+  background: transparent;
+}
+#settingsBox .sBody .dSlider.is-disabled input[type=range]::-webkit-slider-thumb,
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-webkit-slider-thumb {
+  opacity: .42; background: #9aa4af; box-shadow: none;
+}
+#settingsBox .sBody .dSlider.is-disabled input[type=range]::-moz-range-thumb,
+#settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-moz-range-thumb {
+  opacity: .42; background: #9aa4af; box-shadow: none;
+}
 
 /* 背景选择：v1.12.2 起按分组展示，每组一条横向滚动栏 */
 .bgGrid { display: flex; flex-direction: column; gap: 14px }
@@ -1006,10 +1119,32 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 开关 */
 /* 设置卡内统一的行间距：PC 10px、触控 12*ui-s（见 @media (hover: none)）。
    所有行/分组/折叠体的上下间距都走 --toggles-gap，避免有的地方窄有的地方宽。 */
-.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 10px) }
+.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 14px) }
 .toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 16px }
-/* 行高统一只给触控端：见 @media (hover: none) 里的规则。
-   PC 端保持老版本 093c738 的紧凑布局——行高靠内容撑，不强制 min-height。 */
+/* 统一所有单行设置项的最小行高（PC 32px，触控端在媒体查询里覆盖为 42*ui-s），
+   避免开关行 / 步进器行 / 滑条行高矮不一导致视觉疏密不均。 */
+.sBody .toggleRow,
+.sBody .toggles > .sGroup,
+.sBody .dateSliderRow > .sGroup,
+.sBody #tapSizeGroup,
+.sBody .splitGrid .dualSliders .dSlider {
+  min-height: var(--row-h, 32px);
+  box-sizing: border-box;
+}
+#rainParamsBox .toggleRow { position: relative; }
+#rainParamsBox .toggleRow + .toggleRow { margin-top: var(--toggles-gap, 14px); }
+#rainParamsBox .toggleRow + .toggleRow::before {
+  content: ''; position: absolute; left: 0; right: 0;
+  top: calc(var(--toggles-gap, 14px) / -2); height: 1px;
+  background: var(--white-08); pointer-events: none;
+}
+.rainCtrl { display: inline-flex; align-items: center; gap: 6px; }
+#rainParamsBox input[type=range] { width: 150px; flex: 0 0 150px; }
+.rainVal {
+  width: 68px; flex: 0 0 68px; text-align: left;
+  font-size: 13px; font-weight: 500; color: var(--color-accent);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
 /* 2026-12-19：设置卡片内的设置行之间用淡分割线分隔。
    线用绝对定位画在两行 gap 的正中，不占布局高度，也不改变原来的行距；
    触控端通过 --toggles-gap 自动对齐（见 @media (hover: none) 里的覆盖）。 */
@@ -1022,7 +1157,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .sBody .toggles > .sGroup + .toggleRow::before,
 .sBody .toggles > .sGroup + .sGroup::before {
   content: ''; position: absolute; left: 0; right: 0;
-  top: calc(var(--toggles-gap, 10px) / -2); height: 1px;
+  top: calc(var(--toggles-gap, 14px) / -2); height: 1px;
   background: var(--white-08);
   pointer-events: none;
 }
@@ -1034,25 +1169,38 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .toggleRow.is-locked { opacity: .4 }
 .toggleRow.is-locked .switch { cursor: default }
 .toggleRow.is-locked .switch input { pointer-events: none }
-.switch { position: relative; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer }
+.switch {
+  position: relative; display: inline-block; width: 44px; height: 24px; flex: 0 0 auto; cursor: pointer;
+  transform: scale(var(--sw-scale, 1));
+  transform-origin: center;
+}
 .switch input { opacity: 0; width: 0; height: 0 }
 .switch .slider {
   position: absolute; inset: 0; background: var(--white-22);
-  border-radius: 24px; transition: background .16s;
+  border-radius: 24px;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, .28);
+  transition: background .2s ease;
 }
 .switch .slider::before {
   content: ""; position: absolute; height: 18px; width: 18px; left: 3px; top: 3px;
-  background: #fff; border-radius: 50%; transition: transform .16s var(--ease-out);
+  background: #fff; border-radius: 999px; transition: transform .16s var(--ease-out);
   box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.switch.is-js-sw .slider::before {
+  width: var(--sw-w, 18px);
+  transform: translate3d(var(--sw-x, 0px), 0, 0);
+  transition: none;
 }
 .switch input:checked + .slider { background: var(--color-accent) }
 .switch input:checked + .slider::before { transform: translateX(20px) }
+.switch.is-js-sw input:checked + .slider::before { transform: translate3d(var(--sw-x, 20px), 0, 0) }
 
 /* 位置选择 & 日期分开关 */
 /* 两个等权选项改成 iOS 的分段控件（一体式轨道 + 滑块）。
    只作用在「缩小/等大」「日期上方/时间下方」「左侧/右侧」这种二选一；
    设置顶栏那四个分类不动。 */
 .posOpts {
+  position: relative;
   display: flex; gap: 0; padding: 2px;
   background: rgba(120, 120, 128, .34);
   border-radius: 11px;
@@ -1067,7 +1215,9 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .switch.sm { width: 34px; height: 19px }
 .switch.sm .slider::before { height: 13px; width: 13px; left: 3px; top: 3px }
 .switch.sm input:checked + .slider::before { transform: translateX(15px) }
+.switch.sm.is-js-sw input:checked + .slider::before { transform: translate3d(var(--sw-x, 15px), 0, 0) }
 .posOpt {
+  position: relative; z-index: 1;
   flex: 1 1 0; min-height: 34px; padding: 0 12px;
   border: 0; border-radius: 9px;
   background: transparent; color: var(--white-85); cursor: pointer;
@@ -1205,6 +1355,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 /* ===== 自定义暗黑毛玻璃数字微调步进器 (NumStepper) ===== */
 .numStepper {
+  position: relative;
   display: inline-flex;
   align-items: center;
   background: rgba(255, 255, 255, 0.08);
@@ -1216,8 +1367,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   box-sizing: border-box;
 }
 .numStepper:hover, .numStepper:focus-within {
-  border-color: var(--color-accent);
-  box-shadow: 0 0 10px var(--color-accent-glow);
+  border-color: rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.12);
 }
 .numStepper.sm {
@@ -1247,6 +1397,59 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .nsInput::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+.numStepper.is-rolling .nsInput {
+  color: transparent;
+  caret-color: transparent;
+}
+.nsRoll {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.numStepper.is-rolling .nsRoll {
+  display: flex;
+}
+.nsRollStage {
+  position: relative;
+  width: 100%; height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+}
+.nsRollGlyph {
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  margin-top: -0.5em;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  will-change: transform, opacity;
+}
+.tCell.is-rolling > #tH,
+.tCell.is-rolling > #tM,
+.tCell.is-rolling > #tS {
+  visibility: hidden;
+}
+.tRoll {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.tCell.is-rolling .tRoll {
+  display: flex;
 }
 .nsBtns {
   display: flex;
@@ -1282,6 +1485,11 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 }
 .nsArrow:active {
   background: rgba(255, 255, 255, 0.22);
+}
+.nsArrow:disabled {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
 }
 .nsUp {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -1619,7 +1827,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
      和两侧 42px 圆钮视觉等大；展开后图标与文字并排，按钮变成横向胶囊，宽度随文字自然撑开 */
   height: 41px; min-width: 41px;
   border: none; background: transparent; color: var(--white-75);
-  font-size: 13px; font-weight: 500; font-family: inherit; line-height: 1;
+  font-size: 12px; font-weight: 500; font-family: inherit; line-height: 1;
   padding: 0 8.5px; border-radius: 999px; cursor: pointer;
   /* 反馈提速到 120ms；内边距/宽度的展开由 app.js 弹簧逐帧写入（跟随指针，见 initTabsSpring） */
   transition: color .12s, background-color .18s, box-shadow .12s;
@@ -1648,12 +1856,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
    宽度/边距/透明度/位移全部由 app.js 弹簧引擎逐帧写 inline style（跟随指针的弹性），
    这里只留常态初值；**不要**加 transition 或 max-height 过渡（会和逐帧值打架 / 把汉字裁成缝）。 */
 .sTabLabel {
-  display: block; overflow: hidden;
-  width: 0; height: 1em; margin-left: 0;
+  display: block; flex: 0 0 auto; overflow: hidden;
+  width: 0; height: auto; margin-left: 0;
   opacity: 0;
-  /* 13px：与设置正文同级；line-height: 1 让行盒就是字高，
-     flex 居中后墨迹中心与图标圆心重合（实测偏差 ≤0.2px），不要再加 translateY 偏移 */
-  font-size: 13px; line-height: 1; letter-spacing: .01em; white-space: nowrap;
+  /* 12px：底栏字号略微收小；line-height: 1.35 留足汉字上下留白防裁切，
+     flex 居中后墨迹中心仍与图标圆心重合，不要再加 translateY 偏移 */
+  font-size: 12px; line-height: 1.35; letter-spacing: .01em; white-space: nowrap;
   transform: translateX(-6px);
   pointer-events: none;
 }
@@ -1669,17 +1877,34 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .30), 0 0 4px rgba(0, 0, 0, .20);
 }
 .sTabBtn.active:hover::before { background-color: rgba(255, 255, 255, .24); }
-/* 触控端拖动选类的指示胶囊（app.js 只在触控端创建 .sTabPill）：
-   按住左右滑动时跟着手指走的玻璃薄片 + 柔和投影，宽高/位置由弹簧逐帧写入；
-   松手后淡出，由目标按钮的 .active 薄片接手，所以它只在 .is-dragging 时出现 */
+/* 滑动液态玻璃指示胶囊（PC 与触控共用 .sTabPill）：
+   宽高/位置由弹簧逐帧写入，带移动速度横向拉伸与柔和投影 */
 .sTabPill {
-  position: absolute; left: 0; top: 7px; height: calc(100% - 14px);
+  position: absolute; left: 0; top: 3px; height: calc(100% - 6px);
   width: 0; z-index: 0; border-radius: 999px; pointer-events: none;
   background-color: rgba(255, 255, 255, .22);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .34), inset 0 -1px 0 rgba(255, 255, 255, .06),
               0 6px 16px rgba(0, 0, 0, .34), 0 1px 3px rgba(0, 0, 0, .30);
   opacity: 0; will-change: transform, width;
   transition: opacity .16s ease;
+}
+@media (hover: hover) {
+  .sTabPill {
+    opacity: 1;
+    background: linear-gradient(150deg,
+      rgba(76, 175, 125, .44) 0%,
+      rgba(44, 118, 86, .52) 52%,
+      rgba(24, 58, 46, .66) 100%);
+    border: .5px solid rgba(154, 236, 194, .38);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .36),
+      inset 0 -1px 0 rgba(16, 48, 34, .45),
+      0 6px 18px rgba(0, 0, 0, .38),
+      0 0 16px rgba(76, 175, 125, .24);
+  }
+  .sTabBtn.active::before,
+  .sTabBtn.active:hover::before,
+  .sTabBtn.active.is-hot::before { background-color: transparent; box-shadow: none; }
 }
 /* 引导圆钮（底栏右侧，与搜索圆钮对称）：42px 正圆（与选类按钮常态正圆同径、
    同款 24px 图标），同一套液态玻璃；钉在底栏右端，悬停时向右外侧伸长显示「引导」文字，
@@ -1696,7 +1921,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .17), inset 0 -1px 0 rgba(255, 255, 255, .05),
               0 0 24px rgba(0, 0, 0, .32);
-  color: var(--white-75); font-size: 13px; font-weight: 500; font-family: inherit; line-height: 1;
+  color: var(--white-75); font-size: 12px; font-weight: 500; font-family: inherit; line-height: 1;
   letter-spacing: .01em; white-space: nowrap; cursor: pointer;
   transition: color .12s, background-color .18s, box-shadow .12s,
               width .3s cubic-bezier(.34, 1.4, .5, 1),
@@ -1724,10 +1949,10 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .sGuideIc .ic { display: block; width: 100%; height: 100%; vertical-align: 0 }
 .sGuideLabel {
   display: block; flex: 0 0 auto; overflow: hidden;
-  width: 0; height: 1em; margin-left: 0; opacity: 0;
-  font-size: 13px; line-height: 1; letter-spacing: .01em; white-space: nowrap;
+  width: 0; height: auto; margin-left: 0; opacity: 0;
+  font-size: 12px; line-height: 1.35; letter-spacing: .01em; white-space: nowrap;
   transform: translateX(-6px); pointer-events: none;
-  /* 目标宽度定死 26px（两字 13px）不依赖 interpolate-size，宽度过渡处处平滑；
+  /* 目标宽度定死 26px（两字 12px + 字距余量）不依赖 interpolate-size，宽度过渡处处平滑；
      展开时带回弹，和选类栏的弹性呼应 */
   transition: width .28s cubic-bezier(.34, 1.56, .64, 1),
               margin-left .28s cubic-bezier(.34, 1.56, .64, 1),
@@ -1745,9 +1970,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   /* PC 端完全保持老版本 093c738 的紧凑窄布局，不受触控端任何调整影响：
      普通开关行 10px、进度条行 12px、行高靠内容撑（无 min-height）。
      触控端的「加大间距 + 统一行高」只在触控媒体查询里覆盖。 */
-  --toggles-gap: 10px;
-  --slider-row-gap: 12px;   /* 老版本 PC 的进度条间距：12px */
-  --date-row-gap: 18px;     /* PC 日期字号/字间距两条之间：老问题嫌 12px 太近，单独放宽到 18px，不影响其它进度条行 */
+  --toggles-gap: 14px;
+  --slider-row-gap: 14px;
+  --date-row-gap: 14px;
+  --row-h: 32px;
+  --val-slot: 30px;
+  --val-slot-pct: 36px;
   flex: 1 1 auto;
   min-height: 0;   /* 父容器受 max-height 限制时，内容区才能正确内部滚动 */
   overflow-y: auto;
@@ -1811,7 +2039,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .noiseTop input[type=range] { flex: 1 1 auto; min-width: 80px }
 .noiseCap { font-size: 12.5px; color: var(--white-72); white-space: nowrap }
 .noiseVal {
-  width: 38px; text-align: right; font-size: 12.5px; color: var(--white-75);
+  width: var(--val-slot-pct, 36px); flex: 0 0 var(--val-slot-pct, 36px); text-align: right; font-size: 12.5px; color: var(--white-75);
   font-variant-numeric: tabular-nums;
 }
 .noisePresets { margin-bottom: var(--toggles-gap, 10px) }
@@ -1828,14 +2056,16 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   display: flex; align-items: center; justify-content: center; gap: .06em;
   font-family: var(--font-clock); font-weight: var(--clock-weight, 700);
   font-synthesis: none; font-variant-numeric: tabular-nums;
-  color: #fff; line-height: 1.1; padding: 12px 16px;
-  /* 固定框高：不跟着字号变高变矮，只有里面的时钟缩放（字号到 200 时预览 110px，
-     翻页框内容约 154px + 上下 padding 24 = 178px，184px 放得下）；小字号时时钟在框内
-     垂直居中，不会缩成一条 */
-  height: 184px; overflow: hidden;
+  color: #fff; line-height: 1.1; padding: 10px 16px;
+  /* 三档高度（按主时钟字号）：48–96 → 92px，97–160 → 128px，161–200 → 164px，
+     切档时用平滑弹性过渡，整体比旧的 184px 更紧凑 */
+  height: 128px; overflow: hidden;
+  transition: height .32s cubic-bezier(.22, 1.12, .36, 1);
   background: rgba(0,0,0,.30);
   border-radius: 13px;
 }
+.clockPreview.tier-sm { height: 92px; }
+.clockPreview.tier-lg { height: 164px; }
 /* 两个冒号都是独立的小分隔符（与主时钟 .sep 一致）：固定 .42em，
    既不随秒数档位放大，也不进翻页小方框。 */
 .clockPreview .cpColon,
@@ -1911,7 +2141,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* v2.2.0：日期栏关闭时，三个子开关 + 两条滑块整块收起（与屏幕动态效果同一套动画），
    卡片只剩「显示日期栏」一行，不留残余间距。 */
 .dateBody {
-  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);
+  display: flex; flex-direction: column; gap: var(--date-row-gap, 14px);
   overflow: hidden; max-height: 320px;
   transition: max-height .28s ease, opacity .2s ease, margin-top .28s ease;
 }
@@ -1919,7 +2149,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 日期字号 / 字间距：上下两行，标签在左、滑条在右（与其它行同一条行距） */
 .dateSliderRow {
   position: relative;
-  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);
+  display: flex; flex-direction: column; gap: var(--date-row-gap, 14px);
   margin-top: 0;
 }
 .dateSliderRow > .sGroup {
@@ -1934,12 +2164,12 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 子开关行与两条滑条之间、两条滑条之间都用淡分割线分隔（线落在行距正中） */
 #dateShowGroup .dateSliderRow::before {
   content: ''; position: absolute; left: 0; right: 0;
-  top: calc(var(--slider-row-gap, 18px) / -2); height: 1px;
+  top: calc(var(--date-row-gap, 14px) / -2); height: 1px;
   background: var(--white-08); pointer-events: none;
 }
 #dateSizeGroup + #dateSpacingGroup::before {
   content: ''; position: absolute; left: 0; right: 0;
-  top: calc(var(--date-row-gap, 18px) / -2); height: 1px;
+  top: calc(var(--date-row-gap, 14px) / -2); height: 1px;
   background: var(--white-08); pointer-events: none;
 }
 .toggles .dateSliderRow > .sGroup { margin-top: 0 !important; min-width: 0 }
@@ -1956,7 +2186,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 2026-12-19：字体入口拉高（设计稿示例 133px），中间用当前字体的 9:41 预览填满，
    点开字体浮窗之前就能看出字体长相；左卡与右列等高由 flex 自动撑满 */
 #fontGroup { display: flex; flex-direction: column; }
-#fontEntry { flex: 1 1 auto; min-height: 133px; margin-bottom: var(--slider-row-gap, 18px); }
+#fontEntry { flex: 1 1 auto; min-height: 133px; margin-bottom: var(--slider-row-gap, 14px); }
 /* 字体入口里「当前：xxx」居中（与上方「选择字体」和中间预览对齐） */
 #fontEntry .feCur { text-align: center; padding-right: 0; }
 #fontEntry .fePreview {
@@ -1978,14 +2208,16 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .compactEntry .feCurLabel { font-size: 11px; color: var(--white-40); margin-right: 4px; white-space: nowrap }
 .compactEntry .feCur b { font-weight: 500; color: #fff; word-break: break-word }
 .compactEntry .feArrow { position: absolute; right: 12px; bottom: 12px; font-size: 16px; color: var(--white-45) }
-/* v1.11.8：壁纸预览铺满「选择壁纸」框，保持 16:9（与内置壁纸同比例）；
-   文案压在图内下方，图片本身才能做得又大又清晰。 */
+/* v1.11.8：壁纸预览铺满「选择壁纸」框，保持 16:9；
+   画面内底行保留「选择壁纸 + ›」，「当前：xxx」移到卡片下部空位并纵向居中。 */
 .fontEntry.compactEntry.thumbEntry {
   overflow: hidden;
   min-height: 78px;
   margin-bottom: 0;
-  justify-content: flex-end;
-  padding: 12px 12px 11px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 12px 13px 10px;
 }
 .thumbEntry .bgThumb {
   position: absolute; inset: 0; z-index: 0;
@@ -2000,50 +2232,53 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   border-radius: inherit; pointer-events: none;
   background: linear-gradient(180deg, rgba(10,12,16,0) 0%, rgba(10,12,16,.10) 45%, rgba(10,12,16,.82) 100%);
 }
-.thumbEntry .feName, .thumbEntry .feCur { position: relative; z-index: 1 }
-.thumbEntry .feArrow { z-index: 1; bottom: 14px }
-.thumbEntry .feName { color: var(--white-75); text-shadow: 0 1px 3px rgba(0,0,0,.6) }
-.thumbEntry .feCur { text-shadow: 0 1px 3px rgba(0,0,0,.6) }
-.thumbEntry .feCurLabel { color: var(--white-55) }
+.thumbEntry .feName { position: relative; z-index: 1; color: var(--white-85); text-shadow: 0 1px 3px rgba(0,0,0,.6) }
+.thumbEntry .feArrow { position: static; z-index: 1; line-height: 1; color: var(--white-70); text-shadow: 0 1px 3px rgba(0,0,0,.6) }
+.bgCurLine {
+  flex: 1 1 auto;
+  display: flex; align-items: center; justify-content: flex-start;
+  min-height: 28px; padding: 8px 4px 2px;
+  text-align: left;
+}
+.bgCurLine .feCur {
+  display: block; width: 100%;
+  font-size: 13px; line-height: 1.4; color: var(--white-85);
+}
+.bgCurLine .feCurLabel { font-size: 11px; color: var(--white-40); margin-right: 4px; white-space: nowrap }
+.bgCurLine .feCur b { font-weight: 500; color: #fff; word-break: break-word }
 
-/* v1.12.1：两根竖滑块改成 iOS 控制中心风格——粗胶囊轨道 + 从下往上填充，
-   设置名竖排嵌在胶囊底部（像亮度条里的太阳图标位置），数值留在胶囊下方。 */
+/* v1.12.1：两根竖滑块改成横向同款胶囊 + 实心白圆钮；
+   数值直接居中印在白色圆钮上，设置名「暗化 / 模糊」挪到胶囊下方原数值区。 */
 #tab-backdrop > #dimGroup,
 #tab-backdrop > #blurGroup {
   position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   padding-left: 6px; padding-right: 6px;
 }
-/* 名称仍是 sGroup 的直接子元素（搜索索引靠 :scope > .sLabel 取它），
-   视觉上绝对定位到胶囊正中间（胶囊中心 = 卡片中心 - 9px：vBody 居中时下方还要
-   留出数值一行 + 间距，所以胶囊比卡片中心高 9px；写死 76px 在触控端面板拉宽 /
-   卡片被网格拉伸后会对不上，竖排字就飘到胶囊上半截甚至出边）。
-   用 data-short 显示短名、完整名只进搜索。 */
+#tab-backdrop > #dimGroup > .vBody,
+#tab-backdrop > #blurGroup > .vBody { order: 1; flex: 0 0 auto; }
 #tab-backdrop > #dimGroup > .sLabel,
 #tab-backdrop > #blurGroup > .sLabel {
-  position: absolute; left: 50%; top: calc(50% - 9px); transform: translate(-50%, -50%);
-  z-index: 2; pointer-events: none;
-  writing-mode: vertical-rl; text-orientation: upright;
-  font-size: 0; line-height: 1.1;
-  text-align: center; margin: 0; padding: 0; white-space: nowrap;
+  order: 2; position: static; transform: none;
+  font-size: 0; line-height: 1.2;
+  text-align: center; margin: 8px 0 0; padding: 0; white-space: nowrap;
+  pointer-events: none;
 }
 #tab-backdrop > #dimGroup > .sLabel::after,
 #tab-backdrop > #blurGroup > .sLabel::after {
-  content: attr(data-short); font-size: 16px; font-weight: 700;
-  letter-spacing: .16em; text-indent: .16em;   /* 竖排时把两字拉开、整体回正 */
-  /* 像被进度条盖住一层：低不透明度的白字 + 深色描边，
-     在绿色填充和深灰轨道上都保持「看得清但不抢眼」。 */
-  color: rgba(255,255,255,.46);
-  text-shadow: 0 0 2px rgba(0,0,0,.55), 0 1px 3px rgba(0,0,0,.35);
+  content: attr(data-short); font-size: 13px; font-weight: 500;
+  letter-spacing: .04em;
+  color: var(--white-85);
 }
 .vBody {
   flex: 1 1 auto; min-width: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px;
 }
+#dimVal, #blurVal { display: none; }
 
-/* 胶囊轨道：宽 40 / 高 122，圆角 20；寄语卡去掉标题变矮后，这两张卡相应变高补足对齐。
-   旋转 input 让原生滑块变成竖直，--fill 渐变随旋转变成「从下往上」填充。 */
+/* 胶囊轨道：宽 40 / 高 122，圆角 20；与横向滑条同款（外框深色胶囊 + 4px 内距 + 内嵌绿填 + 实心白圆钮），
+   旋转 -90deg 保持竖状，--fill 渐变随旋转变成「从下往上」填充，百分比数值居中落在白色圆钮上。 */
 .vRange {
   position: relative; flex: 0 0 auto;
   height: 122px; width: 40px; padding: 0; gap: 0;
@@ -2051,31 +2286,72 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .vRange input[type=range] {
   position: absolute; left: 50%; top: 50%;
   width: 122px; height: 40px; flex: none;
-  border-radius: 20px;
+  padding: 4px; box-sizing: border-box;
+  border: none; border-radius: 20px;
   transform: translate(-50%, -50%) rotate(-90deg);
-  /* 这一枚是「整条填充」的竖条，轨道就是整个盒子，所以尺寸要写满 */
   background-size: 100% 100%;
-  background-image: linear-gradient(to right,
-    var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
-    rgba(255,255,255,.10) var(--fill, 50%), rgba(255,255,255,.10) 100%);
-  box-shadow: inset 0 0 0 1px var(--white-12);
+  background-image: linear-gradient(90deg, rgba(14, 18, 28, .92) 0%, rgba(26, 34, 48, .86) 100%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .38), 0 4px 12px rgba(0, 0, 0, .26);
+  transition: box-shadow .16s ease;
 }
-/* iOS 控制中心没有可见圆点：把手做成透明、与轨道同宽，拖动整片填充区即可 */
+.vRange input[type=range]::-webkit-slider-runnable-track {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    rgba(76, 175, 125, .36) 0%,
+    rgba(110, 212, 160, .66) var(--fill, 50%),
+    transparent var(--fill, 50%),
+    transparent 100%);
+}
+.vRange input[type=range]::-moz-range-track {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(to right,
+    rgba(76, 175, 125, .36) 0%,
+    rgba(110, 212, 160, .66) var(--fill, 50%),
+    transparent var(--fill, 50%),
+    transparent 100%);
+}
+/* 实心白色圆钮（32px 严丝合缝贴合 40-8=32px 内轨），与其它滑动条一致 */
 .vRange input[type=range]::-webkit-slider-thumb {
-  width: 40px; height: 12px; border-radius: 0;
-  background: transparent; border: none; box-shadow: none;
-  -webkit-appearance: none; appearance: none; opacity: 0;
+  width: 32px; height: 32px; margin-top: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+  border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .42), 0 0 10px rgba(76, 175, 125, .45);
+  -webkit-appearance: none; appearance: none; opacity: 1;
+  transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
 }
 .vRange input[type=range]::-moz-range-thumb {
-  width: 40px; height: 12px; border-radius: 0;
-  background: transparent; border: none; box-shadow: none; opacity: 0;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+  border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .42), 0 0 10px rgba(76, 175, 125, .45);
+  opacity: 1;
+  transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
+}
+.vRange input[type=range]:active::-webkit-slider-thumb {
+  transform: scale(1.06);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .48), 0 0 14px rgba(110, 212, 160, .65);
+}
+.vRange input[type=range]:active::-moz-range-thumb {
+  transform: scale(1.06);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .48), 0 0 14px rgba(110, 212, 160, .65);
+}
+.vThumbVal {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3; pointer-events: none; user-select: none;
+  font-size: 9.5px; font-weight: 700; line-height: 1;
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  color: #14221c;
+  white-space: nowrap;
 }
 .vOut {
   margin-top: 0; text-align: center;
   font-size: 13px; font-weight: 500; letter-spacing: .02em;
   color: var(--white-85); font-variant-numeric: tabular-nums;
 }
-.splitGrid .dualSliders { position: relative; flex-direction: column; gap: var(--slider-row-gap, 18px); margin-top: 0 }
+.splitGrid .dualSliders { position: relative; flex-direction: column; gap: var(--slider-row-gap, 14px); margin-top: 0 }
 .splitGrid .dualSliders .dSlider { flex: 0 0 auto; width: 100%; position: relative; }
 /* 字体入口与两条滑条之间、字号与粗细之间各一条淡分割线（线落在间距正中） */
 .splitGrid .dualSliders::before,
@@ -2084,7 +2360,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
   background: var(--white-08); pointer-events: none;
 }
 .splitGrid .dualSliders::before,
-.splitGrid .dualSliders .dSlider + .dSlider::before { top: calc(var(--slider-row-gap, 18px) / -2); }
+.splitGrid .dualSliders .dSlider + .dSlider::before { top: calc(var(--slider-row-gap, 14px) / -2); }
 
 /* ===== 氛围白噪音浮动入口（v1.7.2：移至左下角，半透明圆形 + 声音图标） ===== */
 #ambientBtn {
@@ -2245,7 +2521,7 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 @keyframes ambPulse { 0%, 100% { opacity: .2 } 50% { opacity: 1 } }
 /* 音量百分比：不要写死白字（浅色面板上会消失），统一走会翻转的变量 */
 .ambTrack .trVal {
-  width: 34px; flex-shrink: 0; text-align: right;
+  width: var(--val-slot-pct, 36px); flex-shrink: 0; text-align: right;
   font-size: 11.5px; color: var(--white-72); font-variant-numeric: tabular-nums;
 }
 .ambTrack input[type=range] {
@@ -2326,11 +2602,13 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 
 /* 设置内 · 今日待办管理（v1.7.0） */
 .sideOpts {
+  position: relative;
   display: inline-flex; gap: 0; padding: 2px;
   background: rgba(120, 120, 128, .34);
   border-radius: 11px;
 }
 .sideOpt {
+  position: relative; z-index: 1;
   min-height: 32px; padding: 0 15px;
   border: 0; border-radius: 9px;
   background: transparent; color: var(--white-85);
@@ -2343,6 +2621,40 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .sideOpt.active {
   background: #636366; color: #fff; font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, .30), 0 3px 8px rgba(0, 0, 0, .14);
+}
+#modeSwitchGroup {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+#modeSwitchGroup .sideOpts {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(calc(86px * var(--ui-s)), 1fr));
+}
+#modeSwitchGroup .sideOpt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.segPill {
+  position: absolute;
+  left: 0; top: 2px; bottom: 2px;
+  width: 0;
+  z-index: 0;
+  border-radius: 9px;
+  background: #636366;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .30), 0 3px 8px rgba(0, 0, 0, .14);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+  transition: opacity .16s ease;
+}
+.segPill.ready { opacity: 1; }
+.has-seg-pill .sideOpt.active,
+.has-seg-pill .posOpt.active {
+  background: transparent;
+  box-shadow: none;
 }
 /* ===== v2.4.1：目标与待办改成上下三段 =====
    上：目标倒计时整宽，占满上半部分（内容最多）；
@@ -2368,6 +2680,38 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 /* 卡片标题行：左「待办内容 / N 项」，右一枚统一的「＋ 添加待办」（v2.3.0） */
 .stTodoHead { display: flex; align-items: center; gap: 12px; margin-bottom: var(--toggles-gap, 10px) }
 .stTodoHead .sLabel { margin-bottom: 0; flex: 1 1 auto; min-width: 0 }
+.stTodoActs { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px }
+.stTodoAgRow {
+  margin-bottom: 12px;
+}
+.stAgStage {
+  display: block; width: 100%;
+  border-radius: 999px;
+}
+.stAgStage ag-input {
+  display: block; width: 100%;
+  --ag-height: 40px;
+  --ag-font: 13.5px;
+  --ag-radius: 22px;
+}
+.stAgSideOpts {
+  flex: 0 0 auto;
+}
+.stAgSideOpts .sideOpt {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.stTodoUndo {
+  flex: 0 0 auto; display: inline-flex; align-items: center;
+  padding: 6px 11px; border-radius: 9px; font-size: 12px; font-family: inherit;
+  border: 1px solid rgba(76, 175, 125, .42); background: var(--color-accent-bg);
+  color: var(--white-90); cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, transform .12s ease;
+}
+.stTodoUndo:hover { background: var(--color-accent); border-color: var(--color-accent); color: #fff }
+.stTodoUndo:active { transform: scale(.96) }
 .stAddOpen {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
   padding: 6px 12px; border-radius: 9px;
@@ -2430,6 +2774,31 @@ input[type=range]:disabled::-moz-range-thumb { background: #aab2bb; cursor: not-
 .stTodoItem:hover .mv { opacity: 1 }
 .stTodoItem .mv:hover { color: var(--color-accent); background: var(--color-accent-bg) }
 
+/* 浮光 UI 微动效：勾选弹跳 / 新项滑入 / 弹窗提交旋转与空提交轻晃 */
+@keyframes ckPop {
+  0% { transform: scale(.72); }
+  55% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+@keyframes todoEnter {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes taNudge {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-3px); }
+  52% { transform: translateX(3px); }
+  78% { transform: translateX(-1.5px); }
+}
+.todoItem .ck.is-pop,
+.stTodoItem .ck.is-pop { animation: ckPop .32s var(--ease-out); }
+.todoItem.is-enter,
+.stTodoItem.is-enter { animation: todoEnter .26s var(--ease-out); }
+#todoAddInput.is-nudge {
+  animation: taNudge .28s ease;
+  border-color: rgba(255, 138, 128, .75);
+}
+
 /* ==========================================================
    v1.3 覆盖层：可访问性 / 触摸设备 / 新增控件 / 显示口径
    ========================================================== */
@@ -2465,6 +2834,9 @@ button:focus-visible, input:focus-visible, [role="button"]:focus-visible {
   outline: 2px solid rgba(255, 255, 255, .55);
   outline-offset: -2px;
 }
+.numStepper .nsInput:focus-visible {
+  outline: none;
+}
 input, textarea {
   -webkit-user-select: text;
   user-select: text;
@@ -2493,16 +2865,119 @@ input, textarea {
   align-items: stretch;
 }
 #tab-about > .aboutHero {
+  position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center;
   padding: 24px 16px 22px;
+  cursor: pointer;
+}
+#tab-about > .aboutHero.egg-tilt .abLogo {
+  transform: scale(1.05) rotate(-7deg);
+}
+#tab-about > .aboutHero.egg-flying .abLogo {
+  opacity: 0;
 }
 .abLogo {
   flex: 0 0 auto; width: 72px; height: 72px; border-radius: 18px;
   display: block; object-fit: cover;
   border: 1px solid var(--white-16);
   box-shadow: 0 6px 16px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .16);
+  transition: transform .26s cubic-bezier(.22, 1.35, .36, 1), opacity .18s ease;
   user-select: none; -webkit-user-select: none;
+}
+/* 全屏彩蛋舞台（关于首卡连点 5 下触发） */
+.eggOverlay {
+  position: fixed; inset: 0; z-index: 9999;
+  overflow: hidden; pointer-events: auto;
+  background: radial-gradient(circle at 50% 48%, rgba(26, 22, 34, .78) 0%, rgba(6, 9, 16, .92) 72%);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  opacity: 0; transition: opacity .5s ease;
+}
+.eggOverlay.show { opacity: 1; }
+.eggOverlay.out { opacity: 0; transition: opacity .65s ease; }
+.eggFlyLogo {
+  position: fixed; left: 0; top: 0;
+  border-radius: 22px; object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .55), 0 0 38px rgba(255, 168, 76, .35);
+  will-change: transform, opacity, filter;
+  pointer-events: none;
+}
+.eggDrop {
+  position: fixed; left: 50%; top: 50%;
+  pointer-events: none; user-select: none;
+  will-change: transform, opacity, filter;
+}
+.eggDrop.eggWord {
+  padding: 6px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 500; letter-spacing: .08em; white-space: nowrap;
+  color: rgba(255, 246, 232, .92);
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .20);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .30);
+}
+.eggDrop.eggChip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; border-radius: 10px;
+  font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(76, 175, 125, .42), rgba(28, 68, 52, .64));
+  border: 1px solid rgba(154, 236, 194, .35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .32);
+}
+.eggDrop.eggSwitch {
+  width: 42px; height: 24px; border-radius: 999px; padding: 3px; box-sizing: border-box;
+  background: rgba(76, 175, 125, .72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .32);
+}
+.eggDrop.eggSwitch::after {
+  content: ''; display: block; width: 18px; height: 18px; border-radius: 50%;
+  margin-left: auto; background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .3);
+}
+.eggDrop.eggStar {
+  font-size: 18px; color: #ffcf7d;
+  text-shadow: 0 0 14px rgba(255, 164, 68, .75);
+}
+.eggFinale {
+  position: fixed; left: 50%; top: 50%;
+  display: inline-flex; align-items: baseline; justify-content: center;
+  padding-left: .24em;
+  font-family: 'Egg Xiaobiaosong', 'FZXiaoBiaoSong-B05S', '方正小标宋简', 'Tour Serif', serif;
+  font-size: clamp(28px, 5.2vw, 64px);
+  font-weight: 400; line-height: 1.25; white-space: nowrap;
+  transform: translate(-50%, -50%) scale(1);
+  pointer-events: none; user-select: none;
+  will-change: transform, opacity, filter;
+  transition: transform .85s cubic-bezier(.22, 1.15, .36, 1);
+}
+.eggChar {
+  display: inline-block;
+  letter-spacing: .16em;
+  opacity: 0;
+  transform: translateY(10px) scale(.86);
+  transition: opacity .22s ease, transform .26s cubic-bezier(.22, 1.3, .36, 1);
+}
+.eggChar:last-child { letter-spacing: 0; }
+.eggChar.on { opacity: 1; transform: translateY(0) scale(1); }
+.eggChar.white {
+  color: rgba(255, 248, 238, .92);
+  text-shadow: 0 0 20px rgba(255, 240, 220, .28);
+}
+.eggChar.orange {
+  color: #ff9c3b;
+  text-shadow: 0 0 24px rgba(255, 140, 46, .58);
+}
+.eggFinale.step-up {
+  transform: translate(-50%, -50%) scale(1.18);
+}
+.eggFinale.zoom-out {
+  transition: none;
+  animation: eggFinaleZoom 1.9s cubic-bezier(.55, 0, .95, .45) forwards;
+}
+@keyframes eggFinaleZoom {
+  0%   { opacity: 1; transform: translate(-50%, -50%) scale(1.18); filter: blur(0px); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(4.6);  filter: blur(12px); }
 }
 /* 主名称：与作者名同一字体栈 / 字号（22px / 700）；汉字字距略放开一点，避免两字挨太紧 */
 .abName {
@@ -2533,6 +3008,20 @@ input, textarea {
   grid-column: 1 / -1;
   margin: 0; padding: 14px 10px;
   display: flex; align-items: center;
+}
+#tab-about > #backupGroup {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.backupBtns {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.backupBtns .sideOpt {
+  background: var(--white-06); color: var(--white-80);
+  border: 1px solid var(--white-12);
+}
+.backupBtns .sideOpt:hover {
+  background: var(--white-12); color: #fff;
 }
 .abPhrase {
   position: relative; flex: 1 1 0; min-width: 0;
@@ -2597,7 +3086,7 @@ input, textarea {
   margin: 0 0 12px; font-size: 12px; color: var(--white-60);
 }
 .ambMasterVolRow input[type=range] { flex: 1; min-width: 0; }
-.ambMasterVolRow span:last-child { width: 34px; text-align: right; color: var(--white-50); }
+.ambMasterVolRow span:last-child { width: var(--val-slot-pct, 36px); text-align: right; color: var(--white-50); }
 
 /* 触摸设备：为纯 hover 交互提供替代入口（v1.7.0 重做）
    - 模式栏不常驻：点顶部边缘唤出（热区见 #topHotzone）；全屏按钮常驻右下角，直接点
@@ -2803,9 +3292,9 @@ html.seg-font .segOnly { display: flex; }
    淡出、这个 label 淡入，两者位置完全重合（盒左 + 40px），文字不会向右漂移 */
 .sSearchLabel {
   position: absolute; left: 40px; top: 50%; transform: translate(0, -50%);
-  display: block; width: 26px; height: 1em;
+  display: block; width: 26px; height: auto;
   color: var(--white-40);
-  font-size: 13px; line-height: 1; letter-spacing: .02em; white-space: nowrap;
+  font-size: 12px; line-height: 1.35; letter-spacing: .02em; white-space: nowrap;
   opacity: 0; pointer-events: none;
   transition: opacity .2s ease;
 }
@@ -2826,7 +3315,7 @@ html.seg-font .segOnly { display: flex; }
   flex: 1 1 auto; min-width: 0; width: 0; opacity: 0; pointer-events: none;
   height: 100%; padding: 0; margin: 0 0 0 40px;
   border: none; outline: none; background: transparent; -webkit-appearance: none; appearance: none;
-  color: #fff; font-size: 13px; letter-spacing: .02em; font-family: inherit;
+  color: #fff; font-size: 12px; letter-spacing: .02em; font-family: inherit;
   /* 收起：快速淡出、不带延迟（和悬停 label 在同一位置交叉，不会出现两个「搜索」错位）；
      展开：延迟淡入（等长条展开一点再出现）。
      触控端的「收起立即隐藏」覆盖写在 @media (hover: none) 里，别改到公共规则上 */
@@ -3000,7 +3489,15 @@ html.standalone #bg { top: 0; height: 100vh; height: 100lvh; }
 }
 /* 光晕大小滑条所在的折叠体：与上述进度条行统一间距（晚十二）；
    屏幕动态效果的粒子区仍是普通 --toggles-gap，不受影响。 */
-#tapBody { margin-top: var(--slider-row-gap, 18px) }
+#tapBody {
+  margin-top: calc(var(--slider-row-gap, 14px) / 2);
+  padding-top: calc(var(--slider-row-gap, 14px) / 2);
+  border-top: 1px solid var(--white-08);
+}
+#tapBody.collapsed {
+  max-height: 0; margin-top: 0; padding-top: 0;
+  border-top-color: transparent; opacity: 0; pointer-events: none;
+}
 .fxBody.collapsed { max-height: 0; margin-top: 0; opacity: 0; pointer-events: none; }
 
 /* 窗户雨滴：叠在壁纸与暗化层之上、时钟之下。
@@ -3122,11 +3619,12 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
      按 iPad 分辨率整体放大（--ui-s 由 app.js 按视口算），底栏改成和电脑同款的
      液态玻璃胶囊——每颗按钮常态就带图标 + 文字，搜索 / 引导也是同高胶囊，放松好点。
      底栏选类胶囊支持按住左右滑动，像鼠标移动那样逐颗高亮放大（见 app.js initTabsSpring）。 */
-  /* 2026-12-19：底栏加宽到放松的胶囊形态后，原 580px 面板只比底栏宽一点，
-     底栏几乎贴着面板左右边（实测只剩 7~13px，比内边距还小）。
-     拉宽到 680px / 96vw，底栏两侧各留出 55~80px 呼吸位 */
+  /* 2026-12-20：回到老版本 580px 稍大一点的比例（用户嫌 680px*ui-s=816px 太大）。
+     ui-s 同步从 1.06~1.3 压到 1.05~1.12，实测面板 609~650px（占屏 ~56%），
+     回到用户说的「之前好看的比例稍大一点」。底栏带字胶囊约 609px 与面板接近，
+     与用户当前的视觉一致（图1 底栏本就贴近面板两边），不再单独撑大面板。 */
   #settingsBox {
-    width: min(96vw, calc(680px * var(--ui-s)));
+    width: min(94vw, calc(580px * var(--ui-s)));
     padding: calc(14px * var(--ui-s)) calc(16px * var(--ui-s));
   }
   .sHeader { min-height: calc(46px * var(--ui-s)); margin-bottom: 10px; }
@@ -3144,26 +3642,43 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
     touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   #settingsBox.search-open .sDock > .sTabs { transform: translate(0, -50%) scale(.9); }
-  /* 触控端指示胶囊常驻：选中与按住拖动共用同一枚玻璃薄片（点击切换分类时从旧位置
-     平滑滑到新按钮，不再淡出 / 重新出现造成闪现）；按钮自带的选中 / 高亮薄片在触控端
-     一律透明，让胶囊成为唯一高亮。按住时禁用 :active 的 scale(.97)，让 JS 写的弹性放大生效 */
-  .sTabPill { opacity: 1; }
+  /* 触控端「01 伸缩标签」：宽度总和恒定，仅当前选中项展开显示「图标 + 文字」；
+     外框保持深色液态玻璃，滑动胶囊融合现有翠绿点缀色（#4caf7d）与曜石暗底。 */
+  .sTabPill {
+    opacity: 1;
+    top: 4px; height: calc(100% - 8px);
+    background: linear-gradient(150deg,
+      rgba(76, 175, 125, .44) 0%,
+      rgba(44, 118, 86, .52) 52%,
+      rgba(24, 58, 46, .66) 100%);
+    border: .5px solid rgba(154, 236, 194, .38);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .36),
+      inset 0 -1px 0 rgba(16, 48, 34, .45),
+      0 6px 18px rgba(0, 0, 0, .38),
+      0 0 16px rgba(76, 175, 125, .24);
+  }
   .sTabs.is-dragging .sTabBtn:active { transform: none; }
   .sTabBtn.active::before,
   .sTabBtn.is-hot::before,
   .sTabBtn.active.is-hot::before { background-color: transparent; box-shadow: none; }
   .sTabBtn {
     height: calc(var(--side) - 8px); min-width: 0;
-    padding: 0 calc(13px * var(--ui-s)); font-size: calc(14px * var(--ui-s));
+    padding: 0; overflow: hidden;
+    font-size: calc(14px * var(--ui-s));
+    color: rgba(255, 255, 255, .56);
+    transition: color .16s ease;
   }
-  .sTabIc { width: calc(21px * var(--ui-s)); height: calc(21px * var(--ui-s)); }
+  .sTabIc { width: calc(21px * var(--ui-s)); height: calc(21px * var(--ui-s)); flex: 0 0 auto; }
   .sTabLabel {
-    width: auto; height: 1em; margin-left: calc(6px * var(--ui-s));
-    opacity: 1; transform: none; font-size: calc(14px * var(--ui-s)); line-height: 1;
+    flex: 0 0 auto; width: 0; height: auto; margin-left: 0;
+    opacity: 0; transform: translateX(-6px);
+    overflow: hidden; white-space: nowrap;
+    font-size: calc(14px * var(--ui-s)); line-height: 1.35;
   }
-  .sTabBtn:hover { color: var(--white-75); }
+  .sTabBtn:hover { color: rgba(255, 255, 255, .56); }
   .sTabBtn:hover::before { background-color: transparent; }
-  .sTabBtn.active, .sTabBtn.active:hover, .sTabBtn.is-hot { color: #fff; }
+  .sTabBtn.active, .sTabBtn.active:hover, .sTabBtn.is-hot { color: #fff; font-weight: 600; }
   .sTabBtn.active:hover::before { background-color: transparent; box-shadow: none; }
   /* 触控端搜索：点一下直接从圆钮向右展开成整条（去掉 :hover 那一段）；
      宽度 / 按下弹性 / 展开脉冲全部由 app.js 的搜索弹簧逐帧驱动（和选类按钮同一套物理），
@@ -3191,13 +3706,14 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   .sSearch.expanded input { transition: opacity .14s ease .1s; }
   .sGuide {
     left: auto; right: 0; width: auto; height: var(--side); min-width: var(--side);
-    padding: 0 calc(14px * var(--ui-s));
+    padding: 0 calc(11px * var(--ui-s));
   }
   .sGuide:hover { width: auto; }
   .sGuideIc { width: calc(21px * var(--ui-s)); height: calc(21px * var(--ui-s)); }
   .sGuideLabel {
-    width: auto; height: 1em; margin-left: calc(6px * var(--ui-s));
-    opacity: 1; transform: none; font-size: calc(14px * var(--ui-s)); line-height: 1;
+    width: auto; height: auto; margin-left: calc(5px * var(--ui-s));
+    opacity: 1; transform: none; overflow: visible;
+    font-size: calc(14px * var(--ui-s)); line-height: 1.35;
   }
   .sBody { padding-bottom: 12px }
   /* 主界面模式栏 / 全屏钮在触控端也放大一点，好点 */
@@ -3209,35 +3725,89 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
      17px 宽、7px 图标，手指很难点中；横向滑条是 4px 细轨 + 18px 圆点，拖不准。
      这里按 --ui-s 统一放大可交互控件，并把横向滑条改成和外观页「暗化 / 模糊」
      竖条同材质的实心胶囊条——只是横过来。 */
-  /* 横向滑条：整条实心胶囊（已填充 accent，未填充半透明），无可见圆点，
-     整条可点可拖（和暗化 / 模糊竖胶囊一个道理）；排除那两根竖胶囊。
-     厚度 16px * ui-s（2026-12-19 按设计稿示例再收窄一档，原来 24*ui-s 太厚，
-     在 816 宽面板里像两条大色块压着正文） */
+  /* 横向滑条（参考「日夜调光」外框胶囊 + 内嵌渐变填充 + 内嵌发光圆钮；
+     省略日夜图标、天空背景与悬浮字标）：保留触控端按住可拖的大胶囊高度，
+     并排除外观页两根竖胶囊（#dimRange / #blurRange）。 */
   #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange) {
-    height: calc(16px * var(--ui-s));
+    height: calc(26px * var(--ui-s));
+    padding: calc(3px * var(--ui-s));
+    box-sizing: border-box;
     border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, .18);
     background-size: 100% 100%;
-    background-image: linear-gradient(to right,
-      var(--color-accent) 0%, var(--color-accent) var(--fill, 50%),
-      rgba(255,255,255,.15) var(--fill, 50%), rgba(255,255,255,.15) 100%);
-    box-shadow: inset 0 0 0 1px var(--white-10);
-    transition: transform .12s ease;
+    background-image: linear-gradient(180deg, rgba(26, 34, 48, .86) 0%, rgba(14, 18, 28, .92) 100%);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .38), 0 4px 14px rgba(0, 0, 0, .28);
+    transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-webkit-slider-runnable-track {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(to right,
+      rgba(76, 175, 125, .34) 0%,
+      rgba(110, 212, 160, .62) var(--fill, 50%),
+      transparent var(--fill, 50%),
+      transparent 100%);
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-moz-range-track {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(to right,
+      rgba(76, 175, 125, .34) 0%,
+      rgba(110, 212, 160, .62) var(--fill, 50%),
+      transparent var(--fill, 50%),
+      transparent 100%);
   }
   #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-webkit-slider-thumb {
     -webkit-appearance: none; appearance: none;
-    width: calc(16px * var(--ui-s)); height: calc(16px * var(--ui-s));
-    border-radius: 50%; background: transparent; border: none; box-shadow: none; opacity: 0;
+    width: calc(20px * var(--ui-s)); height: calc(20px * var(--ui-s));
+    margin-top: 0;
+    border-radius: 50%; opacity: 1;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .42), 0 0 12px rgba(76, 175, 125, .45);
+    transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
   }
   #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange)::-moz-range-thumb {
-    width: calc(16px * var(--ui-s)); height: calc(16px * var(--ui-s));
-    border-radius: 50%; background: transparent; border: none; box-shadow: none; opacity: 0;
+    width: calc(20px * var(--ui-s)); height: calc(20px * var(--ui-s));
+    border-radius: 50%; opacity: 1;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eaf7f0 68%, #cde9db 100%);
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .42), 0 0 12px rgba(76, 175, 125, .45);
+    transition: transform .16s cubic-bezier(.22, 1.4, .36, 1), box-shadow .16s ease;
   }
-  /* 按下时轻微鼓起，给一点触控反馈 */
-  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active { transform: scaleY(1.06); }
-  /* 禁用态（粗细滑条在没有粗体字重时）：轨道退回中性灰，不残留 accent 填充 */
+  /* 按下时外框亮边 + 圆钮轻微放大泛光 */
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, .38), 0 4px 16px rgba(76, 175, 125, .24);
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active::-webkit-slider-thumb {
+    transform: scale(1.08);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .48), 0 0 16px rgba(110, 212, 160, .65);
+  }
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):active::-moz-range-thumb {
+    transform: scale(1.08);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .48), 0 0 16px rgba(110, 212, 160, .65);
+  }
+  /* 禁用态（粗细滑条在没有粗体字重时）：暗玻璃外框保留，清掉填充并弱化圆钮 */
   #settingsBox .sBody .dSlider.is-disabled input[type=range],
   #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled {
-    background-image: linear-gradient(rgba(255,255,255,.14), rgba(255,255,255,.14));
+    background-image: linear-gradient(180deg, rgba(24, 30, 42, .56) 0%, rgba(14, 18, 28, .64) 100%);
+    border-color: rgba(255, 255, 255, .1);
+  }
+  #settingsBox .sBody .dSlider.is-disabled input[type=range]::-webkit-slider-runnable-track,
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-webkit-slider-runnable-track {
+    background: transparent;
+  }
+  #settingsBox .sBody .dSlider.is-disabled input[type=range]::-moz-range-track,
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-moz-range-track {
+    background: transparent;
+  }
+  #settingsBox .sBody .dSlider.is-disabled input[type=range]::-webkit-slider-thumb,
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-webkit-slider-thumb {
+    opacity: .42; background: #9aa4af; box-shadow: none;
+  }
+  #settingsBox .sBody .dSlider.is-disabled input[type=range]::-moz-range-thumb,
+  #settingsBox .sBody input[type=range]:not(#dimRange):not(#blurRange):disabled::-moz-range-thumb {
+    opacity: .42; background: #9aa4af; box-shadow: none;
   }
 
   /* 步进器：整体放大，箭头热区从 17×15 提到 ~38×24（手指可点），箭头图标跟着字号放大 */
@@ -3276,15 +3846,25 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
     left: calc(3px * var(--ui-s)); top: calc(3px * var(--ui-s));
   }
   .switch input:checked + .slider::before { transform: translateX(calc(23px * var(--ui-s))); }
+  .switch.is-js-sw input:checked + .slider::before { transform: translate3d(var(--sw-x, calc(23px * var(--ui-s))), 0, 0); }
   .switch.sm { width: calc(42px * var(--ui-s)); height: calc(24px * var(--ui-s)); }
   .switch.sm .slider::before {
     width: calc(18px * var(--ui-s)); height: calc(18px * var(--ui-s));
     left: calc(3px * var(--ui-s)); top: calc(3px * var(--ui-s));
   }
   .switch.sm input:checked + .slider::before { transform: translateX(calc(18px * var(--ui-s))); }
+  .switch.sm.is-js-sw input:checked + .slider::before { transform: translate3d(var(--sw-x, calc(18px * var(--ui-s))), 0, 0); }
 
-  /* 分段控件（显示模式 / 距离·目标·还有 / 日期上方·时间下方 等）与两枚小按钮 */
+  /* 分段控件（距离·目标·还有 / 日期上方·时间下方 等）与两枚小按钮 */
+  #modeSwitchGroup {
+    padding: calc(10px * var(--ui-s)) calc(15px * var(--ui-s));
+  }
   .sideOpts, .posOpts { padding: calc(2px * var(--ui-s)); border-radius: calc(13px * var(--ui-s)); }
+  .segPill {
+    top: calc(2px * var(--ui-s));
+    bottom: calc(2px * var(--ui-s));
+    border-radius: calc(11px * var(--ui-s));
+  }
   .sideOpt, .posOpt {
     min-height: calc(40px * var(--ui-s)); font-size: calc(15px * var(--ui-s));
     border-radius: calc(11px * var(--ui-s));
@@ -3304,8 +3884,20 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
     padding: calc(12px * var(--ui-s)) calc(14px * var(--ui-s)) !important;
     border-radius: calc(12px * var(--ui-s)) !important;
   }
-  #rainParamsBox .toggleRow { margin-bottom: calc(12px * var(--ui-s)) !important; }
-  #rainParamsBox input[type=range] { width: calc(170px * var(--ui-s)) !important; }
+  .rainCtrl { gap: calc(6px * var(--ui-s)); }
+  #rainParamsBox input[type=range] { width: calc(175px * var(--ui-s)); flex: 0 0 calc(175px * var(--ui-s)); }
+  .rainVal {
+    width: calc(80px * var(--ui-s)); flex: 0 0 calc(80px * var(--ui-s));
+    font-size: calc(14.5px * var(--ui-s));
+  }
+  .stTodoUndo { padding: calc(8px * var(--ui-s)) calc(12px * var(--ui-s)); font-size: calc(13.5px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
+  .stTodoAgRow { margin-bottom: calc(12px * var(--ui-s)); }
+  .stAgStage ag-input {
+    --ag-height: calc(48px * var(--ui-s));
+    --ag-font: calc(15px * var(--ui-s));
+    --ag-radius: calc(26px * var(--ui-s));
+  }
+  .stAgSideOpts .sideOpt { min-width: calc(36px * var(--ui-s)); padding: 0 calc(11px * var(--ui-s)); min-height: calc(32px * var(--ui-s)); font-size: calc(13px * var(--ui-s)); }
   .stAddOpen { padding: calc(8px * var(--ui-s)) calc(14px * var(--ui-s)); font-size: calc(14.5px * var(--ui-s)); border-radius: calc(10px * var(--ui-s)); }
   .stAddOpen .ic { width: calc(12px * var(--ui-s)); height: calc(12px * var(--ui-s)); }
 
@@ -3321,12 +3913,15 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   #dateShowGroup .subToggle span { font-size: calc(15px * var(--ui-s)); }
   .sBody .noiseCap, .sBody .noiseVal { font-size: calc(14px * var(--ui-s)); }
   .sBody .noiseCap { color: var(--white-80); }
-  .sBody .noiseVal { width: auto; min-width: calc(46px * var(--ui-s)); }
+  .sBody .noiseVal { width: var(--val-slot-pct); min-width: var(--val-slot-pct); }
   .sBody .miniHint { font-size: calc(12.5px * var(--ui-s)); color: var(--white-60); }
   /* 字体 / 壁纸入口的文案：公共规则是 12px / 11px 的灰字，触控端一并放大提亮 */
   .sBody .compactEntry .feName { font-size: calc(14px * var(--ui-s)); color: var(--white-80); }
-  .sBody .compactEntry .feCur { font-size: calc(13.5px * var(--ui-s)); color: var(--white-80); }
-  .sBody .compactEntry .feCurLabel { font-size: calc(12px * var(--ui-s)); color: var(--white-60); }
+  .sBody .compactEntry .feCur,
+  .sBody .bgCurLine .feCur { font-size: calc(13.5px * var(--ui-s)); color: var(--white-80); }
+  .sBody .compactEntry .feCurLabel,
+  .sBody .bgCurLine .feCurLabel { font-size: calc(12px * var(--ui-s)); color: var(--white-60); }
+  .sBody .bgCurLine { padding: calc(10px * var(--ui-s)) 4px calc(2px * var(--ui-s)); }
   /* 日期栏 / 倒计时字号的滑条在触控端同样不限宽：独自一条就铺满整行，并排的各占一半 */
   /* 白噪音分类竖条与变体圆圈也放大一档，手指点得中 */
   #settingsBox .ambCats { gap: calc(3px * var(--ui-s)); grid-auto-rows: calc(38px * var(--ui-s)); }
@@ -3350,9 +3945,18 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
     /* 触控端专属的加大间距：普通行 12*ui-s（比 PC 10px 大）、进度条行 18*ui-s。
        这些覆盖只作用于触控端，PC 端不受影响（分开处理）。 */
     --toggles-gap: calc(12px * var(--ui-s));
-    --slider-row-gap: calc(18px * var(--ui-s));
-    --date-row-gap: calc(26px * var(--ui-s));  /* 日期字号/字间距之间进一步拉大（26*ui-s） */
+    --slider-row-gap: calc(12px * var(--ui-s));
+    --date-row-gap: calc(12px * var(--ui-s));
     --row-h: calc(42px * var(--ui-s));   /* 触控端所有设置行统一高度 */
+    --val-slot: calc(36px * var(--ui-s));
+    --val-slot-pct: calc(44px * var(--ui-s));
+  }
+  .sBody .sizeRow { gap: calc(6px * var(--ui-s)); }
+  .sBody .splitGrid .dualSliders .dSlider { gap: calc(6px * var(--ui-s)); }
+  .sBody #todoSizeGroup, .sBody #todoOpacityGroup { gap: calc(8px * var(--ui-s)); }
+  .sBody .sizeRow .sVal,
+  .sBody .splitGrid .dualSliders .dVal {
+    font-size: calc(14.5px * var(--ui-s));
   }
   .sBody .toggles { gap: var(--toggles-gap); }
   /* 卡片之间的网格缝也收一档（12 → 10*ui-s） */
@@ -3407,7 +4011,7 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   /* 字体入口：中间预览随触控放大，入口内边距与下方滑条间距同步 */
   #fontEntry {
     padding: calc(12px * var(--ui-s)) calc(14px * var(--ui-s));
-    margin-bottom: var(--toggles-gap);
+    margin-bottom: var(--slider-row-gap);
   }
   #fontEntry .fePreview { font-size: calc(42px * var(--ui-s)); }
   #fontEntry .fePreview.segment { font-size: calc(30px * var(--ui-s)); }
@@ -3429,7 +4033,12 @@ html.intro #onboard { opacity: 1; pointer-events: auto }
   .abLogo, .abAvatar { width: calc(76px * var(--ui-s)); height: calc(76px * var(--ui-s)); }
   .abAvatar { margin-bottom: calc(14px * var(--ui-s)); }
   .abName { margin-top: calc(14px * var(--ui-s)); font-size: calc(22px * var(--ui-s)); }
-  .abTag, .abAuthorRole { margin-top: calc(8px * var(--ui-s)); font-size: calc(15px * var(--ui-s)); color: var(--white-80); }
+  .abAuthorRole { margin-top: calc(8px * var(--ui-s)); font-size: calc(15px * var(--ui-s)); color: var(--white-80); }
+  .abTag {
+    margin-top: calc(8px * var(--ui-s)); padding: 0;
+    font-size: calc(12.5px * var(--ui-s)); color: var(--white-80);
+    white-space: nowrap;
+  }
   .abVer {
     height: calc(28px * var(--ui-s)); padding: 0 calc(11px * var(--ui-s));
     margin-top: calc(16px * var(--ui-s)); font-size: calc(13.5px * var(--ui-s)); color: var(--white-85);
@@ -3686,6 +4295,7 @@ html[data-coach="1"] #fsBtn.coachDrop { animation: coachRiseIn .46s var(--ease-o
 }
 @media (prefers-reduced-motion: reduce) {
   .coachGo { animation: none; }
+  .segPill, .clockPreview { transition: none !important; }
 }
 .coachBtns { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 13px }
 .coachSkip {
@@ -3717,46 +4327,56 @@ html[data-coach="1"] #fsBtn.coachDrop { animation: coachRiseIn .46s var(--ease-o
   contain: strict;
 }
 .tapPulse {
-  position: absolute; border-radius: 50%;
+  position: absolute; left: 0; top: 0; border-radius: 50%;
   pointer-events: none; will-change: transform, opacity;
-  /* 光环本体：中心亮、往外淡掉的软光斑，边缘不描硬线（描了就像个空心圆圈） */
+  transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1);
+  /* 纯雾散光晕：由内到外平滑过渡到完全透明，无中心硬点、无硬描边 */
   background:
     radial-gradient(circle at 50% 50%,
-      rgba(232, 248, 255, .40) 0%,
-      rgba(198, 232, 255, .22) 34%,
-      rgba(170, 215, 255, .06) 60%,
-      rgba(170, 215, 255, 0) 74%);
-  box-shadow:
-    0 0 16px 4px rgba(150, 210, 255, .20),
-    inset 0 0 14px 2px rgba(230, 248, 255, .16);
-  animation: tapPulse .62s cubic-bezier(.16, .84, .30, 1) forwards;
+      rgba(220, 242, 255, .36) 0%,
+      rgba(192, 228, 255, .24) 28%,
+      rgba(168, 214, 255, .10) 54%,
+      rgba(160, 210, 255, .025) 76%,
+      rgba(160, 210, 255, 0) 100%);
+  box-shadow: 0 0 22px 6px rgba(160, 212, 255, .14);
+  animation: tapPulse .68s cubic-bezier(.16, .82, .28, 1) forwards;
 }
-/* 内层亮核：一小粒白光，先亮后收 —— 这是「点到了」的即时信号 */
-.tapPulse::after {
-  content: ''; position: absolute; left: 50%; top: 50%;
-  width: 22%; height: 22%; margin: -11% 0 0 -11%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 50%,
-    rgba(255, 255, 255, .92) 0%, rgba(214, 240, 255, .55) 45%, rgba(200, 232, 255, 0) 72%);
-  animation: tapPulseCore .62s ease-out forwards;
+/* 长按态：淡入后持续常显，按住移动时通过 --px/--py 实时跟随 */
+.tapPulse.hold {
+  animation: tapHoldIn .20s cubic-bezier(.16, .84, .30, 1) forwards;
+}
+/* 松手态：从当前大小向外轻柔雾散消退 */
+.tapPulse.release {
+  animation: tapMistOut .48s cubic-bezier(.16, .82, .28, 1) forwards;
 }
 @keyframes tapPulse {
-  0% { transform: scale(.28); opacity: 0 }
-  14% { opacity: .95 }
-  60% { opacity: .55 }
-  100% { transform: scale(1); opacity: 0 }
+  0%   { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(.38); opacity: 0 }
+  18%  { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(.86); opacity: .92 }
+  100% { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.28); opacity: 0 }
 }
-@keyframes tapPulseCore {
-  0% { transform: scale(.4); opacity: 0 }
-  16% { transform: scale(1.15); opacity: .95 }
-  100% { transform: scale(.9); opacity: 0 }
+@keyframes tapHoldIn {
+  0%   { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(.42); opacity: 0 }
+  100% { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1); opacity: .92 }
 }
-/* 系统开了「减少动态效果」：不放大，只亮一下 */
+@keyframes tapMistOut {
+  0%   { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1); opacity: .9 }
+  100% { transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.4); opacity: 0 }
+}
+/* 系统开了「减少动态效果」：不放大，只柔和淡入淡出 */
 .tapPulse.calm { animation: tapPulseCalm .30s ease-out forwards }
-.tapPulse.calm::after { animation: tapPulseCalm .30s ease-out forwards }
+.tapPulse.calm.hold { animation: tapHoldCalm .18s ease-out forwards }
+.tapPulse.calm.release { animation: tapOutCalm .26s ease-out forwards }
 @keyframes tapPulseCalm {
-  0% { opacity: 0 }
-  30% { opacity: .9 }
+  0%   { opacity: 0 }
+  30%  { opacity: .88 }
+  100% { opacity: 0 }
+}
+@keyframes tapHoldCalm {
+  0%   { opacity: 0 }
+  100% { opacity: .88 }
+}
+@keyframes tapOutCalm {
+  0%   { opacity: .88 }
   100% { opacity: 0 }
 }
 
@@ -3825,6 +4445,7 @@ body.cd-below #mottoWrap { top: calc(100% + var(--cd-gap, 40px)) }
 .taSideRow { display: flex; align-items: center; gap: 10px; margin-top: 13px }
 .taSideLbl { font-size: 12px; color: var(--white-55); letter-spacing: .06em; flex: 0 0 auto }
 .taSideOpts {
+  position: relative;
   display: inline-flex; gap: 0; flex: 0 0 auto; padding: 2px;
   background: rgba(120, 120, 128, .34); border-radius: 11px;
 }
@@ -3843,8 +4464,10 @@ body.cd-below #mottoWrap { top: calc(100% + var(--cd-gap, 40px)) }
   border: 1px solid var(--color-accent); background: var(--color-accent-bg);
   color: #fff; cursor: pointer; transition: background-color .16s, transform .12s;
 }
-.taOk .ic { width: 11px; height: 11px }
+.taOk .ic { width: 11px; height: 11px; transition: transform .24s var(--ease-out) }
 .taOk:hover { background: var(--color-accent) }
+.taOk:hover .ic,
+.taOk.is-spin .ic { transform: rotate(90deg) }
 .taOk:active { transform: scale(.96) }
 
 /* v2.6.0：倒计时位置这一行回到「标题在左、两个胶囊在右」。

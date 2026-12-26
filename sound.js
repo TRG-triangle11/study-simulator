@@ -65,7 +65,37 @@ function playSoftTick() {
   osc.stop(now + 0.06);
 }
 
+/**
+ * 播放更柔和的休息结束 / 阶段切换提示音
+ */
+function playBreakChime() {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const freqs = [396, 594];
+
+  freqs.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+
+    gain.gain.setValueAtTime(0, now + idx * 0.12);
+    gain.gain.linearRampToValueAtTime(0.11 / (idx + 1), now + idx * 0.12 + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.12 + 1.8);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now + idx * 0.12);
+    osc.stop(now + idx * 0.12 + 1.9);
+  });
+}
+
 window.StudySound = {
   playFocusChime,
+  playBreakChime,
   playSoftTick
 };

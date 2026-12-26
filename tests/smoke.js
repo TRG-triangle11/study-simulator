@@ -25,7 +25,7 @@ function check(name, fn) {
 
 console.log('\n[1] util.js 纯函数');
 const U = require(path.join(ROOT, 'util.js'));
-check('版本号为 2.5.1', () => assert.strictEqual(U.VERSION, '2.5.1'));
+check('版本号为 2.6.0', () => assert.strictEqual(U.VERSION, '2.6.0'));
 check('本地日期在 UTC+8 凌晨不跨日', () => {
   assert.strictEqual(U.localDateKey(new Date(2026, 10, 13, 0, 30)), '2026-11-13');
   assert.strictEqual(U.localDateKey(new Date(2026, 0, 1, 7, 59)), '2026-01-01');
@@ -81,7 +81,7 @@ check('JS 中引用的 #id 均存在于 index.html', () => {
 check('index.html 脚本加载顺序正确（util 最先）', () => {
   const html = read('index.html');
   const order = Array.from(html.matchAll(/<script src="([^"]+)"/g), (m) => m[1].split('?')[0]);
-  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'intro.js', 'tour.js', 'pulse.js', 'tips.js', 'coach.js', 'app.js']);
+  assert.deepStrictEqual(order, ['util.js', 'db.js', 'sound.js', 'ambient.js', 'particles.js', 'window-rain.js', 'intro.js', 'tour.js', 'pulse.js', 'tips.js', 'coach.js', 'ag-input.js', 'app.js', 'newyear.js']);
 });
 check('模式栏为时钟 / 番茄钟 / 正计时，大时钟常驻', () => {
   const html = read('index.html');
@@ -181,16 +181,16 @@ check('设置分五类：字体 / 外观 / 专注 / 待办 / 关于', () => {
     && bgPane.indexOf('id="dateSubRow"') < bgPane.indexOf('id="dateSizeRange"')
     && bgPane.indexOf('id="dateSizeRange"') < bgPane.indexOf('id="dateSpacingRange"'), '日期显示内部顺序不对');
   assert.ok(html.includes('class="dateSliderRow"')
-    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);\n  margin-top: 0;\n}')
+    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 14px);\n  margin-top: 0;\n}')
     && css.includes('.dateSliderRow > .sGroup {\n  position: relative;\n  display: flex; align-items: center; gap: 14px; min-width: 0;\n}')
     && css.includes('.dateSliderRow > .sGroup > .sLabel {\n  flex: 0 0 auto; margin-bottom: 0; min-width: 5.8em; white-space: nowrap;\n}'),
     '日期字号 / 字间距未按「标签在左、进度条在右」单行排列');
   // 滑块数值只保留标题行右侧一处，不再有 <output> 重复显示
   assert.ok(!html.includes('<output') && !/<output/.test(css)
     && css.includes('.sLabel .val { color: var(--white-85); font-weight: 500; margin-left: auto }'), '滑块数值仍重复或未靠右');
-  // 数值去掉单位（百分比保留）；字间距不显示数值
+  // 数值去掉单位（百分比保留）；日期字间距补回整数数值
   assert.ok(html.includes('id="dateSizeVal">22</span>') && html.includes('id="todoSizeVal">14</span>')
-    && html.includes('id="sizeVal">120</span>') && !html.includes('dateSpacingVal'), '滑块数值单位未去掉或字间距仍有数值');
+    && html.includes('id="sizeVal">120</span>') && html.includes('id="dateSpacingVal">22</span>'), '滑块数值单位未去掉或日期字间距缺少数值');
   assert.ok(!html.includes('class="sGroup wide" id="todoGroup"')
     && html.includes('class="sGroup wide" id="todoListGroup"'), '待办设置与待办内容未拆成上下两块');
   /* v2.3.0：空状态只有一套（横跨整张卡），两栏都空时才显出来 */
@@ -295,9 +295,9 @@ check('v1.11.2：时长支持秒 + 计时模式恒显示时钟框 + 时/分/秒�
     '未开始时秒列框没有跟另外两列同一圈内边距（三列框高不一致）');
   assert.ok(!/#time\[data-mode="pomodoro"\] \.tCell \{ min-height/.test(css),
     '还留着 min-height 兜底（开始计时后框缩不回去）');
-  // 删除描述后收紧间距，避免行距过大；PC 端普通行仍走 10px（触控端在媒体查询里单独放大，不影响 PC）
-  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 10px;/.test(css)
-    && css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 10px) }'), '开关行间距未收紧');
+  // 删除描述后收紧间距，统一走 --toggles-gap（PC 14px / 触控 12*ui-s）
+  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 14px;/.test(css)
+    && css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 14px) }'), '开关行间距未统一');
   assert.ok(css.includes('.secBody.collapsed { max-height: 0; opacity: 0; pointer-events: none; }') &&
     css.includes('#secStyleGroup .toggles { flex: 1 1 auto; justify-content: center; }'), '秒数开关与按钮间距未收紧 / 未在卡内居中');
 });
@@ -358,12 +358,15 @@ check('秒数样式：开关 + 两档 + 常驻时钟预览，关闭即收起', (
   assert.ok(css.includes('.clockPreview .cpSecColon') && /\.clockPreview \.cpSecColon[\s\S]{0,160}font-size: \.42em/.test(css), '秒前冒号未固定为小号');
   const flipRule = (css.match(/\.clockPreview\.flip [^{]+\{[^}]*\}/) || [])[0] || '';
   assert.ok(!flipRule.includes('cpSecColon') && !flipRule.includes('cpColon'), '翻页框把冒号也包进去了');
-  // 预览框是固定高度的框：不跟着字号变高变矮，只有里面的时钟缩放
+  // 预览框按字号分三档高度（48–96 → 92 / 97–160 → 128 / 161–200 → 164）并带平滑过渡
   const pvRule = (css.match(/\n\.clockPreview \{[\s\S]*?\n\}/) || [])[0] || '';
-  assert.ok(/height: 184px;/.test(pvRule) && !/min-height/.test(pvRule), '时钟预览框不是固定高度（会随字号变高变矮）');
+  assert.ok(/height: 128px;/.test(pvRule) && /transition: height/.test(pvRule) && !/min-height/.test(pvRule), '时钟预览框应为 128px 默认档高并带平滑过渡');
+  assert.ok(css.includes('.clockPreview.tier-sm { height: 92px; }') && css.includes('.clockPreview.tier-lg { height: 164px; }'), '时钟预览框缺少小档 / 大档高度规则');
   // 预览字号跟主时钟一样到 200（最大 110px），不再在 160 提前封顶；也不写内联 minHeight
   const rcp = app.slice(app.indexOf('function renderClockPreview'), app.indexOf('function applyClockSize'));
-  assert.ok(/U\.clamp\(state\.settings\.size, 48, 200, 120\)/.test(rcp) && /U\.clamp\(px \* 0\.55, 22, 110\)/.test(rcp), '时钟预览字号范围未跟主时钟对齐（到 200 / 110px）');
+  assert.ok(/U\.clamp\(state\.settings\.size, 48, 200, 120\)/.test(rcp) && /U\.clamp\(px \* 0\.55, 22, 110\)/.test(rcp) &&
+    rcp.includes("box.classList.toggle('tier-sm', px <= 96)") &&
+    rcp.includes("box.classList.toggle('tier-lg', px > 160)"), '时钟预览字号范围或高度分档切换缺失');
   assert.ok(!/minHeight/.test(rcp), '时钟预览仍在按字号改框高');
   assert.ok(/fitToWidth\(elTime, U\.clamp\(state\.settings\.size, 48, 200, 120\), 30\)/.test(app), '主时钟字号范围被误改（应仍可到 200）');
   // 收起由 applySecStyle 统一驱动（开关、模式切换都走这里）
@@ -792,7 +795,7 @@ check('v1.10.0：壁纸裁剪 / 顺序 / 占位清零 / 界面居中', () => {
   assert.ok(css.includes('--clock-lift: 0px'), '缺少可微调的居中修正量');
   assert.ok(css.includes('calc(var(--safe-bottom) + var(--clock-lift, 0px) * 2)'), '安全区规则会覆盖居中修正');
   // 版本已同步
-  assert.strictEqual(U.VERSION, '2.5.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.6.0', '版本号未同步');
 });
 
 check('CSS 引用的字体文件均存在', () => {
@@ -922,7 +925,7 @@ check('v1.11.0：背景模糊度调节', () => {
   assert.ok(app.includes('U.clamp(state.settings.bgBlur, 0, 20, 0)'), '模糊度未做范围钳制');
   assert.ok(rain.includes('setBackdrop: function (url, dim, blur, crop)'), '窗户雨滴底图未同步模糊');
   assert.strictEqual(U.toPinyin('背景模糊度'), 'beijingmohudu', '新设置文案拼音索引缺失');
-  assert.strictEqual(U.VERSION, '2.5.1', '版本号未同步');
+  assert.strictEqual(U.VERSION, '2.6.0', '版本号未同步');
 });
 check('1.2 历史快照已移除（代码在 git 历史里）', () => {
   /* v2.4.0：项目约定「后续版本用 git tag，不再复制物理快照目录」。
@@ -1086,7 +1089,7 @@ check('v1.11.6：数码管暗段阴影可切换 / 1 的字形补偿', () => {
   assert.ok(css.includes('#tab-backdrop > #bgGroup { grid-column: 1; grid-row: 1 / span 2; align-self: stretch }')
     && !css.includes('margin: auto 0'), '壁纸卡未与右侧底边对齐或被居中留白');
   assert.ok(css.includes('rotate(-90deg)'), '竖滑块样式缺失');
-  assert.ok(css.includes('writing-mode: vertical-rl'), '暗化 / 模糊的标题未竖排');
+  assert.ok(css.includes('#tab-backdrop > #dimGroup > .sLabel'), '暗化 / 模糊标签样式缺失');
   assert.ok(css.includes('aspect-ratio: 16 / 9'), '壁纸预览未锁定 16:9');
   assert.ok(html.includes('class="sizeRow vRange"'), '滑块容器未改为竖排');
 });
@@ -1191,15 +1194,19 @@ check('iOS 控制中心风格竖滑块 + 名称嵌在胶囊内', () => {
   assert.ok(html.includes('<div class="sLabel" data-short="暗化">背景暗化程度</div>'), '暗化名称结构不对');
   assert.ok(html.includes('<div class="sLabel" data-short="模糊">背景模糊度</div>'), '模糊名称结构不对');
   assert.ok(css.includes('content: attr(data-short)'), '短名未用 data-short 渲染');
-  assert.ok(css.includes('font-size: 0; line-height: 1.1;'), '完整名未隐藏（会与短名重复显示）');
+  assert.ok(css.includes('font-size: 0; line-height: 1.2;'), '完整名未隐藏（会与短名重复显示）');
   /* 胶囊中心 = 卡片中心 - 9px（vBody 居中时下方还有数值一行），不再写死 76px：
      面板拉宽 / 卡片被网格拉伸后写死的 76px 会偏到胶囊上半截 */
-  assert.ok(css.includes('top: calc(50% - 9px); transform: translate(-50%, -50%)'), '标注未与胶囊中心对齐');
-  assert.ok(css.includes('font-size: 16px; font-weight: 700') && css.includes('letter-spacing: .16em'), '标注未用大字粗体拉开字距');
-  // 胶囊：宽 46 / 高 156 / 圆角 23；thumb 透明
+  assert.ok(css.includes('order: 2; position: static; transform: none;') &&
+    css.includes('.vThumbVal {') &&
+    app.includes("el.id === 'dimRange' || el.id === 'blurRange'"), '暗化/模糊标签下移或圆钮内百分比未配置');
+  // 胶囊：宽 40 / 高 122 / 圆角 20；实心白圆钮
   assert.ok(/\.vRange \{\n  position: relative; flex: 0 0 auto;\n  height: 122px; width: 40px/.test(css), '胶囊尺寸不对');
   assert.ok(css.includes('border-radius: 20px;'), '胶囊圆角缺失');
-  assert.ok(css.includes('opacity: 0;') && css.includes('::-webkit-slider-thumb'), '圆点未隐藏');
+  assert.ok(css.includes('width: 32px; height: 32px; margin-top: 0; border-radius: 50%;') &&
+    css.includes('#ffffff 0%, #eaf7f0 68%, #cde9db 100%') &&
+    css.includes('.vRange input[type=range]::-webkit-slider-runnable-track') &&
+    css.includes('::-webkit-slider-thumb'), '竖滑块卡边内嵌胶囊 + 实心白色按钮缺失');
   // 搜索仍能命中完整名（textContent 是完整名，短名只在伪元素里）
   assert.ok(app.includes('const label = g.querySelector(\':scope > .sLabel\')'), '搜索索引未读 sLabel');
 });
@@ -1258,7 +1265,7 @@ check('引导页全屏词云动画（词云流动 → 球 → 光点 → 时钟/
     '跳过提示 / 署名缺失');
   assert.ok(!html.includes('id="obClose"'), 'v2.1.0 欢迎页不再有「开始专注自习」按钮');
   assert.ok(css.includes('#onboard.obFinal .obWelcome') && css.includes('#obCanvas {'), '定格态 / 画布样式缺失');
-  assert.ok(css.includes('font-size: 16px; font-weight: 700;'), '竖滑块标注字重未调细');
+  assert.ok(css.includes('font-size: 13px; font-weight: 500;'), '竖滑块底部标注字重缺失');
   assert.ok(app.includes('window.StudyIntro.play({ reduced: REDUCED })'), '引导动画未接入减少动效偏好');
   // 词库要多语言 + 够密集
   const words = (intro.match(/\['[^']+',\s*[0-4]/g) || []).length;
@@ -1532,7 +1539,7 @@ check('设置面板高度随视口自适应，日期标题与滑块间距拉开'
   assert.ok(box.includes('max-height: none'), '面板仍被 max-height 限制');
   assert.ok(!/height:\s*min\(570px/.test(box), '面板仍锁死 570px 上限');
   assert.ok(css.includes('.dateSliderRow > .sGroup > .sLabel {\n  flex: 0 0 auto; margin-bottom: 0; min-width: 5.8em; white-space: nowrap;\n}')
-    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);\n  margin-top: 0;\n}'),
+    && css.includes('.dateSliderRow {\n  position: relative;\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 14px);\n  margin-top: 0;\n}'),
     '日期字号 / 字间距未按统一行距排成「标签在左、滑条在右」两行');
 });
 check('日期卡滑块到底框线的间距与「粗细」那条一致', () => {
@@ -2162,11 +2169,12 @@ check('v2.3.0：点击微光反馈取代游离萤火（不再有自己飘的光�
     && html.indexOf('coach.js') < html.indexOf('app.js'), 'pulse.js 的加载顺序不对');
   assert.ok(sw.includes("'./pulse.js?v="), 'pulse.js 没进 Service Worker 外壳（离线会没有反馈）');
 
-  /* 软光斑 + 亮核，且不描硬边（描了就是个空心圆圈） */
+  /* 纯雾散光斑（无中心小点、无硬描边）+ 长按常显 / 松手雾散两态 */
   const dot = css.slice(css.indexOf('.tapPulse {'), css.indexOf('@keyframes tapPulse'));
   assert.ok(dot.includes('radial-gradient'), '光晕不是软光斑');
-  assert.ok(dot.includes('.tapPulse::after') && dot.includes('rgba(255, 255, 255, .92)'),
-    '缺少内层亮核');
+  assert.ok(!css.includes('.tapPulse::after'), '仍残留中心亮核小点');
+  assert.ok(css.includes('.tapPulse.hold') && css.includes('.tapPulse.release'),
+    '缺少长按常显（.hold）与松手雾散（.release）动画');
   assert.ok(dot.indexOf('box-shadow: 0 0 0 1px') < 0, '光晕又加回了硬描边（看起来像空心圆环）');
   assert.ok(css.includes('prefers-reduced-motion') || pulse.includes('prefers-reduced-motion'),
     '没有照顾「减少动态效果」的系统设置');
@@ -2182,10 +2190,13 @@ check('v2.3.0：点击微光反馈取代游离萤火（不再有自己飘的光�
   assert.ok(pulse.includes("typeof x !== 'number'") && pulse.includes('isFinite'),
     '非法坐标没有拦（会画出 NaN 位置的鬼影）');
 
-  /* 只在「可点的东西」上闪：正文空白处 / 滚动 / 选字都不该闪 */
-  assert.ok(pulse.includes("var HIT = 'button, a, label, .switch"), '缺少可点元素白名单');
-  assert.ok(pulse.includes("addEventListener('pointerdown', onDown, true)"),
-    '没有接住全局按下事件');
+  /* 按下屏幕任意位置（含空白处）即触发长按雾光、移动跟随、松手雾散，仅排除全屏按钮与鼠标非左键 */
+  assert.ok(!pulse.includes('var HIT ='), '仍存在白名单限制，点击空白处不会触发');
+  assert.ok(pulse.includes("addEventListener('pointerdown', onDown, true)")
+    && pulse.includes("addEventListener('pointermove', onMove, true)")
+    && pulse.includes("addEventListener('pointerup', onUp, true)")
+    && pulse.includes("addEventListener('pointercancel', onUp, true)"),
+    '没有接住按下 / 移动 / 松手事件');
 
   /* 总控开关 + 尺寸参数 */
   assert.ok(html.includes('id="swTapFx"') && html.includes('id="tapSizeRange"')
@@ -2195,12 +2206,12 @@ check('v2.3.0：点击微光反馈取代游离萤火（不再有自己飘的光�
   assert.ok(app.includes("tapFx: true") && app.includes("tapSize: 46"), '缺少 tapFx / tapSize 默认值');
   assert.ok(app.includes('body.classList.toggle(\'collapsed\', !on)'),
     '关掉开关时参数没有一起收起');
-  assert.ok(/function setSize\(v\) \{ size = clamp\(Number\(v\) \|\| 46, 24, 90\)/.test(pulse),
+  assert.ok(/function setSize\(v\) \{\s*size = clamp\(Number\(v\) \|\| 46, 24, 90\)/.test(pulse),
     '尺寸参数没有夹到 24~90 之间');
 
   /* 全屏按钮不画微光：进出全屏是整窗在变，视口一换光斑就落不到原处，
      过渡里会变成按钮旁边一颗孤零零的小点 */
-  assert.ok(pulse.includes("if (hit.id === 'fsBtn') return;"),
+  assert.ok(pulse.includes("t.closest('#fsBtn')"),
     '全屏按钮还会画点击微光（全屏过渡里会剩一颗小点）');
   assert.ok(pulse.includes('function clear()') && app.includes('TapPulse.clear()'),
     '进出全屏时没有清掉残留光斑');
@@ -2517,17 +2528,45 @@ check('v2.5.0：用户点进设置后按分类给介绍', () => {
 
 /* ===== v2.7.0：滑块标题 / 倒计时位置 / 指针 / 待办演示 / 加载过渡 / 词云补洞 ===== */
 
-check('v2.7.0：滑块标题与正文同色同号，数值紧跟标题', () => {
+check('所有横向进度条数值移至右侧并预留统一等宽数值槽', () => {
   const html = read('index.html'), css = read('style.css');
-  ['dateSizeVal', 'tapSizeVal', 'countdownSizeVal', 'todoSizeVal', 'todoOpacityVal'].forEach((id) => {
+  // 标题仍保留 .sLabel.sizeLbl（与正文同色同号）
+  ['dateSizeGroup', 'tapSizeGroup', 'countdownSizeGroup', 'todoSizeGroup', 'todoOpacityGroup'].forEach((id) => {
     const i = html.indexOf('id="' + id + '"');
     assert.ok(i > 0, '找不到 ' + id);
-    const seg = html.slice(Math.max(0, i - 140), i);
+    const seg = html.slice(i, i + 120);
     assert.ok(seg.includes('class="sLabel sizeLbl"'), id + ' 的标题没有用 sizeLbl');
   });
   assert.ok(css.includes('.sLabel.sizeLbl { font-size: 14px; color: var(--white-90)'), '滑块标题不是正文字号 / 颜色');
-  assert.ok(css.includes('.sLabel.sizeLbl .val { margin-left: 0'), '数值没有紧跟标题');
-  assert.ok(css.includes('font-size: 14px; color: var(--white-90); margin-bottom: 8px'), '「字号 / 粗细」的 dHead 没跟着改');
+  // 所有横向滑块数值都位于各自 <input type="range"> 之后
+  [
+    ['sizeRange', 'sizeVal'],
+    ['clockWeightRange', 'clockWeightVal'],
+    ['dateSizeRange', 'dateSizeVal'],
+    ['dateSpacingRange', 'dateSpacingVal'],
+    ['tapSizeRange', 'tapSizeVal'],
+    ['countdownSizeRange', 'countdownSizeVal'],
+    ['todoSizeRange', 'todoSizeVal'],
+    ['todoOpacityRange', 'todoOpacityVal'],
+    ['rainSpeedRange', 'rainSpeedVal'],
+    ['rainDensityRange', 'rainDensityVal']
+  ].forEach(([rId, vId]) => {
+    const ri = html.indexOf('id="' + rId + '"');
+    const vi = html.indexOf('id="' + vId + '"');
+    assert.ok(ri > 0 && vi > ri, vId + ' 没有放在 ' + rId + ' 右侧');
+  });
+  // 统一的 --val-slot / --val-slot-pct（右对齐，滑条位置不变）+ 待办滑条与全局 range 防溢出
+  assert.ok(
+    css.includes('--val-slot: 30px;') &&
+    css.includes('--val-slot-pct: 36px;') &&
+    css.includes('--val-slot: calc(36px * var(--ui-s));') &&
+    css.includes('--val-slot-pct: calc(44px * var(--ui-s));') &&
+    css.includes('.sizeRow .sVal,\n.splitGrid .dualSliders .dVal {') &&
+    css.includes('flex: 0 0 var(--val-slot, 30px);') &&
+    css.includes('text-align: right;') &&
+    css.includes('flex: 1; min-width: 0; height: 16px;') &&
+    /#todoSizeGroup > \.sizeRow input\[type=range\],\s*#todoOpacityGroup > \.sizeRow input\[type=range\] \{\s*flex: 1 1 0; min-width: 0; width: 0;\s*\}/.test(css),
+    '缺少统一的 --val-slot 数值槽样式或待办滑条防溢出规则');
   // 壁纸旁那两个竖滑块（暗化 / 模糊）保持原样
   assert.ok(html.includes('<div class="sLabel" data-short="暗化">背景暗化程度</div>'), '壁纸旁的竖滑块被误改');
   // 设置面板里不许再出现解释性小字
@@ -2555,7 +2594,7 @@ check('v2.7.0：引导指针换回指引手', () => {
 check('v2.7.0：待办那一步先左上再右上，鼠标动不会收回去', () => {
   const coach = read('coach.js'), app = read('app.js');
   assert.ok(coach.includes('lockTodos: true'), '待办那一步没有按住面板');
-  assert.ok(coach.includes('isTodoLocked: function () { return active && todoLock; }'), '没有对外暴露锁定状态');
+  assert.ok(coach.includes('isTodoLocked: function () { return active && todoLock && !handoff && !paused; }'), '没有对外暴露锁定状态');
   assert.ok(app.includes('StudyCoach.isTodoLocked()'), 'app.js 没有理会引导的锁定');
   /* v2.7.0：一整段连着演 —— 左上角出现 → 左栏滑出来（不点）→ 滑到右上角
      → 右栏滑出来 → 才在右边点一次「添加待办」。早先是左右各试一遍。 */
@@ -2623,7 +2662,7 @@ check('v2.4.2（辰笺）：全局更名 + 设置「关于」页', () => {
   assert.ok(html.includes('<div class="abName">辰笺</div>'), '关于页缺产品名');
   assert.ok(html.includes('<div class="abTag">一款为学生党定制的自习时钟</div>'), '关于页缺产品全名 / slogan（设计台草稿文案）');
   assert.ok(/<img class="abLogo" src="assets\/icons\/app-icon-192\.png"/.test(html), '关于页图标未沿用现有图标');
-  assert.ok(html.includes('id="aboutVer">v2.5.1<'), '关于页缺版本号');
+  assert.ok(html.includes('id="aboutVer">v2.6.0<'), '关于页缺版本号');
   const abPhrases = ['专注当下', '静候时辰', '化屏为时', '律己以待'];
   assert.ok(html.includes('class="sGroup aboutWide aboutIntroText"') &&
     abPhrases.every((p) => html.includes('<span class="abPhrase">' + p + '</span>')) &&
@@ -2785,10 +2824,10 @@ check('v2.4.2：全屏后按钮隐去（悬停才浮现）', () => {
 check('v2.4.2：选类栏常态只露图标、悬停展开图标文字并排', () => {
   const css = read('style.css'), app = read('app.js');
   assert.ok(/\.sTabIc \{[\s\S]*?width: 24px; height: 24px/.test(css), '选类栏图标尺寸未放大到 24px');
-  assert.ok(/\.sTabLabel \{[\s\S]*?width: 0; height: 1em;[\s\S]*?opacity: 0/.test(css),
-    '选类栏文字备注常态未隐藏（应 width:0 + 高度固定 1em）');
+  assert.ok(/\.sTabLabel \{[\s\S]*?flex: 0 0 auto;[\s\S]*?width: 0; height: auto;[\s\S]*?opacity: 0/.test(css),
+    '选类栏文字备注常态未隐藏或缺少 flex: 0 0 auto / height: auto');
   const labelBlock = css.slice(css.indexOf('.sTabLabel {'), css.indexOf('.sTabBtn.is-hot'));
-  assert.ok(/font-size: 13px; line-height: 1;/.test(labelBlock), '选类栏展开文字字号应为 13px（10px 太小）');
+  assert.ok(/font-size: 12px; line-height: 1\.35;/.test(labelBlock), '选类栏展开文字字号应为 12px 且行高 1.35 防裁切');
   assert.ok(!/transform:\s*translateY/.test(labelBlock), '选类栏文字不应再加 translateY 偏移（会显得上偏 / 下偏）');
   assert.ok(!/[;{\s]max-height\s*:/.test(labelBlock), '选类栏文字又用 max-height 过渡了（从 0 撑开会把汉字上下裁成一条缝、看着闪）');
   assert.ok(!/transition\s*:/.test(labelBlock), '选类栏文字仍挂 CSS transition（会跟弹簧引擎逐帧写入的 inline style 打架）');
@@ -2819,11 +2858,11 @@ check('v2.4.2：选类栏常态只露图标、悬停展开图标文字并排', (
   const tabsBlock = css.slice(css.indexOf('.sTabs {'), css.indexOf('.sTabs::-webkit-scrollbar'));
   assert.ok(!/[;\s]width:\s*\d+px/.test(tabsBlock), '选类栏宽度不应写死 px（应由内容撑开）');
   assert.ok(/\.sTabs \{[\s\S]*?gap: 4px;[\s\S]*?padding: 0;/.test(tabsBlock), '选类胶囊未收紧成 42px 高（无内边距 + 41px 按钮 + 描边，与两侧圆钮视觉等大）');
-  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: calc\(48px \* var\(--ui-s\)\); --gap: 10px;[\s\S]*?\.sTabLabel \{[\s\S]*?opacity: 1;/.test(css),
-    '触控端选类栏应为放松的胶囊形态（图标 + 文字常显，按 --ui-s 缩放）');
-  /* 触控端底栏：按住滑动（长按滑动高亮）、搜索点一下直接展开不再先左弹、面板随分辨率放大 */
-  assert.ok(app.includes('const touchMode = !HOVER') && app.includes("el.addEventListener('pointerdown', touchDown)") && app.includes("el.addEventListener('pointermove', touchMove)") && app.includes('const openFor = (it) => (touchMode ? 1 :'),
-    '触控端选类栏缺少按住滑动的高亮放大逻辑');
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?\.sDock \{ --side: calc\(48px \* var\(--ui-s\)\); --gap: 10px;[\s\S]*?\.sTabPill \{[\s\S]*?linear-gradient\(150deg,[\s\S]*?rgba\(76, 175, 125, \.44\)[\s\S]*?\.sTabLabel \{[\s\S]*?opacity: 0;/.test(css),
+    '触控端选类栏应为「01 伸缩标签」模式（翠绿玻璃胶囊，未选中标签收起）');
+  /* 触控端底栏：按住滑动（伸缩标签）；PC 端启用常驻滑动胶囊 + 悬停展开 */
+  assert.ok(app.includes('const touchMode = !HOVER') && app.includes("el.addEventListener('pointerdown', touchDown)") && app.includes("el.addEventListener('pointermove', touchMove)") && app.includes('const openFor = (it) => (((inside && hotEl === it.btn)'),
+    '触控端选类栏缺少按住滑动或 PC 端 openFor 缺失');
   assert.ok(app.includes('function applyUiScale()') && app.includes("setProperty('--ui-s'") && css.includes('--ui-s: 1;'), '缺少按分辨率自适应缩放（--ui-s）');
   assert.ok(/@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\):hover \{/.test(css) && !/^\.sSearch:not\(\.expanded\):hover,/m.test(css),
     '搜索悬停弹出仍对触控端生效（点击会先左弹再展开、卡顿）');
@@ -2864,22 +2903,29 @@ check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / �
     '引导高亮框未动态跟随目标矩形（模式栏 / 浮窗展开后框不全）');
   assert.ok(/\.coachGo \{[\s\S]*?font-size: 15\.5px;[\s\S]*?text-shadow:/.test(css) && !/\.coachGo \{[^}]*background-color/.test(css),
     '「轮到你试试吧！」未做成与引导标题同级的强调文字（不应是胶囊底）');
-  /* 触控端面板加宽：底栏加宽后原 580px 面板只比底栏宽一点，底栏几乎贴着面板两边 */
-  assert.ok(/@media \(hover: none\) \{[\s\S]*?#settingsBox \{\s*width: min\(96vw, calc\(680px \* var\(--ui-s\)\)\);/.test(css),
-    '触控端设置面板未拉宽（底栏会贴着面板左右边）');
+  /* 触控端面板比例（2026-12-20）：用户嫌之前 680px*ui-s（816px）太大，回到老版本
+     580px 基准稍大一点；ui-s 同步压到 1.05~1.12，实测面板约 609~650px（占屏 ~56%） */
+  assert.ok(/@media \(hover: none\) \{[\s\S]*?#settingsBox \{\s*width: min\(94vw, calc\(580px \* var\(--ui-s\)\)\);/.test(css),
+    '触控端设置面板未回到 580px 基准（比例过大）');
+  /* 缩放系数同步压小：分母 820→960、上限 1.3→1.12、下限 1.06→1.05，
+     常见 iPad（1180×820/1080×810/1024×768）落 1.05、1366×1024 落 1.12。 */
+  assert.ok(app.includes('Math.max(1.05, Math.min(1.12, Math.sqrt(W * H) / 960))') &&
+    !app.includes('Math.max(1.06, Math.min(1.3, Math.sqrt(W * H) / 820))'),
+    '触控端 --ui-s 缩放未压小（整体比例仍过大）');
   /* 触控端设置内容适配：面板拉宽后不能只放大底栏 —— 横向滑条改成实心胶囊条、
      步进器箭头热区放大到手指能点、开关 / 分段按钮 / 小按钮同步放大 */
-  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(16px \* var\(--ui-s\)\);[\s\S]*?background-size: 100% 100%;/.test(css) &&
-    /#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\)::-webkit-slider-thumb \{[\s\S]*?opacity: 0;/.test(css) &&
+  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(26px \* var\(--ui-s\)\);\s*padding: calc\(3px \* var\(--ui-s\)\);[\s\S]*?background-size: 100% 100%;/.test(css) &&
+    /#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\)::-webkit-slider-runnable-track \{[\s\S]*?var\(--fill, 50%\)/.test(css) &&
+    /#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\)::-webkit-slider-thumb \{[\s\S]*?width: calc\(20px \* var\(--ui-s\)\);[\s\S]*?opacity: 1;/.test(css) &&
     /\.numStepper\.sm \{ height: calc\(40px \* var\(--ui-s\)\);/.test(css) &&
     /\.numStepper\.sm \.nsBtns \{ width: calc\(32px \* var\(--ui-s\)\); \}/.test(css) &&
     /\.dateAdjustRow \.numStepper\.sm \.nsInput\.sm \{ width: calc\(44px \* var\(--ui-s\)\) !important; \}/.test(css) &&
     /\.switch \{ width: calc\(52px \* var\(--ui-s\)\); height: calc\(29px \* var\(--ui-s\)\); \}/.test(css) &&
     /\.sideOpt, \.posOpt \{\s*min-height: calc\(40px \* var\(--ui-s\)\);/.test(css),
     '触控端设置内容未做触控适配（横向滑条胶囊条 / 步进器箭头热区 / 开关 / 分段按钮）');
-  /* 触控端排版：普通行距 12*ui-s（比 PC 10px 大，仅触控端）/ 进度条行 18*ui-s + 淡分割线、
+  /* 触控端排版：普通行距与进度条行距统一 12*ui-s + 淡分割线、
      滑条 16*ui-s、卡片内边距与网格缝收紧、显示名句卡垂直居中、目标名称输入框与分段控件等高、关于页文字放大 */
-  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(18px \* var\(--ui-s\)\);/.test(css) &&
+  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(12px \* var\(--ui-s\)\);/.test(css) &&
     /\.sBody \.toggles \{ gap: var\(--toggles-gap\); \}/.test(css) &&
     /\.sBody \.toggleRow \{ min-height: calc\(42px \* var\(--ui-s\)\); \}/.test(css) &&
     /\.sBody > \.sTabPane\.bento \{ gap: calc\(10px \* var\(--ui-s\)\); \}/.test(css) &&
@@ -2905,30 +2951,54 @@ check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / �
     '触控端浮层（日历 / 待办弹窗 / 待办条目）未放大，或四句短语分隔圆点未居中');
   /* 外观页暗化 / 模糊的竖排标签：跟随胶囊居中（胶囊中心 = 卡片中心 - 9px），
      不再写死 76px —— 面板拉宽 / 卡片被网格拉伸后竖排字会飘到胶囊上半截 */
-  assert.ok(/#tab-backdrop > #dimGroup > \.sLabel,\s*#tab-backdrop > #blurGroup > \.sLabel \{[\s\S]*?top: calc\(50% - 9px\);/.test(css) &&
-    !/top: 76px;/.test(css),
-    '外观页竖排标签仍写死 76px（卡片高度变化后会偏离胶囊 / 溢出）');
-  /* 触控端底栏：指示胶囊常驻作唯一选中态（点击切换时平滑滑到新按钮），按钮自带薄片透明；
-     按住只预览、松手才切换分类；两侧按钮不参与 */
+  assert.ok(/#tab-about > \.aboutHero/.test(css) &&
+    /#tab-backdrop > #dimGroup > \.sLabel,\s*#tab-backdrop > #blurGroup > \.sLabel \{[\s\S]*?order: 2;/.test(css),
+    '外观页标签未下移到胶囊下方');
+  /* 触控端底栏：「01 伸缩标签」翠绿玻璃胶囊 + 定宽排开邻居 + 拖动划选提交 */
   assert.ok(/\.sTabPill \{[\s\S]*?border-radius: 999px;[\s\S]*?box-shadow:[\s\S]*?opacity: 0;/.test(css) &&
-    /@media \(hover: none\) \{[\s\S]*?\.sTabPill \{ opacity: 1; \}/.test(css) &&
+    /@media \(hover: none\) \{[\s\S]*?\.sTabPill \{[\s\S]*?opacity: 1;/.test(css) &&
     /\.sTabBtn\.active::before,\s*\.sTabBtn\.is-hot::before,\s*\.sTabBtn\.active\.is-hot::before \{ background-color: transparent; box-shadow: none; \}/.test(css) &&
     /\.sTabs \{\s*left: calc\(var\(--side\) \+ var\(--gap\)\);[\s\S]*?overflow: visible;/.test(css),
     '触控端指示胶囊样式缺失（常驻 / 选中薄片让位 / 不裁剪投影）');
   assert.ok(app.includes("pill.className = 'sTabPill'") && app.includes('el.insertBefore(pill, el.firstChild)') &&
-    app.includes('const pillTarget = () =>') &&
-    app.includes('step(pillX, pt.cx, dragging ? 300 : 230, dragging ? 0.72 : 0.84, dt)') &&
-    app.includes('step(pillW, pt.w, dragging ? 240 : 260, dragging ? 0.78 : 0.84, dt)'),
-    '触控端指示胶囊未按弹簧跟随手指 / 点击切换未用较柔弹簧滑到新按钮');
+    app.includes('stepSpring(vSpring, m.goal, 155, 0.68, dt)') &&
+    app.includes('stepSpring(wSpring, 1, 145, 0.76, dt)') &&
+    app.includes('stepSpring(bounceS, 0, 170, 0.54, dt)') &&
+    app.includes('const edgeFromClientX = (clientX) =>') &&
+    app.includes('stepSpring(edgeS, targetEdge, 320, 0.76, dt)') &&
+    app.includes('stepSpring(edgeS, 0, 180, 0.50, dt)') &&
+    app.includes('const vFromClientX = (clientX) =>') &&
+    app.includes('const weightsFromV = (v) =>') &&
+    app.includes('if (scrubbing) {'),
+    '触控端缺少先快后慢弹性动画 / 边缘拉伸挤压回弹 / 连续跟手划选');
   assert.ok(app.includes("el.classList.add('is-dragging')") && app.includes("el.classList.remove('is-dragging')") &&
     app.includes('target.click()') && app.includes('blockClick') &&
     app.includes("el.addEventListener('click', (e) => {") && app.includes('if (!blockClick) return;') &&
-    app.includes("el.addEventListener('click', () => { wake(); })") && !app.includes('initPillAtActive'),
-    '触控端直接点击按钮后未唤醒胶囊滑动（或拖动松手未提交切换 / 未拦截重复 click）');
-  assert.ok(app.includes('if (touchMode) it.btn.style.scale = (1 + 0.075 * h).toFixed(4)'),
-    '触控端按住预览缺少按钮整体弹性放大');
-  assert.ok(app.includes("el.addEventListener('pointerdown', touchDown)") && !app.includes("dockEl.addEventListener('pointerdown'"),
-    '拖动逻辑应只挂在选类胶囊（.sTabs）上，搜索 / 引导两个独立按钮不参与');
+    app.includes('const activeIdx = items.findIndex'),
+    '触控端点击同步 / 拖动松手提交切换 / 拦截重复 click 逻辑缺失');
+  /* 触控端防裁字机制：.sTabLabel / .sGuideLabel 禁用 1em 截断，measureTouch 临时放宽按钮宽并使用 scrollWidth */
+  const touchTabLabelBlock = css.slice(css.indexOf('  .sTabLabel {'), css.indexOf('  .sTabBtn:hover {'));
+  const touchGuideLabelBlock = css.slice(css.indexOf('  .sGuideLabel {'), css.indexOf('  .sBody { padding-bottom'));
+  assert.ok(
+    touchTabLabelBlock.includes('flex: 0 0 auto;') &&
+    touchTabLabelBlock.includes('height: auto;') &&
+    touchTabLabelBlock.includes('line-height: 1.35;') &&
+    !touchTabLabelBlock.includes('height: 1em') &&
+    touchGuideLabelBlock.includes('height: auto;') &&
+    touchGuideLabelBlock.includes('line-height: 1.35;') &&
+    !touchGuideLabelBlock.includes('height: 1em') &&
+    app.includes("it.btn.style.width = 'auto';") &&
+    app.includes('const sw = it.label.scrollWidth || 0;'),
+    '触控端底栏文字防裁切（height: auto / line-height: 1.35 / measureTouch scrollWidth）缺失');
+  const hoverPillBlock = css.slice(css.indexOf('@media (hover: hover) {\n  .sTabPill'), css.indexOf('/* 引导圆钮'));
+  assert.ok(/@media \(hover: hover\) \{\s*\.sTabPill \{\s*opacity: 1;/.test(css) &&
+    hoverPillBlock.includes('rgba(76, 175, 125, .44)') &&
+    !hoverPillBlock.includes('.sTabBtn.is-hot::before') &&
+    !hoverPillBlock.includes('.sTabBtn:hover::before') &&
+    app.includes('const it = items.find((x) => x.btn.classList.contains(\'active\')) || items[0];') &&
+    app.includes('step(pillX, pt.cx, 230, 0.78, dt)') &&
+    app.includes('Math.min(0.12, Math.abs(pillX.v) * 0.00010)'),
+    'PC 端未统一翠绿胶囊配色、未保留淡色悬停预览或未锚定选中项');
   /* 触控端搜索：展开向右弹性过冲；收起不再向左跳（:focus-visible 短框预览只对 hover 设备生效，
      --dock-w 的量测基准改为选类胶囊高度，不再受搜索过渡中途宽度影响） */
   assert.ok(/@media \(hover: hover\) \{\s*\.sSearch:not\(\.expanded\)\.is-peek,\s*\.sSearch:not\(\.expanded\):has\(\.sSearchToggle:focus-visible\) \{/.test(css) &&
@@ -2941,12 +3011,12 @@ check('触控端细节（底栏对齐 / 底栏宽度跟随 / 介绍页宋体 / �
     !/\.sSearch\.expanded \{\s*transition: left \.26s/.test(css),
     '触控端搜索仍在使用 CSS width / left transition（死板弹出，没有弹簧物理）');
   assert.ok(app.includes('const spTick = (now) =>') && app.includes('const spApply = () =>') &&
-    app.includes('spStep(spW, targetW, expanded ? 260 : 230, expanded ? 0.72 : 0.8, dt)') &&
-    app.includes('spStep(spPress, targetPress, 380, 0.7, dt)') &&
-    app.includes('spStep(spPulse, 0, 180, 0.55, dt)') &&
+    app.includes('spStep(spW, targetW, expanded ? 270 : 240, expanded ? 0.58 : 0.62, dt)') &&
+    app.includes('spStep(spPress, targetPress, 380, 0.56, dt)') &&
+    app.includes('spStep(spPulse, 0, 210, 0.46, dt)') &&
     app.includes('spPulse.x = 1') &&
-    app.includes('spPulse.x = -0.6') &&
-    app.includes('if (!expanded && spW.x < side * 0.84) { spW.x = side * 0.84; spW.v = 0; }') &&
+    app.includes('spPulse.x = -0.85') &&
+    app.includes('if (!expanded && spW.x < side * 0.82) { spW.x = side * 0.82; spW.v = 0; }') &&
     app.includes('searchEl.style.width = w.toFixed(2) + \'px\'') &&
     app.includes('const roundness = expanded ? 0 :') &&
     app.includes("searchEl.addEventListener('pointerdown', pullDown)") &&
@@ -3074,10 +3144,14 @@ check('设置面板视觉分区（顶栏标题胶囊 / 正文 / 底栏三件套�
     '顶部标题胶囊缺少弹性悬停 / 切换回弹互动');
   assert.ok(/\.sSearchToggle \{ left: calc\(13px \* var\(--ui-s\)\); width: calc\(22px \* var\(--ui-s\)\); height: calc\(22px \* var\(--ui-s\)\); \}/.test(css),
     '触控端搜索图标未在放大后的圆钮内居中（13 + 11 = 24 = 48/2）');
-  assert.ok(app.includes('el.offsetWidth - restW') && app.includes('setDockExtraFn(extra)') &&
+  /* 2026-12-20 卡顿修复：底栏让位宽度改由弹簧状态算出（extraPx），不再在 apply() 里
+     读 el.offsetWidth——那是写完内联样式后的强制同步布局，iPad 拖动时每帧触发、非常卡。
+     仍保留 setDockExtraFn 写 --dock-w，两侧圆钮照常跟着胶囊让位。 */
+  assert.ok(app.includes('const extra = Math.max(0, extraPx);') && app.includes('setDockExtraFn(extra)') &&
+    !/const extra = Math\.max\(0, el\.offsetWidth - restW\)/.test(app) &&
     app.includes("dockEl.style.setProperty('--dock-w', (dockBaseW + Math.max(0, extra || 0)).toFixed(1) + 'px')") &&
     !app.includes('sideL.style.translate') && !app.includes('sideR.style.translate'),
-    '选类胶囊展开时底栏未跟着弹性撑开（两侧圆钮会被胶囊盖住）');
+    '选类胶囊展开时底栏未跟着弹性撑开 / 仍在每帧读 offsetWidth（卡顿）');
   assert.ok(/#settingsBox\.search-open \.sDock > \.sGuide \{[^}]*opacity: 0; pointer-events: none;/.test(css) && /translateX\(12px\) scale\(\.8\)/.test(css),
     '搜索展开时右侧引导钮缺少淡出 / 轻推动画');
   assert.ok(/#settingsBox\.search-open \.sDock > \.sTabs \{[^}]*opacity: 0; pointer-events: none;/.test(css),
@@ -3228,8 +3302,8 @@ check('字体入口预览 + 滑条收窄铺满 + 设置行淡分割线（2026-12
   assert.ok(/height: *16px/.test(base) && base.includes('background-size: 100% 3px') &&
     /input\[type=range\]::-webkit-slider-thumb \{\n  -webkit-appearance: none; width: 16px; height: 16px/.test(css),
     'PC 滑条未按设计稿收窄为 16 / 3 / 16');
-  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(16px \* var\(--ui-s\)\);/.test(css),
-    '触控端横向胶囊条未收窄到 16*ui-s');
+  assert.ok(/#settingsBox \.sBody input\[type=range\]:not\(#dimRange\):not\(#blurRange\) \{\s*height: calc\(26px \* var\(--ui-s\)\);/.test(css),
+    '触控端横向胶囊条高度应为 26*ui-s（含内嵌圆钮）');
   /* 滑条不再固定窄宽度留白：整行就铺满整行，并排的各占一半（PC 与触控同规则） */
   assert.ok(!css.includes('#countdownSizeGroup .sizeRow { max-width: 340px }') &&
     !css.includes('#countdownSizeGroup .sizeRow { max-width: calc(420px * var(--ui-s)); }') &&
@@ -3237,89 +3311,78 @@ check('字体入口预览 + 滑条收窄铺满 + 设置行淡分割线（2026-12
     !css.includes('#settingsBox .sBody .sizeRow input[type=range] { max-width: calc(420px * var(--ui-s)); }'),
     '仍有滑条被固定窄宽度限制（右边会空一大截）');
   /* 卡片内设置行之间用淡分割线分隔，线画在 gap 正中不占布局；并排的待办设置不加线 */
-  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 10px;/.test(css) &&
-    css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 10px) }') &&
-    /\.sBody \.toggles > \.toggleRow \+ \.toggleRow::before,[\s\S]*?top: calc\(var\(--toggles-gap, 10px\) \/ -2\); height: 1px;/.test(css) &&
-    /#dateShowGroup \.dateSliderRow::before \{[\s\S]*?top: calc\(var\(--slider-row-gap, 18px\) \/ -2\); height: 1px;/.test(css) &&
-    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 18px\) \/ -2\); height: 1px;/.test(css) &&
+  assert.ok(/\.sBody \{[\s\S]*?--toggles-gap: 14px;/.test(css) &&
+    css.includes('.toggles { display: flex; flex-direction: column; gap: var(--toggles-gap, 14px) }') &&
+    /\.sBody \.toggles > \.toggleRow \+ \.toggleRow::before,[\s\S]*?top: calc\(var\(--toggles-gap, 14px\) \/ -2\); height: 1px;/.test(css) &&
+    /#dateShowGroup \.dateSliderRow::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 14px\) \/ -2\); height: 1px;/.test(css) &&
+    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 14px\) \/ -2\); height: 1px;/.test(css) &&
     /\.splitGrid \.dualSliders::before,[\s\S]*?\.splitGrid \.dualSliders \.dSlider \+ \.dSlider::before \{[\s\S]*?height: 1px;/.test(css) &&
     css.includes('#todoGroup .toggles > .sGroup::before { display: none }') &&
     css.includes('.toggles .sGroup { margin-top: 0 !important; margin-bottom: 0 !important; }'),
     '设置卡片内缺少淡分割线（或并排的待办设置被误加线 / sGroup 仍有额外上边距）');
-  /* 触控端普通行距 12*ui-s / 进度条行 18*ui-s，分割线位置跟随 --toggles-gap */
-  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(18px \* var\(--ui-s\)\);/.test(css) &&
+  /* 触控端普通行距与进度条行距统一 12*ui-s，分割线位置跟随变量 */
+  assert.ok(/\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(12px \* var\(--ui-s\)\);/.test(css) &&
     /\.sBody \.toggles \{ gap: var\(--toggles-gap\); \}/.test(css) &&
     /\.sBody \.toggleRow \{ min-height: calc\(42px \* var\(--ui-s\)\); \}/.test(css) &&
     /#fontEntry \.fePreview \{ font-size: calc\(42px \* var\(--ui-s\)\); \}/.test(css),
     '触控端行距 / 入口预览字号未同步');
 });
 
-check('所有进度条行间距统一走 --slider-row-gap（2026-12-19 晚十二）', () => {
+check('所有进度条行间距统一走 --slider-row-gap（已统一到 14px / 12*ui-s）', () => {
   const css = read('style.css');
-  /* 之前只有日期两条用了 18px，倒计时字号 / 字号粗细 / 光晕大小仍是 10px，
-     同一张卡里一块宽一块窄、进度条行显得特别挤。现在全部统一。 */
   assert.ok(
-    css.includes('.splitGrid .dualSliders { position: relative; flex-direction: column; gap: var(--slider-row-gap, 18px); margin-top: 0 }') &&
-    css.includes('#fontEntry { flex: 1 1 auto; min-height: 133px; margin-bottom: var(--slider-row-gap, 18px); }') &&
-    css.includes('.dateBody {\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 18px);') &&
-    css.includes('#tapBody { margin-top: var(--slider-row-gap, 18px) }'),
-    '字号/粗细、字体入口、日期栏、光晕大小的进度条行距未统一到 --slider-row-gap');
-  /* 倒计时字号夹在普通开关行之间：靠 margin 补足 gap 到 slider-row-gap，
-     分割线也要落在新的空隙正中 */
+    css.includes('.splitGrid .dualSliders { position: relative; flex-direction: column; gap: var(--slider-row-gap, 14px); margin-top: 0 }') &&
+    css.includes('#fontEntry { flex: 1 1 auto; min-height: 133px; margin-bottom: var(--slider-row-gap, 14px); }') &&
+    css.includes('.dateBody {\n  display: flex; flex-direction: column; gap: var(--date-row-gap, 14px);') &&
+    css.includes('#tapBody {\n  margin-top: calc(var(--slider-row-gap, 14px) / 2);\n  padding-top: calc(var(--slider-row-gap, 14px) / 2);\n  border-top: 1px solid var(--white-08);\n}'),
+    '字号/粗细、字体入口、日期栏、光晕大小的进度条行距/分割线未统一');
   assert.ok(
-    /#countdownSizeGroup \{[\s\S]*?margin-top: calc\(var\(--slider-row-gap, 18px\) - var\(--toggles-gap, 10px\)\) !important;[\s\S]*?margin-bottom: calc\(var\(--slider-row-gap, 18px\) - var\(--toggles-gap, 10px\)\) !important;/.test(css) &&
-    /#countdownGroup \.toggles > #countdownSizeGroup::before,[\s\S]*?top: calc\(var\(--slider-row-gap, 18px\) \/ -2\);/.test(css),
+    /#countdownSizeGroup \{[\s\S]*?margin-top: calc\(var\(--slider-row-gap, 14px\) - var\(--toggles-gap, 14px\)\) !important;[\s\S]*?margin-bottom: calc\(var\(--slider-row-gap, 14px\) - var\(--toggles-gap, 14px\)\) !important;/.test(css) &&
+    /#countdownGroup \.toggles > #countdownSizeGroup::before,[\s\S]*?top: calc\(var\(--slider-row-gap, 14px\) \/ -2\);/.test(css),
     '倒计时字号行距 / 分割线未与其它进度条统一');
-  /* 触控端字号/粗细两条之间的分割线也跟随 slider-row-gap */
   assert.ok(
-    /\.splitGrid \.dualSliders::before,[\s\S]*?\.splitGrid \.dualSliders \.dSlider \+ \.dSlider::before \{ top: calc\(var\(--slider-row-gap\) \/ -2\); \}/.test(css),
-    '触控端字号/粗细分割线位置未跟随新间距');
+    /\.splitGrid \.dualSliders::before,[\s\S]*?\.splitGrid \.dualSliders \.dSlider \+ \.dSlider::before \{ top: calc\(var\(--slider-row-gap\) \/ -2\); \}/.test(css) &&
+    /#fontEntry \{\s*padding: calc\(12px \* var\(--ui-s\)\) calc\(14px \* var\(--ui-s\)\);\s*margin-bottom: var\(--slider-row-gap\);\s*\}/.test(css),
+    '触控端字号/粗细分割线位置未与 #fontEntry 底部间距对齐');
 });
 
-check('PC 窄布局 / 触控统一行高：两端分开（2026-12-19 晚十四）', () => {
+check('PC 与触控统一行高与行距（PC 32px/14px，触控 42*ui-s/12*ui-s）', () => {
   const css = read('style.css');
-  /* 用户最终确认：PC 退回老版本 093c738 的紧凑窄布局（行高靠内容撑、进度条间距
-     12px），触控端保持加大间距 + 统一行高 42*ui-s。两端必须分开，不能互相影响。
-     前几轮误把触控的行高统一 36px 套到 PC，导致「显示秒数」等开关行间隔变大。 */
-  /* PC：没有公共的 min-height 行高规则、没有 --row-h，进度条间距回 12px */
+  const html = read('index.html');
   assert.ok(
-    !/\.sBody \.toggles > \.toggleRow,\s*\.sBody \.toggles > \.sGroup \{\s*min-height: var\(--row-h, 36px\)/.test(css) &&
-    !/\.sBody \{[\s\S]*?--row-h: 36px;/.test(css) &&
-    /\.sBody \{[\s\S]*?--toggles-gap: 10px;\s*--slider-row-gap: 12px;/.test(css),
-    'PC 未退回老版本窄布局（仍有强制行高或进度条间距不是 12px）');
-  /* 触控：专属的统一行高规则仍在（42*ui-s），且位于触控媒体查询内 */
+    /\.sBody \{[\s\S]*?--toggles-gap: 14px;\s*--slider-row-gap: 14px;\s*--date-row-gap: 14px;\s*--row-h: 32px;/.test(css) &&
+    css.includes('.sBody .toggleRow,\n.sBody .toggles > .sGroup,\n.sBody .dateSliderRow > .sGroup,\n.sBody #tapSizeGroup,\n.sBody .splitGrid .dualSliders .dSlider {\n  min-height: var(--row-h, 32px);\n  box-sizing: border-box;\n}'),
+    'PC 端统一行高/行距变量或滑条行覆盖缺失');
   assert.ok(
-    /\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);[\s\S]*?--row-h: calc\(42px \* var\(--ui-s\)\);/.test(css) &&
+    /\.sBody \{\s*\/\*[\s\S]*?\*\/\s*--toggles-gap: calc\(12px \* var\(--ui-s\)\);\s*--slider-row-gap: calc\(12px \* var\(--ui-s\)\);\s*--date-row-gap: calc\(12px \* var\(--ui-s\)\);\s*--row-h: calc\(42px \* var\(--ui-s\)\);/.test(css) &&
     /\.sBody \.toggles > \.toggleRow,\s*\.sBody \.toggles > \.sGroup \{\s*min-height: var\(--row-h, calc\(42px \* var\(--ui-s\)\)\);/.test(css),
-    '触控端统一行高规则丢失（平板变了）');
+    '触控端统一行高/行距规则缺失');
+  assert.ok(
+    !html.includes('<div class="toggleRow" style="margin-bottom:12px">') &&
+    css.includes('#rainParamsBox .toggleRow + .toggleRow { margin-top: var(--toggles-gap, 14px); }') &&
+    css.includes('#rainParamsBox .toggleRow + .toggleRow::before {'),
+    '细雨参数面板未改用统一行距与居中分割线');
 });
 
-check('PC 日期三处间距统一 18px + 倒计时字号滑条左端对齐「年」字（2026-12-19 晚十六）', () => {
+check('日期区三处间距统一 + 倒计时字号滑条左端对齐「年」字', () => {
   const css = read('style.css');
-  /* 1) 日期区三处间距全部走 --date-row-gap（18px），与老版本 12px 的 --slider-row-gap 分离：
-        ① 日期字号↔字间距两条之间  ②「显示年份/月日/星期」子开关行↔日期字号（.dateBody 的 gap）
-        分割线同步跟随。不影响其它进度条行。 */
   assert.ok(
-    /\.sBody \{[\s\S]*?--slider-row-gap: 12px;[\s\S]*?--date-row-gap: 18px;/.test(css) &&
-    /\.dateSliderRow \{\n  position: relative;\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 18px\);/.test(css) &&
-    /\.dateBody \{\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 18px\);/.test(css) &&
-    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 18px\) \/ -2\); height: 1px;/.test(css),
-    'PC 日期区三处间距未统一到 --date-row-gap');
-  /* 2) 倒计时字号滑条：两端都是「右缘贴边、左端对齐上方『年』字正下方」。
-        PC 面板固定 580px → 191px；触控面板随 ui-s 缩放，实测年字中心距右缘
-       ≈ 266px × ui-s（三种 iPad 尺寸比值一致），故触控用缩放值而非铺满。 */
+    /\.sBody \{[\s\S]*?--slider-row-gap: 14px;\s*--date-row-gap: 14px;/.test(css) &&
+    /\.dateSliderRow \{\n  position: relative;\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 14px\);/.test(css) &&
+    /\.dateBody \{\n  display: flex; flex-direction: column; gap: var\(--date-row-gap, 14px\);/.test(css) &&
+    /#dateShowGroup \.dateSliderRow::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 14px\) \/ -2\); height: 1px;/.test(css) &&
+    /#dateSizeGroup \+ #dateSpacingGroup::before \{[\s\S]*?top: calc\(var\(--date-row-gap, 14px\) \/ -2\); height: 1px;/.test(css),
+    'PC 日期区三处间距或分割线未统一到 --date-row-gap');
   assert.ok(
     (css.match(/#countdownSizeGroup > \.sizeRow \{ justify-content: flex-end; \}/g) || []).length >= 2 &&
     /#countdownSizeGroup > \.sizeRow #countdownSizeRange \{\n  width: 191px; flex: 0 0 191px;\n\}/.test(css) &&
     /#countdownSizeGroup > \.sizeRow #countdownSizeRange \{\n    width: calc\(266px \* var\(--ui-s\)\); flex: 0 0 calc\(266px \* var\(--ui-s\)\);\n  \}/.test(css),
     '倒计时字号滑条左端对齐「年」字 / 触控端未同步对齐');
-  /* 3) 触控端日期字号↔字间距再拉大：独立 --date-row-gap: 26*ui-s（原 18*ui-s），
-        两条之间的分割线同步跟随；PC 仍是 18px，不受影响。 */
   assert.ok(
-    /--date-row-gap: calc\(26px \* var\(--ui-s\)\);/.test(css) &&
+    /--date-row-gap: calc\(12px \* var\(--ui-s\)\);/.test(css) &&
     /\.sBody \.dateSliderRow \{ gap: var\(--date-row-gap\); margin-top: 0; \}/.test(css) &&
     /#dateSizeGroup \+ #dateSpacingGroup::before \{ top: calc\(var\(--date-row-gap\) \/ -2\); \}/.test(css),
-    '触控端日期两条间距未拉大 / 分割线未跟随');
+    '触控端日期区间距未与全局行距统一 / 分割线未跟随');
 });
 
 check('长条滑动条等长：日期字号/字间距/光晕大小 = 倒计时字号（PC 191px / 触控 266px*ui-s）', () => {
@@ -3336,4 +3399,87 @@ check('长条滑动条等长：日期字号/字间距/光晕大小 = 倒计时�
     css.includes('  ' + rows + ' {\n    justify-content: flex-end;\n  }') &&
     css.includes('  ' + ids + ' {\n    width: calc(266px * var(--ui-s)); flex: 0 0 calc(266px * var(--ui-s));\n  }'),
     '触控端三条长条滑条未与倒计时字号等长（266px*ui-s）');
+});
+
+check('触控端底栏留白防裁切 + 番茄钟自动连播/阶段提示 + JSON 备份导出导入', () => {
+  const html = read('index.html');
+  const css = read('style.css');
+  const app = read('app.js');
+  const sound = read('sound.js');
+  const db = read('db.js');
+
+  assert.ok(
+    css.includes('padding: 0 calc(11px * var(--ui-s));') &&
+    app.includes('if (setDockExtraFn) setDockExtraFn(0);'),
+    '触控端底栏留白或伸缩标签定宽模式未配置');
+
+  assert.ok(
+    html.includes('id="swAutoBreak"') &&
+    app.includes('pomoAutoBreak: false') &&
+    app.includes('startPomodoro(true)') &&
+    sound.includes('function playBreakChime()') &&
+    app.includes('window.TapPulse.fireAt(timerBadge'),
+    '番茄钟自动连播、休息提示音或微光提醒缺失');
+
+  assert.ok(
+    html.includes('id="exportBackupBtn"') &&
+    html.includes('id="importBackupBtn"') &&
+    html.includes('id="importBackupInput"') &&
+    db.includes('async function dbReplaceFocusRecords(') &&
+    app.includes('chenjian-backup-'),
+    '本地数据 JSON 导出导入功能缺失');
+});
+
+check('数字步进器（目标日期 / 番茄钟 / 主屏番茄钟数字块）独立提取 06 侧边跷板数字滚动动效', () => {
+  const css = read('style.css');
+  const app = read('app.js');
+  assert.ok(
+    app.includes('function createBendRoller(') &&
+    app.includes('function rollPomoCell(') &&
+    app.includes('function initNumStepperRoll()') &&
+    app.includes('initNumStepperRoll();') &&
+    app.includes('0.665 + 0.335 * depth') &&
+    app.includes('0.137 + 0.863 * depth') &&
+    app.includes('SPAN = 0.717') &&
+    app.includes("rollClass === 'nsRoll' && syncTarget && syncTarget.offsetWidth > 0") &&
+    !app.includes('roll.style.color = cs.color'),
+    'app.js 缺少侧边跷板数字滚动复用工厂 / 番茄钟数字块接入，或仍读取透明 input 颜色');
+  assert.ok(
+    css.includes('.numStepper.is-rolling .nsInput') &&
+    css.includes('.nsRoll {') &&
+    css.includes('color: #fff;') &&
+    css.includes('.tCell.is-rolling > #tH') &&
+    css.includes('.tRoll {') &&
+    css.includes('.nsRollStage {') &&
+    css.includes('.nsRollGlyph {'),
+    'style.css 缺少数字步进器 / 番茄钟数字块滚动覆盖层样式');
+});
+
+check('分段控件（显示模式 / 日期上方·时间下方 / 秒数样式 / 待办左右）滑动指示胶囊动画', () => {
+  const css = read('style.css');
+  const app = read('app.js');
+  assert.ok(
+    app.includes('function initSegmentedPills()') &&
+    app.includes('initSegmentedPills();') &&
+    app.includes("document.querySelectorAll('.sideOpts, .posOpts, .taSideOpts')") &&
+    app.includes('stepSpring(xS, tx, 155, 0.68, dt)') &&
+    css.includes('.segPill {') &&
+    css.includes('.has-seg-pill .sideOpt.active'),
+    '分段控件滑动指示胶囊动画未完整接入');
+});
+
+check('关于页全屏彩蛋（小标宋子集嵌入）+ Pad 端介绍句单行防串行', () => {
+  const css = read('style.css');
+  const app = read('app.js');
+  const sw = read('sw.js');
+  assert.ok(
+    fs.existsSync(path.join(ROOT, 'assets/fonts/egg-xiaobiaosong.woff2')) &&
+    css.includes("font-family: 'Egg Xiaobiaosong'") &&
+    sw.includes('./assets/fonts/egg-xiaobiaosong.woff2?v=fonts1') &&
+    app.includes('function initAboutEasterEgg()') &&
+    app.includes('前途漫漫，星河与你。') &&
+    css.includes('.eggOverlay {') &&
+    css.includes('@keyframes eggFinaleZoom') &&
+    /@media \(hover: none\) \{[\s\S]*?\.abTag \{[\s\S]*?white-space: nowrap;/.test(css),
+    '关于页全屏彩蛋 / 小标宋子集嵌入或 Pad 端介绍句单行样式缺失');
 });

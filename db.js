@@ -189,6 +189,39 @@ function dbKvPut(key, value) {
   }));
 }
 
+async function dbReplaceFocusRecords(records) {
+  if (!Array.isArray(records)) return false;
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('focus_records', 'readwrite');
+      const store = tx.objectStore('focus_records');
+      store.clear();
+      records.forEach((r) => {
+        if (!r || typeof r !== 'object') return;
+        const durationSeconds = typeof r.durationSeconds === 'number'
+          ? r.durationSeconds
+          : Math.round((r.durationMinutes || 0) * 60);
+        const stamp = Number(r.timestamp) || Date.now();
+        store.add({
+          type: r.type || 'pomodoro',
+          durationSeconds: durationSeconds,
+          durationMinutes: Math.round(durationSeconds / 60 * 100) / 100,
+          timestamp: stamp,
+          dateStr: r.dateStr || U.localDateKey(new Date(stamp)),
+          note: r.note || ''
+        });
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = (e) => reject(e.target.error || e);
+      tx.onabort = (e) => reject(e.target.error || e);
+    });
+  } catch (e) {
+    console.warn('导入专注记录失败:', e);
+    return false;
+  }
+}
+
 window.StudyDB = {
   openDB,
   probe: dbProbe,
@@ -198,6 +231,7 @@ window.StudyDB = {
   deleteBg: dbDeleteBg,
   addFocusRecord: dbAddFocusRecord,
   getFocusRecords: dbGetFocusRecords,
+  replaceFocusRecords: dbReplaceFocusRecords,
   kvGet: dbKvGet,
   kvPut: dbKvPut
 };
